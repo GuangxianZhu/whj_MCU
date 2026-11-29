@@ -28,12 +28,15 @@ PC ──USB── KM1M7C (3.3V IO) ⇄ TXB0104 (3.3V↔5V) ⇄ 74LVC2G241 (5V, 
 
 8. **英文汇报稿**：[`docs/汇报_英文讲稿.md`](docs/汇报_英文讲稿.md)。给美国领导口头汇报 ORCA 手进度用的 3 分钟讲稿、8 个可能被追问的问题和回答，以及按“实体 + 传感器”两部分介绍时的句子。
 
+9. **机器手场景选型**：[`docs/usecase/机器手场景选型.html`](docs/usecase/机器手场景选型.html)。自研 MCU（电机控制 + 端侧 AI）用在灵巧手上时，先做哪个应用场景：8 个场景横向打分，3 个推荐方向（易碎物抓取防滑、数据采集手、3C 小件装配）纵向拆解，30–40 N 指尖力约束的量级分析，方案里的漏洞和下一步。下载后用浏览器打开。
+
 ## 目录
 
 ```
 docs/breadboard/   接线文档、交互页面、电路图和布局图
 docs/exploded/     3D 爆炸图页面（three.js，单文件）
 docs/course/       嵌入式避坑课（单文件 HTML，10 关）
+docs/usecase/      机器手应用场景选型报告（单文件 HTML）
 firmware/dxl/      驱动（dxl.c / dxl.h）、硬件接口（dxl_port.h）、测试流程（dxl_example.c，两个舵机 dxl_example2.c）
 firmware/bridge/   PC ↔ 舵机转发固件（按包转发、自动切 DIR、请求队列）和要填 TODO 的模板
 firmware/test/     电脑上运行的测试（驱动、转发固件）

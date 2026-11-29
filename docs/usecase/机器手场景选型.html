@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>机器手场景选型</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 单栏报告，结论在前；表格和图各自横向滚动 */
+:root{
+  --bg:#f5f7f8; --panel:#ffffff; --fg:#1b2226; --muted:#5b6870; --line:#d9e0e4;
+  --accent:#0f6e7a; --accent-soft:#e1f0f1;
+  --good:#2f7d4a; --mid:#b07a12; --bad:#b33a3a;
+  --s5:#1f7a4a; --s4:#5aa06d; --s3:#c9a233; --s2:#d9773a; --s1:#c0453f;
+  --band:#0f6e7a22;
+  --f-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --f-head:"Space Grotesk","Noto Sans SC","PingFang SC",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171a; --panel:#1a2125; --fg:#e4eaed; --muted:#9aa8b0; --line:#2c363c;
+  --accent:#4fb6c2; --accent-soft:#183238;
+  --good:#5cc082; --mid:#e0b64a; --bad:#e57b72;
+  --s5:#3f9e68; --s4:#6fae7f; --s3:#b8952e; --s2:#c46a33; --s1:#b0413c;
+  --band:#4fb6c230; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171a; --panel:#1a2125; --fg:#e4eaed; --muted:#9aa8b0; --line:#2c363c;
+  --accent:#4fb6c2; --accent-soft:#183238;
+  --good:#5cc082; --mid:#e0b64a; --bad:#e57b72;
+  --s5:#3f9e68; --s4:#6fae7f; --s3:#b8952e; --s2:#c46a33; --s1:#b0413c;
+  --band:#4fb6c230; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;line-height:1.3;margin:0}
+h1{font-size:30px}
+h2{font-size:22px;padding-bottom:6px;border-bottom:2px solid var(--accent)}
+h3{font-size:17px}
+p{margin:0}
+section{display:flex;flex-direction:column;gap:14px;min-width:0}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+.lead{color:var(--muted);max-width:65ch}
+.verdict{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.pick{border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0;background:var(--bg)}
+.pick b{font-family:var(--f-head);font-size:16px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:500;width:fit-content}
+.ev{font-family:var(--f-mono);font-size:11.5px;padding:0 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
+.ev.a{color:var(--good)} .ev.b{color:var(--mid)} .ev.c{color:var(--bad)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+th{font-weight:500;color:var(--muted);font-size:12.5px;background:var(--bg)}
+td:first-child,th:first-child{text-align:left}
+td.sc{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-weight:500;color:#fff}
+.v5{background:var(--s5)} .v4{background:var(--s4)} .v3{background:var(--s3)} .v2{background:var(--s2)} .v1{background:var(--s1)}
+tr.out td{opacity:.55}
+td.tot{font-family:var(--f-mono);font-weight:500}
+.note{font-size:13px;color:var(--muted)}
+ul{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
+.deep{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card dl{display:grid;grid-template-columns:7em 1fr;gap:6px 14px;margin:0}
+.card dt{color:var(--muted);font-size:13.5px}
+.card dd{margin:0;min-width:0}
+@media (max-width:520px){.card dl{grid-template-columns:1fr}.card dt{margin-top:6px}}
+.hole{border-left:3px solid var(--bad);padding:4px 0 4px 14px;display:flex;flex-direction:column;gap:4px}
+svg text{font-family:var(--f-body)}
+.src{font-size:13px;word-break:break-all}
+.src a{color:var(--accent)}
+code{font-family:var(--f-mono);font-size:13px;background:var(--accent-soft);padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+
+<main>
+<header style="display:flex;flex-direction:column;gap:10px">
+  <span class="eyebrow">自研 MCU · 电机控制 · 端侧 AI · 灵巧手</span>
+  <h1>机器手该先做哪个场景</h1>
+  <p class="lead">目标：挑一个能打中买家痛点、指尖横向力 ≤ 30–40 N、又方便自己采数据的场景，用它去卖 MCU、电机控制方案和端侧 AI 方案。下面先给结论，再给原理、横向打分、三个方向的纵向拆解和你方案里的漏洞。2026-11-29 整理。</p>
+  <p class="note">证据标签：<span class="ev a">公认</span> 行业规范或多方一致　<span class="ev b">初步</span> 少量来源或厂商口径　<span class="ev c">推测</span> 我的估算或判断</p>
+</header>
+
+<section class="verdict">
+  <h2 style="border:none;padding:0">结论</h2>
+  <div class="picks">
+    <div class="pick"><span class="tag">主推 · 最能卖芯片</span><b>B. 易碎/软物抓取 + 防滑</b><span>食品、生鲜、零售补货。力控和滑移检测正好是电机电流采样 + 端侧 AI 的强项，30–40 N 绰绰有余，台架可以 24 小时自动采数据。</span></div>
+    <div class="pick"><span class="tag">当前主流 · 今天就有人买</span><b>A. 数据采集 / 遥操作手</b><span>灵巧手现在最大的买家是科研和具身模型训练团队。卖点是多关节同步采样、低延迟、触觉和电流数据带时间戳一起出。</span></div>
+    <div class="pick"><span class="tag">后期 · 价值最高</span><b>C. 3C 小件柔性装配</b><span>FPC、板对板连接器插接。痛点和付费意愿最强，技术最难，部分插接力会碰到 40 N 上限。等 A、B 跑通再上。</span></div>
+  </div>
+  <p>一句话：<b>用 A 先进入市场拿数据和客户，用 B 当参考设计的招牌 demo，C 当路线图。</b>汽车总装、重物搬运直接排除。物流混合分拣市场大，但吸盘和二指夹爪更便宜，灵巧手很难赢，不建议当第一个场景。</p>
+</section>
+
+<section>
+  <h2>先看图：钱是怎么流到 MCU 的</h2>
+  <p>你的 MCU 不直接卖给工厂。中间隔着一层灵巧手厂或人形机器人整机厂。所以“use case”要同时解决两层人的痛点。</p>
+  <div class="scroll">
+  <svg viewBox="0 0 820 300" width="820" height="300" role="img" aria-label="价值链：终端场景到灵巧手厂到MCU">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--accent)"/></marker></defs>
+    <g>
+      <rect x="10" y="20" width="230" height="110" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+      <text x="125" y="50" text-anchor="middle" font-size="16" font-weight="700" fill="var(--fg)">终端用户</text>
+      <text x="125" y="76" text-anchor="middle" font-size="13" fill="var(--muted)">工厂 / 实验室 / 科研团队</text>
+      <text x="125" y="98" text-anchor="middle" font-size="13" fill="var(--muted)">买的是“能干活的手”</text>
+      <text x="125" y="118" text-anchor="middle" font-size="13" fill="var(--muted)">或“能训练模型的数据”</text>
+
+      <rect x="295" y="20" width="230" height="110" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+      <text x="410" y="50" text-anchor="middle" font-size="16" font-weight="700" fill="var(--fg)">灵巧手厂 / 整机厂</text>
+      <text x="410" y="76" text-anchor="middle" font-size="13" fill="var(--muted)">因时、灵心巧手、智元…</text>
+      <text x="410" y="98" text-anchor="middle" font-size="13" fill="var(--muted)">买的是芯片 + 参考设计</text>
+      <text x="410" y="118" text-anchor="middle" font-size="13" fill="var(--muted)">+ 能省开发时间的 SDK</text>
+
+      <rect x="580" y="20" width="230" height="110" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <text x="695" y="50" text-anchor="middle" font-size="16" font-weight="700" fill="var(--accent)">你</text>
+      <text x="695" y="76" text-anchor="middle" font-size="13" fill="var(--fg)">MCU + 多轴 FOC</text>
+      <text x="695" y="98" text-anchor="middle" font-size="13" fill="var(--fg)">+ 端侧 AI（滑移/接触/</text>
+      <text x="695" y="118" text-anchor="middle" font-size="13" fill="var(--fg)">故障预测）</text>
+
+      <line x1="525" y1="75" x2="578" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#ar)"/>
+      <line x1="240" y1="75" x2="293" y2="75" stroke="var(--accent)" stroke-width="2" marker-end="url(#ar)"/>
+      <text x="267" y="66" text-anchor="middle" font-size="11" fill="var(--accent)">¥</text>
+      <text x="552" y="66" text-anchor="middle" font-size="11" fill="var(--accent)">¥</text>
+    </g>
+    <g font-size="13">
+      <text x="10" y="168" font-weight="700" fill="var(--bad)">他们的痛点</text>
+      <text x="10" y="192" fill="var(--fg)">· 易碎件抓坏、抓滑</text>
+      <text x="10" y="214" fill="var(--fg)">· 产线上几千次就坏</text>
+      <text x="10" y="236" fill="var(--fg)">· 缺可信的触觉/力数据</text>
+      <text x="10" y="258" fill="var(--fg)">· 比吸盘、夹爪贵太多</text>
+
+      <text x="295" y="168" font-weight="700" fill="var(--bad)">他们的痛点</text>
+      <text x="295" y="192" fill="var(--fg)">· 手掌里塞不下 6–20 路驱动</text>
+      <text x="295" y="214" fill="var(--fg)">· 发热、线束太多</text>
+      <text x="295" y="236" fill="var(--fg)">· 电机占 BOM 大头</text>
+      <text x="295" y="258" fill="var(--fg)">· 触觉标定、漂移难搞</text>
+
+      <text x="580" y="168" font-weight="700" fill="var(--good)">你的 demo 要证明</text>
+      <text x="580" y="192" fill="var(--fg)">· 一颗芯片管更多轴</text>
+      <text x="580" y="214" fill="var(--fg)">· 不加传感器也能估力</text>
+      <text x="580" y="236" fill="var(--fg)">· 毫秒级防滑，本地完成</text>
+      <text x="580" y="258" fill="var(--fg)">· 数据带时间戳直接可训练</text>
+    </g>
+  </svg>
+  </div>
+  <p class="note">左两栏痛点来自行业报道和 ST 应用笔记 AN6570（见文末来源），<span class="ev b">初步</span>。右栏是我建议的卖点，<span class="ev c">推测</span>。</p>
+</section>
+
+<section>
+  <h2>30–40 N 到底卡不卡？先看力的量级</h2>
+  <p>先把两个力分开。<b>法向力</b>是手指压住物体的力（电机产生）。<b>横向力</b>（剪切力）是物体沿指尖表面往下滑、往旁边推的力，主要来自物体重量和插接阻力。两指竖直捏住一个物体，每根手指承受的横向力约等于重量的一半。</p>
+  <div class="scroll">
+  <svg viewBox="0 0 820 330" width="820" height="330" role="img" aria-label="常见操作所需力与30-40N上限对比">
+    <!-- scale: x = 260 + N*6.5 ; 0..80N -> 260..780 -->
+    <rect x="455" y="20" width="65" height="250" fill="var(--band)"/>
+    <text x="487" y="14" text-anchor="middle" font-size="12" fill="var(--accent)" font-weight="700">你的上限 30–40 N</text>
+    <g stroke="var(--line)">
+      <line x1="260" y1="20" x2="260" y2="270"/><line x1="325" y1="20" x2="325" y2="270"/><line x1="390" y1="20" x2="390" y2="270"/>
+      <line x1="455" y1="20" x2="455" y2="270"/><line x1="520" y1="20" x2="520" y2="270"/><line x1="585" y1="20" x2="585" y2="270"/>
+      <line x1="650" y1="20" x2="650" y2="270"/><line x1="715" y1="20" x2="715" y2="270"/><line x1="780" y1="20" x2="780" y2="270"/>
+    </g>
+    <g font-size="11" fill="var(--muted)" text-anchor="middle" font-family="IBM Plex Mono,monospace">
+      <text x="260" y="288">0</text><text x="325" y="288">10</text><text x="390" y="288">20</text><text x="455" y="288">30</text><text x="520" y="288">40</text><text x="585" y="288">50</text><text x="650" y="288">60</text><text x="715" y="288">70</text><text x="780" y="288">80 N</text>
+    </g>
+    <g font-size="13" fill="var(--fg)" text-anchor="end">
+      <text x="250" y="45">捏住一颗鸡蛋（60 g）</text>
+      <text x="250" y="83">两指捏 500 mL 水瓶</text>
+      <text x="250" y="121">两指捏 1 kg 盒子</text>
+      <text x="250" y="159">FPC / 板对板连接器插接</text>
+      <text x="250" y="197">成年人指尖最大捏力</text>
+      <text x="250" y="235">汽车线束连接器插接上限</text>
+    </g>
+    <rect x="260" y="33" width="10" height="16" rx="2" fill="var(--s5)"/>
+    <rect x="260" y="71" width="70" height="16" rx="2" fill="var(--s5)"/>
+    <rect x="260" y="109" width="127" height="16" rx="2" fill="var(--s5)"/>
+    <rect x="325" y="147" width="130" height="16" rx="2" fill="var(--s3)"/>
+    <rect x="585" y="185" width="130" height="16" rx="2" fill="var(--muted)"/>
+    <rect x="260" y="223" width="488" height="16" rx="2" fill="var(--s1)"/>
+    <g font-size="11" fill="var(--muted)" font-family="IBM Plex Mono,monospace">
+      <text x="276" y="46">≈1–2 N 法向</text>
+      <text x="336" y="84">≈11 N 法向</text>
+      <text x="393" y="122">≈20 N 法向 / 5 N 横向</text>
+      <text x="461" y="160">10–30 N</text>
+      <text x="721" y="198">50–70 N</text>
+      <text x="754" y="236">75 N</text>
+    </g>
+    <text x="260" y="316" font-size="12" fill="var(--muted)">法向力估算：F = m·g·2（安全系数）÷ (2 × μ)，摩擦系数 μ 取 0.5</text>
+  </svg>
+  </div>
+  <ul>
+    <li><b>轻物操作完全够用。</b>两指捏 1 kg 的物体，每根手指的横向力只有约 5 N。30–40 N 的横向力上限，相当于两指竖直捏住 6–8 kg 的东西。日常抓取、零售、食品、实验室都在 20 N 以内。<span class="ev c">推测</span>（按上式估算）</li>
+    <li><b>会碰线的是“用力插、用力拧”的活。</b>汽车线束连接器的人手插接力规范上限是 75 N，汽车总装直接排除。3C 小连接器多数在 10–30 N，接近你的上限，要逐个确认。<span class="ev a">公认</span>（USCAR 规范）/ <span class="ev c">推测</span>（3C 量级）</li>
+    <li><b>真正的限制可能是持续力而非峰值力。</b>长时间保持 20 N 握力等于电机半堵转，热量持续堆积。行业报道里已有厂商因电机发热导致返修率高。你需要问清楚 30–40 N 是峰值还是持续值。<span class="ev b">初步</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>横向对比：8 个候选场景</h2>
+  <p>每项 1–5 分，5 最好。“技术难度”一栏已经反过来记分（越容易分越高），所以总分越高越适合当第一个场景。“芯片展示度”指这个场景能不能让灵巧手厂的工程师一眼看到你 MCU 的价值。</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>场景</th><th>痛点强度</th><th>付费意愿</th><th>近 3 年规模</th><th>技术难度<br>(易=高分)</th><th>采数据便利</th><th>30–40 N 适配</th><th>芯片展示度</th><th>总分</th></tr></thead>
+    <tbody>
+      <tr><td><b>B</b> 易碎/软物抓取（食品、生鲜、零售补货）</td><td class="sc v4">4</td><td class="sc v3">3</td><td class="sc v4">4</td><td class="sc v3">3</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="tot">29</td></tr>
+      <tr><td><b>A</b> 数据采集 / 遥操作手（科研、模型训练）</td><td class="sc v4">4</td><td class="sc v4">4</td><td class="sc v3">3</td><td class="sc v4">4</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="sc v4">4</td><td class="tot">29</td></tr>
+      <tr><td><b>E</b> 实验室自动化（试管、移液枪、拧盖）</td><td class="sc v4">4</td><td class="sc v4">4</td><td class="sc v2">2</td><td class="sc v3">3</td><td class="sc v4">4</td><td class="sc v5">5</td><td class="sc v3">3</td><td class="tot">25</td></tr>
+      <tr><td><b>C</b> 3C 小件柔性装配（FPC、板对板插接）</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="sc v4">4</td><td class="sc v1">1</td><td class="sc v3">3</td><td class="sc v3">3</td><td class="sc v4">4</td><td class="tot">25</td></tr>
+      <tr><td><b>H</b> 设备测试（按键、触屏、旋钮寿命测试）</td><td class="sc v3">3</td><td class="sc v3">3</td><td class="sc v2">2</td><td class="sc v4">4</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="sc v3">3</td><td class="tot">25</td></tr>
+      <tr><td><b>D</b> 物流电商混合 SKU 分拣</td><td class="sc v4">4</td><td class="sc v3">3</td><td class="sc v5">5</td><td class="sc v3">3</td><td class="sc v4">4</td><td class="sc v4">4</td><td class="sc v2">2</td><td class="tot">25</td></tr>
+      <tr><td><b>F</b> 家庭 / 养老服务</td><td class="sc v3">3</td><td class="sc v2">2</td><td class="sc v2">2</td><td class="sc v1">1</td><td class="sc v2">2</td><td class="sc v4">4</td><td class="sc v3">3</td><td class="tot">17</td></tr>
+      <tr class="out"><td><b>G</b> 汽车总装 / 重物搬运（排除）</td><td class="sc v5">5</td><td class="sc v5">5</td><td class="sc v4">4</td><td class="sc v2">2</td><td class="sc v3">3</td><td class="sc v1">1</td><td class="sc v2">2</td><td class="tot">22</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">打分是我的判断 <span class="ev c">推测</span>，依据是下面的行业数据。几个关键事实：2025 年中国灵巧手销量约 1.92 万只，2026 年预测 7.02 万只（GGII，<span class="ev b">初步</span>，口径不统一）；业内说主要需求来自科研、数据采集和模型训练，真正进产线的比例很低（<span class="ev b">初步</span>）；工业场景里三指夹爪或吸盘往往更便宜（<span class="ev b">初步</span>）。G 因为力不够被排除，即使痛点和钱都很足。</p>
+  <p>为什么 D 物流分拣只给芯片展示度 2 分：这个场景的胜负手是视觉识别和吸盘，手指的精细力控用处不大，客户最后会问“为什么不用吸盘”。B 和 D 的物体有重叠，差别是 B 主打“不能抓坏、不能滑掉”，这正好是电机电流和触觉的主场。</p>
+</section>
+
+<section>
+  <h2>纵向拆解：推荐的三个方向</h2>
+  <div class="deep">
+
+  <div class="card">
+    <h3>B. 易碎/软物抓取 + 防滑 <span class="tag">主推</span></h3>
+    <dl>
+      <dt>谁买</dt><dd>灵巧手厂（拿你的参考设计去做食品/零售手），间接是中央厨房、生鲜分拣、零售补货机器人公司。</dd>
+      <dt>痛点</dt><dd>鸡蛋、草莓、面包、软包装抓重了坏，抓轻了滑。物体硬度、重量每次都不一样，固定力值行不通。</dd>
+      <dt>Demo 动作</dt><dd>伸手 → 电流突变判断“碰到了” → 小力夹住 → 提起 → 端侧 AI 检测到微滑 → 10 ms 内自动加力 → 放下。同一只手连续抓鸡蛋、番茄、一袋薯片、一瓶水。</dd>
+      <dt>要采的数据</dt><dd>每根手指 1 kHz 的电流、位置、速度、触觉；标签是“成功 / 滑落 / 捏坏”。</dd>
+      <dt>为什么好采</dt><dd>做一个自动台架：转盘送物品，手抓起放下，下面放电子秤、旁边一个相机判断结果，自动打标签。一晚上能跑几千次，不用人盯。</dd>
+      <dt>MCU 卖点</dt><dd>多轴 FOC 的同步电流采样（无额外传感器估算接触和握力）；小模型做滑移检测，1D 卷积这种量级在 Cortex-M 上能跑；本地闭环，不用把数据发到上位机再回来。</dd>
+      <dt>依赖的假设</dt><dd>电流估力足够准。减速比越大、摩擦越大，电流和指尖力的关系越差。腱绳驱动的手尤其明显。</dd>
+      <dt>什么时候失效</dt><dd>如果你的手用高减速比蜗杆或腱绳，电流几乎看不出接触，就必须加触觉传感器，成本优势变弱。食品客户还会要求防水和可清洗，结构要跟上。</dd>
+      <dt>证据强弱</dt><dd>滑移检测和电流估力是成熟研究方向 <span class="ev a">公认</span>；在 MCU 上实时跑、量产级可靠 <span class="ev b">初步</span>；市场规模 <span class="ev c">推测</span>。</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h3>A. 数据采集 / 遥操作手 <span class="tag">当前主流</span></h3>
+    <dl>
+      <dt>谁买</dt><dd>高校实验室、具身智能模型公司、整机厂的数据采集团队。今天灵巧手的主要出货就在这里。</dd>
+      <dt>痛点</dt><dd>缺少稳定可信的触觉和力数据；各路传感器时间对不齐；遥操作延迟大，操作员手感差；手不耐用，采几千次就坏。</dd>
+      <dt>Demo 动作</dt><dd>操作员戴数据手套遥控机器手，做抓杯子、拧瓶盖、翻书。屏幕上实时显示所有关节的电流、位置、触觉曲线，时间轴完全对齐，一键导出训练格式。</dd>
+      <dt>要采的数据</dt><dd>就是这个场景本身的产品：多模态、同一时钟、带标注的操作轨迹。</dd>
+      <dt>为什么好采</dt><dd>不用造台架，客户自己在采。你只需要保证数据格式好用。</dd>
+      <dt>MCU 卖点</dt><dd>微秒级时间戳同步、1 kHz 以上全通道流式输出、EtherCAT 或 CAN FD 低延迟、电机温度和寿命监控（告诉客户这只手还能采多久）。</dd>
+      <dt>依赖的假设</dt><dd>具身智能的科研和数据采集预算能持续 2–3 年。</dd>
+      <dt>什么时候失效</dt><dd>业内已经有人说今年是“量产元年，也是泡沫初期”。如果融资退潮，这块需求会最先缩。另外数据采集对芯片性能要求不算苛刻，竞品 MCU（TI C2000、ST STM32G4/H5）都能做，差异化要靠 SDK 和工具链。</dd>
+      <dt>证据强弱</dt><dd>需求集中在科研/数据采集 <span class="ev b">初步</span>（行业报道）；持续性 <span class="ev c">推测</span>。</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h3>C. 3C 小件柔性装配 <span class="tag">后期</span></h3>
+    <dl>
+      <dt>谁买</dt><dd>手机、电脑、穿戴设备的组装厂和它们的自动化集成商。</dd>
+      <dt>痛点</dt><dd>FPC 排线、板对板连接器插接还大量靠人手，换型频繁，专用治具做不过来。行业报道也说柔性装配（线材插接、薄膜抓取）最难。</dd>
+      <dt>Demo 动作</dt><dd>捏起 FPC → 视觉粗对位 → 手指用力控“摸”到连接器 → 插入时监测力曲线 → 听到“咔”的力突变判定到位。</dd>
+      <dt>要采的数据</dt><dd>插接力-位移曲线，标签是“到位 / 歪插 / 没插到底”。这个数据对客户本身就有质检价值。</dd>
+      <dt>为什么一般好采</dt><dd>工位固定、动作重复，但每次需要人复位连接器和排线，自动化台架比 B 难做。</dd>
+      <dt>MCU 卖点</dt><dd>高带宽力控（阻抗控制）、插接力曲线在本地实时判定、零件故障预测。</dd>
+      <dt>依赖的假设</dt><dd>插接力在 30 N 以内；整只手成本能降到客户愿意替代人工的水平；寿命达到百万次级别。</dd>
+      <dt>什么时候失效</dt><dd>插接力超过 40 N 的连接器做不了；3C 厂对节拍和良率极其苛刻，演示成功和产线上线之间差距很大。</dd>
+      <dt>证据强弱</dt><dd>痛点存在 <span class="ev b">初步</span>；灵巧手在 3C 产线上规模应用 <span class="ev c">推测</span>，目前公开案例很少。</dd>
+    </dl>
+  </div>
+  </div>
+</section>
+
+<section>
+  <h2>你方案里我看到的漏洞</h2>
+  <div class="hole"><h3>1. MCU 公司自己卖机器手，会变成客户的竞争对手</h3>
+    <p>你的 MCU 真正的买家是灵巧手厂和人形整机厂。如果你直接卖整只手给工厂，等于抢他们的生意。主流做法是 TI 和 ST 的路子：出一块参考设计板（TI 的 TIDA-010992 是单颗 C2000 控 6 轴 FOC，ST 的 AN6570 给了 6 自由度和 16 自由度的架构），加 SDK，手只是“样板间”。建议把机器手定位成参考设计和 demo，场景选择标准是“哪个 demo 能让手厂工程师觉得用你的芯片省钱、省空间、省开发时间”。<span class="ev a">公认</span>（芯片行业通行做法）</p></div>
+  <div class="hole"><h3>2. 30–40 N 对轻物不是约束，持续发热才是</h3>
+    <p>上面算过了，日常抓取用不到这么大的横向力。你应该补两个参数：持续握力能保持多少秒不过热，以及在额定负载下能跑多少万次。这两个才是客户问得最多的。<span class="ev c">推测</span></p></div>
+  <div class="hole"><h3>3. 端侧 AI 在 MCU 上能做的事有边界</h3>
+    <p>能做：接触检测、滑移检测、抓取状态分类、电流估力、电机故障预测，这些都是小模型、高频率、低延迟。做不了：看图决定抓哪个、理解语言指令，那要靠上位机的 SoC 或 GPU。ST 也是把带 NPU 的 STM32N6 放在“感知/边缘 AI”位置，电机节点还是普通 MCU。所以你的 AI 卖点要讲“毫秒级反射”，别讲“大脑”。<span class="ev b">初步</span></p></div>
+  <div class="hole"><h3>4. “方便采数据”要采的是客户想要的数据</h3>
+    <p>视频和关节角很多人都有。现在稀缺的是可信的触觉和力数据，并且要带“成功/失败”标签。台架设计时就把自动打标签做进去，这比多采一万条无标签数据有用。<span class="ev b">初步</span></p></div>
+  <div class="hole"><h3>5. 电机数量会决定你能演示什么</h3>
+    <p>6 电机手只能做拇指侧摆、拇指弯曲和四指弯曲这类基础动作，四指没有侧摆连手机都拿不稳。场景 B 用 6 电机够了；C 和 A 里的精细操作要 10 个以上主动关节。先定场景再定电机数，芯片要管的轴数也跟着定。<span class="ev b">初步</span></p></div>
+</section>
+
+<section>
+  <h2>建议的下一步</h2>
+  <ul>
+    <li>确认 30–40 N 是峰值还是持续值，补上持续握力和寿命两个指标。</li>
+    <li>用 6 电机手 + 场景 B 搭一个自动抓取台架（转盘 + 电子秤 + 相机），先采 1 万次抓取数据，验证“只靠电流能不能检测接触和滑移”。这一步的结果决定要不要加触觉传感器。</li>
+    <li>把 A 的数据导出格式和时间同步做成 SDK 功能，拿去找科研客户试用。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>来源</h2>
+  <ul class="src">
+    <li>ST AN6570 灵巧手电机控制架构（2026-08）：<a href="https://www.st.com/resource/en/application_note/an6570-motor-control-architectures-for-dexterous-humanoid-robot-hands-stmicroelectronics.pdf" target="_blank" rel="noopener">st.com</a></li>
+    <li>TI TIDA-010992 六轴灵巧手参考设计：<a href="https://www.ti.com/tool/TIDA-010992" target="_blank" rel="noopener">ti.com</a></li>
+    <li>TI 人形机器人手方案页：<a href="https://www.ti.com/solution/humanoid-hand" target="_blank" rel="noopener">ti.com</a></li>
+    <li>灵巧手出货、价格、买家结构、痛点（中国经营报转载，2026-11-02）：<a href="https://finance.sina.cn/2026-11-02/detail-inixiiqz0487240.d.html" target="_blank" rel="noopener">finance.sina.cn</a></li>
+    <li>灵巧手价格区间、电机数与动作能力、发热返修（虎嗅，2026-08-11）：<a href="https://www.huxiu.com/article/4882124.html" target="_blank" rel="noopener">huxiu.com</a></li>
+    <li>汽车连接器插接力上限 75 N：SAE/USCAR-25 人机工程规范（行业公开规范）</li>
+  </ul>
+</section>
+</main>
+</body>
+</html>
