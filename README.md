@@ -30,6 +30,8 @@ PC ──USB── KM1M7C (3.3V IO) ⇄ TXB0104 (3.3V↔5V) ⇄ 74LVC2G241 (5V, 
 
 9. **机器手场景选型**：[`docs/usecase/机器手场景选型.html`](docs/usecase/机器手场景选型.html)。自研 MCU（电机控制 + 端侧 AI）用在灵巧手上时，先做哪个应用场景：8 个场景横向打分，3 个推荐方向（易碎物抓取防滑、数据采集手、3C 小件装配）纵向拆解，30–40 N 指尖力约束的量级分析，方案里的漏洞和下一步。下载后用浏览器打开。
 
+10. **新架构通信分析**：[`docs/新架构_M55M1/通信问题分析与路线.md`](docs/新架构_M55M1/通信问题分析与路线.md)。从“PC → 6 × KM1M7C 透明桥 → 舵机”换成“PC 上位机 → M55M1 主控 → 6 × KM1M7C → 舵机”时的 14 个关键问题（三段新链路、SPI/I2C/CAN-FD 取舍、传感器修正指令的接口）和分四期的执行路线。
+
 ## 目录
 
 ```
@@ -37,6 +39,7 @@ docs/breadboard/   接线文档、交互页面、电路图和布局图
 docs/exploded/     3D 爆炸图页面（three.js，单文件）
 docs/course/       嵌入式避坑课（单文件 HTML，10 关）
 docs/usecase/      机器手应用场景选型报告（单文件 HTML）
+docs/新架构_M55M1/  新架构（M55M1 主控 + 6 × KM1M7C）通信问题分析和执行路线
 firmware/dxl/      驱动（dxl.c / dxl.h）、硬件接口（dxl_port.h）、测试流程（dxl_example.c，两个舵机 dxl_example2.c）
 firmware/bridge/   PC ↔ 舵机转发固件（按包转发、自动切 DIR、请求队列）和要填 TODO 的模板
 firmware/test/     电脑上运行的测试（驱动、转发固件）
