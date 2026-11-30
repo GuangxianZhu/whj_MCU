@@ -64,6 +64,7 @@ PC ──USB── KM1M7C（Nuvoton，3.3V IO）⇄ TXB0104（Adafruit 1875 模�
 - **2026-11-29 新架构通信分析**：用户要从“PC → USB → 6 × KM1M7C 透明桥 → TTL → Dynamixel”换成“PC 上位机（只发手势、显示状态）→ USB → 上层主控（用户语音说 “M5 M1 / M55 M1”，**按 Nuvoton M55M1 假设，待确认**）→ SPI 或 I2C → 6 × KM1M7C → TTL → Dynamixel”，以后 KM1M7C 接传感器、根据传感器修正指令。分析在 `docs/新架构_M55M1/通信问题分析与路线.md`：最大漏洞是 orca_core 的标定/换算/手势要搬家（P0）；一次只换一段；①期 M55M1 用 UART 连 KM1M7C（透传固件不改），PC 的 `MultiBusClient` 只换传输层（帧带通道号）；长期板内 SPI、分散到手指用 CAN-FD，不建议 I2C 做主链路；传感器用“目标 + 包络”、KM1M7C 重新组包，不在包上打补丁，先改电流上限。等用户回答第 6 节 Q1–Q5（KM1M7C 放哪、M55M1 用什么板、主控型号、传感器类型、标定在哪做）。
 - **2026-11-30 RoboNext 2026 参观表**：`docs/展会/RoboNext2026_参观表.md`。展位号 A＝6号馆A区、B＝6号馆B区、C＝4号馆、D＝5号馆。用户 12/3、12/4 去，每天 15:10 必须离场。表里的记录栏和对比表由用户现场填写。
 - **2026-11-30 通信时序图**：`docs/时序图/机器手通信时序图.md`（mermaid sequenceDiagram，按 orca_core `48a3856` + `tools/orca/multibus/` + 用户透传固件的描述画）。指出 3 个问题：1 Mbps 下 TXEN 的 20 µs 窗口只有 2 字节时间；SDK 超时 34 ms 在 `parallel: false` 时会拖慢所有手指；演示步长 = sleep 20 ms + 6 块板写入时间。
+- **2026-11-30 演示时序图**：`docs/时序图/演示_张开闭合抓取时序图.md`，按 orca_core 官方 `examples/main_demo.py`（open_hand → power_grasp → pinch → 中立，8 步 × 20 ms，3 轮）画；用户说的“手打开关闭抓的 code”按这个理解，若指 `two_finger_demo.py` 再补。指出：姿势之间不等到位、没标定会自动撞限位、掉线不停。
 - 以后：根据传感器数据更新指令包（设计在 `firmware/应用通信流程.md` 第 6 节，用 `bridge_submit()`）。
 
 ## 仓库里有什么
