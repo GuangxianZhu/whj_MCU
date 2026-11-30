@@ -32,12 +32,15 @@ PC ──USB── KM1M7C (3.3V IO) ⇄ TXB0104 (3.3V↔5V) ⇄ 74LVC2G241 (5V, 
 
 10. **新架构通信分析**：[`docs/新架构_M55M1/通信问题分析与路线.md`](docs/新架构_M55M1/通信问题分析与路线.md)。从“PC → 6 × KM1M7C 透明桥 → 舵机”换成“PC 上位机 → M55M1 主控 → 6 × KM1M7C → 舵机”时的 14 个关键问题（三段新链路、SPI/I2C/CAN-FD 取舍、传感器修正指令的接口）和分四期的执行路线。明天汇报用的一页：[`汇报_待确认问题.md`](docs/新架构_M55M1/汇报_待确认问题.md)。
 
+11. **RoboNext 2026 参观表**：[`docs/展会/RoboNext2026_参观表.md`](docs/展会/RoboNext2026_参观表.md)。12/3、12/4 两天的分钟级行程（15:10 离场），每项有星级、展位号、出展公司、关注重点、要问的问题和记录栏；后面是灵巧手和力觉/触觉传感器的对比表，回来后填。
+
 ## 目录
 
 ```
 docs/breadboard/   接线文档、交互页面、电路图和布局图
 docs/exploded/     3D 爆炸图页面（three.js，单文件）
 docs/course/       嵌入式避坑课（单文件 HTML，10 关）
+docs/展会/         展会参观表
 docs/usecase/      机器手应用场景选型报告（中文 HTML、日语 Markdown）
 docs/新架构_M55M1/  新架构（M55M1 主控 + 6 × KM1M7C）通信问题分析和执行路线
 firmware/dxl/      驱动（dxl.c / dxl.h）、硬件接口（dxl_port.h）、测试流程（dxl_example.c，两个舵机 dxl_example2.c）
