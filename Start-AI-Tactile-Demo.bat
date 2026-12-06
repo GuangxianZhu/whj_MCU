@@ -25,6 +25,6 @@ if /i "%BRANCH%"=="main" (
 )
 
 :open
-echo [open] docs\tactile\ai_tactile_chip_demo.html  (needs internet for three.js)
+echo [open] docs\tactile\ai_tactile_chip_demo.html
 start "" "%~dp0docs\tactile\ai_tactile_chip_demo.html"
 endlocal
