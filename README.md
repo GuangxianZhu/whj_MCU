@@ -36,6 +36,8 @@ PC ──USB── KM1M7C (3.3V IO) ⇄ TXB0104 (3.3V↔5V) ⇄ 74LVC2G241 (5V, 
 
 12. **通信时序图**：[`docs/时序图/机器手通信时序图.md`](docs/时序图/机器手通信时序图.md)。PC → 6 × M7C → 转接电路 → 舵机的 UML 时序图（シーケンス図），实线 = 请求、虚线 = 应答：一次总线事务的字节和 TXEN 时序、启动、初始化、6 块板的控制周期、超时、断开，每一步标了函数、指令包和时间。15 分钟讲解稿（给领导讲用）：[`docs/时序图/15分钟讲解稿.md`](docs/时序图/15分钟讲解稿.md)。可编辑的 draw.io 版在同一文件夹（`.drawio`，每张图一页；改了 Markdown 后用 `python tools/mermaid_seq_to_drawio.py docs/时序图/*.md` 重新生成）。标定和预紧（`calibrate.py`、`tension.py`）的时序图：[`docs/时序图/标定与预紧时序图.md`](docs/时序图/标定与预紧时序图.md)。PDF 版在 `docs/时序图/pdf/`。英文版（Markdown、drawio、PDF）在 `docs/时序图/en/`。演示程序（`main_demo.py` 张开 → 握拳 → 捏取）的时序图：[`docs/时序图/演示_张开闭合抓取时序图.md`](docs/时序图/演示_张开闭合抓取时序图.md)。
 
+13. **AI 触觉芯片 3D 演示**：[`docs/tactile/ai_tactile_chip_demo.html`](docs/tactile/ai_tactile_chip_demo.html)（双击根目录 `Start-AI-Tactile-Demo.bat`，会先更新再用浏览器打开，需要联网加载 three.js）。他山科技指尖触觉传感器（TS-F）里的「数模混合 AI 触觉芯片」是什么：零件认识、爆炸图、普通做法和 AI 芯片做法的数据量对比、芯片内部 5 个模块（模拟前端、ADC、脉冲神经网络、权重存储、I2C/UART）和脉冲放电记录、「训练出来的」是哪部分。右上角切换中文 / 日本語 / English，网址末尾加 `#ja`、`#en` 直接打开对应语言。芯片内部布局、数据量、MCU 负荷为示意。
+
 ## 目录
 
 ```
@@ -43,6 +45,7 @@ docs/breadboard/   接线文档、交互页面、电路图和布局图
 docs/exploded/     3D 爆炸图页面（three.js，单文件）
 docs/course/       嵌入式避坑课（单文件 HTML，10 关）
 docs/展会/         展会参观表
+docs/tactile/      AI 触觉芯片 3D 演示（three.js，单文件，三语）
 docs/usecase/      机器手应用场景选型报告（中文 HTML、日语 Markdown）
 docs/新架构_M55M1/  新架构（M55M1 主控 + 6 × KM1M7C）通信问题分析和执行路线
 firmware/dxl/      驱动（dxl.c / dxl.h）、硬件接口（dxl_port.h）、测试流程（dxl_example.c，两个舵机 dxl_example2.c）
