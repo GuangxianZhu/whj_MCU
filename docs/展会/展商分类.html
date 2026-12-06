@@ -1,0 +1,203 @@
+<title>RoboNext 2026 展商分类</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: report to colleagues
+   IDEA engineering datasheet: exhibitor census as a parts spec sheet
+   PICTURE horizontal bars of 14 categories, China share inside each bar, relevance colour
+   COLOUR cobalt #1240e0 strip, white, black, pale #eef2ff zones, orange accent for MCU=0
+   TYPE Space Grotesk + Inter/Noto Sans SC
+   LAYOUT title strip + KPI row; chart left, observation check right; then tables */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mut:light-dark(#4a5163,#a3abc2);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbea,#2a3250);--co:light-dark(#1240e0,#5b80ff);--co2:light-dark(#9fb3f5,#2f4590);--gr:light-dark(#b8bfcf,#3a4158);--or:#ff5a1f;--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 32px)}
+.strip h1{font:600 clamp(28px,4.2vw,46px)/1.12 "Space Grotesk","Noto Sans SC",sans-serif;letter-spacing:-.02em;margin:0 0 10px;max-width:24em}
+.strip p{margin:0;max-width:62em;color:#dfe6ff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:24px;border:1px solid rgba(255,255,255,.25)}
+.kpi{background:var(--strip);padding:12px 14px}
+.kpi b{display:block;font:600 clamp(28px,3.4vw,40px)/1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:#dfe6ff}
+.kpi.hot b{color:#ffd2bf}
+h2{font:600 clamp(22px,2.6vw,30px)/1.2 "Space Grotesk","Noto Sans SC",sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 18px;font-size:15px}
+.grid2{display:grid;gap:28px}
+@media(min-width:960px){.grid2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.panel{border:1px solid var(--line);padding:18px}
+.zone{background:var(--zone)}
+.bars{display:grid;gap:7px}
+.br{display:grid;grid-template-columns:11.5em minmax(0,1fr) 2.4em;align-items:center;gap:10px;font-size:14px}
+.br .nm{line-height:1.25}
+.br .trk{height:20px;display:flex}
+.br .trk i{display:block;height:100%}
+.br .v{font:600 15px "Space Grotesk",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.c3 .a{background:var(--co)} .c3 .b{background:var(--co2)}
+.c2 .a{background:#e0662f} .c2 .b{background:#f3b496}
+.c1 .a{background:var(--gr)} .c1 .b{background:color-mix(in srgb,var(--gr) 45%,var(--bg))}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--mut);margin-top:14px}
+.key i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:5px}
+.chk{display:grid;gap:12px}
+.ck{border-left:4px solid var(--co);padding:4px 0 4px 12px}
+.ck.part{border-color:#e0662f}
+.ck h3{font-size:16px;margin:0 0 2px}
+.ck .tag{font-size:13px;font-weight:600;color:var(--co);margin-right:6px}
+.ck.part .tag{color:#c4501c}
+.ck p{margin:0;font-size:15px;color:var(--mut)}
+.ck p b{color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.n{font:600 15px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.stars{color:var(--co);white-space:nowrap;letter-spacing:1px}
+.rel{font-size:13px;font-weight:600;padding:1px 7px;border:1px solid currentColor;white-space:nowrap;display:inline-block;margin:0 4px 2px 0}
+.r-cus{color:var(--co)} .r-co{color:#2f8a4f} .r-cmp{color:#c4501c} .r-ref{color:var(--mut)}
+.semi td:first-child{font-weight:600}
+.tr{display:grid;gap:22px}
+@media(min-width:820px){.tr{grid-template-columns:1fr 1fr}}
+.tr ol{margin:0;padding-left:1.3em}
+.tr li{margin-bottom:10px}
+.tr li b{display:block}
+.mcu{border:2px solid var(--or);padding:16px 18px;margin-top:22px}
+.mcu h3{margin:0 0 6px;font-size:18px}
+.mcu p{margin:0 0 6px}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:600;padding:8px 0}
+.list{columns:3 16em;column-gap:28px;font-size:13.5px}
+.list h4{break-after:avoid;margin:12px 0 4px;font-size:14px;color:var(--co)}
+.list div{break-inside:avoid;line-height:1.5}
+.list span{color:var(--mut);font-variant-numeric:tabular-nums;margin-right:6px}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut);font-weight:600;flex:none}.br{grid-template-columns:7.5em minmax(0,1fr) 2.2em}}
+</style>
+
+<section class="band strip"><div class="in">
+<h1>291 家展商里没有一家 MCU 厂商：芯片藏在电机、传感器和灵巧手模组里面</h1>
+<p>RoboNext 2026（INTEX 大阪，12/2–12/4）官方展商名单逐家归类。你的现场印象基本被数据证实；需要补一句的是灵巧手：数量不多，而且几乎全是中国公司。</p>
+<div class="kpis">
+<div class="kpi"><b>291</b><span>家展商（官网 301 条，合并同一公司）</span></div>
+<div class="kpi hot"><b>0</b><span>家 MCU 厂商</span></div>
+<div class="kpi"><b>9</b><span>家半导体/电子元件相关（3%）</span></div>
+<div class="kpi"><b>55%</b><span>展商自选「製造業」标签（165/301）</span></div>
+<div class="kpi"><b>46</b><span>家中国公司，集中在关节模组和灵巧手</span></div>
+</div>
+</div></section>
+
+<section class="band"><div class="in grid2">
+<div>
+<h2>按类别：电机执行器和传感器是最大的零部件类</h2>
+<p class="sub">柱长＝展商数，深色段＝中国公司。颜色＝对半导体公司的帮助度。</p>
+<div class="bars" id="bars"></div>
+<div class="key"><span><i style="background:var(--co)"></i>★★★ 直接客户</span><span><i style="background:#e0662f"></i>★★ 合作 / 竞品 / 新需求</span><span><i style="background:var(--gr)"></i>★ 或无关：参考</span><span>浅色段＝日本及其他国家</span></div>
+</div>
+<div>
+<h2>你的观察 vs 数据</h2>
+<p class="sub">五条一致，一条需要补充。</p>
+<div class="chk" id="chk"></div>
+</div>
+</div></section>
+
+<section class="band zone"><div class="in">
+<h2>分类表：哪几类对半导体公司有用</h2>
+<p class="sub">★★★ 优先看：电机/执行器、灵巧手、传感器。这三类的产品里面都装着电机驱动、编码器接口、MCU，是芯片的直接买家。</p>
+<div class="scroll"><table class="stack" id="cat"><thead><tr><th>类别</th><th>家数</th><th>代表公司</th><th>对我们是</th><th>帮助度</th><th>说明</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>半导体相关只有 9 家，而且没有一家卖通用 MCU</h2>
+<p class="sub">瑞萨、ST、NXP、TI、英飞凌、Microchip、新唐都没有出展。到场的芯片公司全是「传感器芯片＋专用 IC」路线。</p>
+<div class="scroll"><table class="stack semi" id="semi"><thead><tr><th>公司</th><th>展位</th><th>类型</th><th>展什么</th><th>对我们是</th></tr></thead><tbody></tbody></table></div>
+<div class="mcu">
+<h3>为什么看不到 MCU</h3>
+<p>MCU 是零部件的零部件。机器人展的展商卖的是整机、关节模组、传感器，MCU 已经焊在这些模组的板子上，只在问「里面用什么芯片」时才会出现。MCU 厂商通常去 embedded world、ET&IoT、ESEC 这类电子展，或者通过代理商（这次只有 Restar/PALTEK 一家）接触机器人客户。</p>
+<p><b>对汇报的意思：</b>机器人展上没有 MCU 厂商直接对接关节和灵巧手厂家，这块是空的。要卖进去，路径是找第 1、2、3 类展商的硬件负责人，而不是机器人整机厂。</p>
+</div>
+</div></section>
+
+<section class="band zone"><div class="in">
+<h2>趋势：现在是「工厂＋二指」，下一步是「数据＋一体化关节」</h2>
+<div class="tr">
+<div class="panel" style="background:var(--bg)">
+<h3 style="margin-top:0">现在（展会上看到的主流）</h3>
+<ol>
+<li><b>工厂自动化仍是主场。</b>机械臂＋二指夹爪或吸盘＋3D 视觉，解决的是人手不足。政府的「中小企業省力化投資補助金」也来设了展位。</li>
+<li><b>二指够用的场景已经很成熟。</b>搬运、上下料、码垛、装配，节拍和精度都稳定，所以本体厂几乎不配五指手。</li>
+<li><b>中国零部件大举进入日本。</b>46 家中国展商里，15 家做关节模组/减速机/电机，8 家做灵巧手或人形，价格是主要武器。</li>
+<li><b>传感器往末端走。</b>6 轴力觉、触觉、接近觉开始做小，目标是塞进指尖和关节。</li>
+</ol>
+</div>
+<div class="panel" style="background:var(--bg)">
+<h3 style="margin-top:0">未来 3–5 年（展会上看到的苗头）</h3>
+<ol>
+<li><b>Physical AI 需要数据。</b>数据手套、动捕、遥操作已有 6 家专门展商，灵巧手厂家也几乎都带数据手套。先采数据再训练，是灵巧手现阶段最大的买家。</li>
+<li><b>一体化关节。</b>电机＋驱动＋编码器＋力觉＋MCU 做成一个模组（KingKong 的触觉伺服、MyActuator、ZeroErr）。芯片要求：多路 PWM、电流环、高速总线（EtherCAT/CAN FD）、多路传感器接口。</li>
+<li><b>处理下沉到传感器端。</b>他山的 AI 触觉芯片、DMP 的边缘 AI IP，把滤波和滑移判断放到靠近传感器的地方。MCU 要带一点 AI 算力。</li>
+<li><b>五指手从研究走向小批量现场。</b>先进入易碎/软物抓取、3C 小件，这正是二指做不好的地方。Chitose 讲座题目「5本指じゃないと…」讨论的就是这个分界。</li>
+</ol>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>全部 291 家（按类别）</h2>
+<p class="note">归类方法：官网名单逐家按主业人工归类，主业查不到的放进「其他/未确认」（23 家）。少数公司跨类（例如 MinebeaMitsumi 也有半导体业务，但本次展出的是电机和动捕手套），按展出内容归一类，各类数字可能有 ±2 的误差。数据取自 <a href="https://robonext.nikkan.co.jp/exhibitor/">RoboNext 2026 官网出展者一览</a>，2026-12-04 读取。</p>
+<details><summary>展开完整名单</summary><div class="list" id="list"></div></details>
+</div></section>
+
+<script>
+{
+const ROWS=[["D-14", "ACT Node", "P", "JP"], ["B-49", "AdD", "I", "JP"], ["B-36", "AETECH", "X", "KR"], ["A-102", "AgileX Robotics", "M", "CN"], ["D-01", "アクティオ", "P", "JP"], ["A-71", "Algomatic Dynamics", "W", "JP"], ["A-31", "アルプスアルパイン", "E", "JP"], ["A-38", "Aoting Intelligent", "M", "CN"], ["B-42", "アサ電子工業", "S", "JP"], ["C-24", "旭精機工業", "I", "JP"], ["A-52", "アサイ・エンジニアリング", "I", "JP"], ["B-25", "アジア航測", "W", "JP"], ["A-19", "ATOMIX", "X", "JP"], ["C-37", "AUBO Robotics", "R", "CN"], ["C-42", "AVITA", "W", "JP"], ["B-48", "Inspire Robots（因时）", "H", "CN"], ["A-18", "Tashan（他山）", "E", "CN"], ["B-79", "Xiaoyubot", "H", "CN"], ["B-80", "Bejaguar Exhibition", "O", "CN"], ["B-65", "bestat", "W", "JP"], ["B-34", "Bluerobot", "I", "KR"], ["C-42", "Booster Robotics", "H", "CN"], ["C-45", "ブリッジ・ソリューション", "I", "JP"], ["C-29", "ブライセン", "W", "JP"], ["D-42", "カシオ計算機", "X", "JP"], ["C-11", "セントラル工業", "I", "JP"], ["A-71", "JR東海", "O", "JP"], ["B-45", "Chitose Robotics", "I", "JP"], ["C-07", "千代田興業", "I", "JP"], ["A-29", "CKD", "G", "JP"], ["D-01", "建設RXコンソーシアム", "P", "JP"], ["C-08", "クロスデザイン", "X", "JP"], ["B-40", "CubeMars", "A", "CN"], ["A-50", "CUP-K", "O", "JP"], ["B-58", "Daejeon Technopark", "O", "KR"], ["A-69", "ダイヘン", "R", "JP"], ["B-78", "大喜産業", "I", "JP"], ["B-49", "データ・デザイン", "W", "JP"], ["D-22", "ダイドー(農)", "P", "JP"], ["C-45", "デナリパム", "W", "JP"], ["B-74", "デンソーウェーブ", "R", "JP"], ["B-49", "電通総研", "W", "JP"], ["A-66", "Dexmate", "H", "US"], ["C-27", "DexRobot", "H", "CN"], ["C-45", "DMP（边缘AI IP）", "E", "JP"], ["C-22", "Dobot", "R", "CN"], ["B-12", "DOYOKU DRIVE", "A", "CN"], ["C-25", "アーストレック ロボティクス", "P", "JP"], ["C-49", "Elite Robot", "R", "CN"], ["B-06", "emblem", "X", "JP"], ["B-74", "新エフエイコム", "W", "JP"], ["C-42", "Fairy Devices", "T", "JP"], ["B-85", "FANUC", "R", "JP"], ["A-49", "ファスニング・ラボ", "I", "JP"], ["D-21", "FieldWorks", "P", "JP"], ["A-62", "FingerVision", "S", "JP"], ["A-25", "エフ・アイ・ティ", "I", "JP"], ["C-30", "FNS", "I", "JP"], ["A-13", "フジル", "I", "JP"], ["B-33", "福井精機工業", "I", "JP"], ["B-22", "Gaussy", "W", "JP"], ["A-47", "Genics", "I", "JP"], ["A-45", "グランツテクノワークス", "I", "JP"], ["A-50", "首都圏産業活性化協会", "O", "JP"], ["D-17", "グリーンサム", "P", "JP"], ["A-32", "Huayan Robotics", "R", "CN"], ["A-10", "Seal Robot", "A", "CN"], ["B-58", "Gyeonggi Center", "O", "KR"], ["C-22", "浜正", "I", "JP"], ["A-02", "Seenpin（新剑传动）", "A", "CN"], ["A-55", "阪南大学", "O", "JP"], ["C-38", "Harmonic Drive", "A", "JP"], ["C-20", "HCI", "I", "JP"], ["A-71", "Highlanders", "W", "JP"], ["C-31", "北越電研", "C", "JP"], ["D-16", "ほくつう", "P", "JP"], ["D-13", "ホシデン", "E", "JP"], ["B-70", "HTP Automation", "I", "JP"], ["B-11", "Huizhou Wenshan", "X", "CN"], ["C-45", "i-RooBO Network Forum", "O", "JP"], ["B-70", "i-テクノロジー", "I", "JP"], ["C-48", "IAI", "A", "JP"], ["A-06", "iC-Haus（编码器IC）", "E", "DE"], ["B-46", "IDEC", "C", "JP"], ["B-18", "イマクリエイト", "T", "JP"], ["B-50", "イマオコーポレーション", "G", "JP"], ["A-12", "InD Events", "O", "AE"], ["C-40", "Informa Markets", "O", "TH"], ["D-11", "スマート農業推進会議", "O", "JP"], ["B-21", "Itumo", "W", "JP"], ["B-23", "JAKA", "R", "CN"], ["A-71", "JAXA", "O", "JP"], ["D-19", "日本農業機械工業会", "O", "JP"], ["B-26", "日本原子力研究開発機構", "O", "JP"], ["B-01", "日本認証", "O", "JP"], ["B-82", "ジャパンマグネット", "A", "JP"], ["C-11", "日本部品供給装置工業会", "O", "JP"], ["C-05", "日本品質保証機構", "O", "JP"], ["C-13", "日本ロボット工業会", "O", "JP"], ["B-04", "ロボットSIer協会", "O", "JP"], ["B-03", "機械振興協会", "O", "JP"], ["A-71", "日揮グローバル", "O", "JP"], ["B-62", "EYOU Robotics（伊佑）", "A", "CN"], ["B-32", "Jinhua Lanhai Photoelectricity", "S", "CN"], ["B-53", "JINOSYS", "X", "KR"], ["D-01", "ジザイエ", "T", "JP"], ["A-46", "樹脂リードモデル", "I", "JP"], ["B-51", "K-Robot Pavilion", "O", "KR"], ["A-08", "Melexis", "E", "BE"], ["A-13", "神谷商会", "I", "JP"], ["A-47", "神奈川県立産業技術総合研究所", "O", "JP"], ["B-19", "金沢工業大学", "O", "JP"], ["D-01", "関電工", "P", "JP"], ["B-70", "金子コード", "C", "JP"], ["A-44", "カネパッケージ", "I", "JP"], ["C-23", "関東機械センター", "I", "JP"], ["A-46", "関東精密", "I", "JP"], ["C-04", "Kardex", "M", "CH"], ["A-09", "Karobert Technology", "X", "US"], ["A-68", "川崎重工業", "R", "JP"], ["A-64", "キーエンス", "S", "JP"], ["D-01", "キッズウェイ", "P", "JP"], ["A-13", "木村鋳造所", "I", "JP"], ["D-01", "きんでん", "P", "JP"], ["C-44", "KingKong Robotics", "A", "CN"], ["A-21", "コバヤシ", "I", "JP"], ["B-58", "Korea Assoc. of AI·Robot", "O", "KR"], ["A-14", "興和オプトロニクス", "S", "JP"], ["A-71", "クボタ", "P", "JP"], ["D-01", "熊谷組", "P", "JP"], ["C-09", "クラボウ", "S", "JP"], ["C-31", "倉茂電工", "C", "JP"], ["A-71", "京都橘大学", "O", "JP"], ["C-16", "省力化投資補助金事務局", "O", "JP"], ["A-30", "Leaderdrive（绿的谐波）", "A", "CN"], ["B-28", "Leptrino", "S", "JP"], ["B-60", "Lingyu Robotics（DexTeleop）", "T", "CN"], ["A-26", "LinkerBot（灵心巧手）", "H", "CN"], ["C-45", "マシンオート", "I", "JP"], ["B-55", "Magenta Robotics", "X", "KR"], ["D-18", "マゼックス", "P", "JP"], ["B-75", "Mech-Mind", "S", "CN"], ["C-41", "ミネベアミツミ", "A", "JP"], ["D-11", "農林水産省", "O", "JP"], ["D-45", "経済産業省", "O", "JP"], ["A-71", "国土交通省", "O", "JP"], ["A-40", "エム・アイ・アール", "I", "JP"], ["B-61", "ミスミ", "C", "JP"], ["B-49", "三井物産マシンテック", "I", "JP"], ["D-41", "ミズノ", "P", "JP"], ["A-46", "モールドテック", "I", "JP"], ["A-71", "monoAI Robotics", "W", "JP"], ["B-10", "森宝", "I", "JP"], ["A-24", "MOTOREVO", "A", "CN"], ["A-17", "ミューラボ", "A", "JP"], ["C-10", "村田精工", "I", "JP"], ["C-14", "奈珂電子（昆山）", "I", "CN"], ["B-84", "不二越", "R", "JP"], ["A-39", "NACOL", "I", "JP"], ["B-68", "Encos（因克斯）", "H", "CN"], ["C-32", "南陽", "I", "JP"], ["B-09", "NEDO", "O", "JP"], ["A-65", "ニュースダイジェスト社", "O", "JP"], ["B-08", "次世代ロボットエンジニア支援機構", "O", "JP"], ["C-35", "エヌアイシ・オートテック", "I", "JP"], ["D-01", "レンタルのニッケン", "P", "JP"], ["C-15", "日本オートマティック・コントロール", "I", "JP"], ["C-21", "西川産業", "I", "JP"], ["D-01", "西尾レントオール", "P", "JP"], ["C-31", "日星電気", "C", "JP"], ["A-23", "Noitom Robotics（诺亦腾）", "T", "CN"], ["A-03", "リケンNPR", "X", "JP"], ["A-60", "日本精工 NSK", "A", "JP"], ["C-18", "NTNテクニカルサービス", "A", "JP"], ["D-01", "大林組", "P", "JP"], ["A-47", "小川優機製作所", "I", "JP"], ["A-15", "岡谷鋼機", "I", "JP"], ["C-22", "OMKS", "I", "JP"], ["C-11", "大阪精工", "I", "JP"], ["D-40", "オリジン", "I", "JP"], ["B-74", "ORiN協議会", "O", "JP"], ["C-25", "大阪商工会議所", "O", "JP"], ["A-55", "大阪公立大学", "O", "JP"], ["B-20", "大阪府教育庁", "O", "JP"], ["D-30", "大阪外食産業協会", "O", "JP"], ["B-76", "パナソニック グループ", "R", "JP"], ["B-17", "フォトニック・エッジ", "S", "JP"], ["C-33", "ピアブ・ジャパン PIAB", "G", "SE"], ["B-52", "PLAiF", "W", "KR"], ["A-42", "Qeight", "X", "JP"], ["B-35", "REACH Machinery", "A", "CN"], ["B-81", "レスター／PALTEK（半导体代理）", "E", "JP"], ["B-37", "ROAI", "W", "KR"], ["C-45", "ロボリューション", "I", "JP"], ["C-01", "ロボットデリバリー協会", "O", "JP"], ["B-02", "ロボット加工技術研究会", "O", "JP"], ["B-03", "RINGプロジェクト", "O", "JP"], ["C-39", "Robotphoenix", "R", "CN"], ["C-26", "RT.ワークス", "P", "JP"], ["C-49", "RYODEN", "I", "JP"], ["B-29", "Rysen Robotics", "H", "CN"], ["B-54", "SAEON", "X", "KR"], ["A-41", "さがみはらロボットビジネス協議会", "O", "JP"], ["A-49", "サイマコーポレーション", "I", "JP"], ["A-71", "さくらインターネット", "W", "JP"], ["A-51", "シュヴァルベル", "I", "JP"], ["B-57", "Scientec Lab Center", "X", "KR"], ["C-31", "泉州電業", "C", "JP"], ["B-38", "Sensitec（磁阻传感芯片）", "E", "DE"], ["D-01", "センシンロボティクス", "P", "JP"], ["A-59", "SERVO-ROBOT", "S", "CA"], ["A-70", "Ant Robby（蚂蚁灵波）", "H", "CN"], ["A-27", "Slamtec（思岚）", "S", "CN"], ["A-36", "Nous Robot", "R", "CN"], ["B-63", "Skyworth XR（Pancake）", "T", "CN"], ["B-44", "XJCSENSOR（鑫精诚）", "S", "CN"], ["A-04", "島根自動機", "I", "JP"], ["D-01", "清水建設", "P", "JP"], ["A-71", "シャインマスカット栽培コンソーシアム", "P", "JP"], ["A-55", "信栄工業", "I", "JP"], ["A-07", "Shining 3D（先临三维）", "S", "CN"], ["B-77", "しのはらプレスサービス", "I", "JP"], ["A-13", "静岡県産業振興財団", "O", "JP"], ["C-19", "シンフォニアテクノロジー", "M", "JP"], ["B-15", "Detail Future", "X", "SG"], ["B-56", "SLM", "X", "KR"], ["D-20", "SmartOne", "P", "JP"], ["B-59", "SNUAILAB", "W", "KR"], ["C-45", "TEQS（大阪産業局）", "O", "JP"], ["A-13", "ソミックトランスフォーメーション", "P", "JP"], ["B-69", "エスエスシー", "I", "JP"], ["A-53", "聖マリアンナ医科大学", "O", "JP"], ["A-106", "StarMotion Precision", "A", "CN"], ["B-72", "ストラタシス・ジャパン", "I", "US"], ["A-67", "住友電気工業", "C", "JP"], ["A-67", "住友理工", "S", "JP"], ["D-15", "Suzak", "P", "JP"], ["C-36", "Joy-Motion", "A", "CN"], ["B-13", "MyActuator（脉塔）", "A", "CN"], ["B-43", "Zongwei Technology", "A", "CN"], ["C-12", "SYncle", "X", "JP"], ["A-13", "TAFLINK", "I", "JP"], ["B-66", "TAIROA（台湾）", "O", "TW"], ["C-31", "太陽ケーブルテック", "C", "JP"], ["C-43", "太陽誘電", "E", "JP"], ["D-01", "竹中工務店", "P", "JP"], ["A-61", "タツタ電線", "C", "JP"], ["A-16", "タワシテック", "X", "JP"], ["B-83", "Tebiki", "W", "JP"], ["A-67", "テクノアソシエ", "I", "JP"], ["C-22", "TechShare", "I", "JP"], ["B-27", "テガラ", "I", "JP"], ["B-13", "帝華機械", "I", "JP"], ["B-31", "セーフティグローバル推進機構", "O", "JP"], ["C-02", "日本物流システム機器協会", "O", "JP"], ["A-43", "西武信用金庫/西武トレーディング", "O", "JP"], ["A-37", "Thinker", "S", "JP"], ["C-46", "THK", "A", "JP"], ["B-39", "TMT神津", "I", "JP"], ["A-05", "東北エンタープライズ", "I", "JP"], ["A-71", "東京都立大学", "O", "JP"], ["A-48", "TOMOMI RESEARCH", "X", "JP"], ["C-28", "トーヨーコーケン", "I", "JP"], ["B-71", "TRIART", "X", "JP"], ["C-17", "トラスト・テクノロジー", "W", "JP"], ["C-03", "Twinny", "M", "KR"], ["A-34", "ユニパルス", "S", "JP"], ["B-64", "ユニック", "I", "JP"], ["A-103", "UNIQCONN", "X", "JP"], ["A-56", "VEST", "X", "JP"], ["B-05", "VicOne", "W", "JP"], ["B-51", "VISIONSPACE", "S", "KR"], ["A-28", "Visual Components", "W", "FI"], ["C-45", "ヴイストン", "P", "JP"], ["C-31", "ワゴジャパン WAGO", "C", "DE"], ["B-16", "和ロボ", "X", "JP"], ["D-12", "農研機構 西日本農業研究センター", "O", "JP"], ["A-01", "WHA A.I.", "W", "KR"], ["B-67", "Crabnova（巨蟹传动）", "A", "CN"], ["B-41", "八千代ソリューションズ", "I", "JP"], ["A-57", "山善", "I", "JP"], ["C-47", "安川電機", "R", "JP"], ["A-54", "横浜国立大学", "O", "JP"], ["A-33", "ZeroErr（零差云控）", "A", "CN"], ["A-35", "Reagle Sensing（瑞鸽）", "S", "CN"], ["A-11", "浙江省机器人产业发展协会", "O", "CN"], ["A-58", "Zivid", "S", "NO"], ["C-34", "ブリヂストン ソフトロボティクス", "G", "JP"], ["B-73", "ダイドー(チェーン)", "I", "JP"], ["A-22", "346", "X", "JP"], ["C-06", "A&Cサービス", "I", "JP"]];
+const CATS=[
+{k:'A',n:'电机 / 减速机 / 关节模组',lv:3,rel:['cus'],rep:'Harmonic Drive、NSK、THK、MinebeaMitsumi、IAI、绿的谐波、ZeroErr、MyActuator、CubeMars、KingKong',why:'每个关节都有电机驱动＋编码器＋MCU。中国 15 家都在做一体化关节，是最直接的 MCU 买家。'},
+{k:'S',n:'传感器（力觉/触觉/视觉/测距）',lv:3,rel:['cus','co'],rep:'KEYENCE、Leptrino、XJCSENSOR、FingerVision、Unipulse、Thinker、Mech-Mind、Zivid、Slamtec、住友理工',why:'力觉和触觉需要 AFE＋ADC＋MCU 做前端处理；做小、做数字接口是共同方向。'},
+{k:'H',n:'人形机器人 / 灵巧手',lv:3,rel:['cus','ref'],rep:'因时、LinkerBot、DexRobot、Rysen、Encos、Booster、Dexmate、蚂蚁灵波',why:'一只手 6–22 个电机，每根手指一块驱动板，和我们的机器手项目最接近。9 家里 8 家是中国公司。'},
+{k:'E',n:'半导体 / 电子元件 / 代理',lv:2,rel:['cmp','co'],rep:'Melexis、iC-Haus、Sensitec、他山、DMP、Restar/PALTEK',why:'传感器芯片和专用 IC 厂商，在同一块板子上和 MCU 并存。能当竞品看，也能做参考设计伙伴。'},
+{k:'T',n:'遥操作 / 动捕 / 数据手套 / XR',lv:2,rel:['cus'],rep:'Noitom（诺亦腾）、Lingyu DexTeleop、Skyworth XR、Fairy Devices、ジザイエ',why:'数据手套里有 IMU＋MCU＋无线；Physical AI 采数据的入口，是新增需求。'},
+{k:'G',n:'气动 / 夹爪 / 末端执行器',lv:2,rel:['cus'],rep:'CKD、PIAB、イマオ、Bridgestone TETOTE',why:'电动夹爪内有小电机驱动和 MCU。单独出展的夹爪厂很少，二指夹爪多数跟着机械臂一起展。'},
+{k:'R',n:'工业机器人本体（机械臂）',lv:1,rel:['ref'],rep:'FANUC、安川、川崎、デンソーウェーブ、不二越、ダイヘン、Panasonic、AUBO、JAKA、Dobot、Elite',why:'控制器大多自研、用量大但门槛高、认证周期长。看应用趋势，不是近期客户。'},
+{k:'W',n:'AI / 软件 / 仿真',lv:1,rel:['ref'],rep:'Visual Components、Highlanders、Algomatic Dynamics、PLAiF、ブライセン、電通総研',why:'边缘 AI 需求的来源，决定以后 MCU 要跑什么模型。'},
+{k:'M',n:'移动 / 物流机器人',lv:1,rel:['ref'],rep:'AgileX、Twinny、Kardex、シンフォニア',why:'AMR/AGV 用电机驱动，但这次展商少。'},
+{k:'C',n:'线缆 / 连接器 / FA 电气部件',lv:1,rel:['ref'],rep:'ミスミ、IDEC、WAGO、住友電工、タツタ電線、金子コード',why:'和芯片关系不大。'},
+{k:'I',n:'系统集成 / 自动化设备 / 商社 / 加工',lv:1,rel:['ref'],rep:'山善、RYODEN、三井物産マシンテック、岡谷鋼機、TechShare、Chitose Robotics',why:'最大一类。了解现场需求有用，不直接买芯片。'},
+{k:'P',n:'应用机器人（农业/建设/护理/服务）',lv:1,rel:['ref'],rep:'清水建設、大林組、竹中工務店、クボタ、きんでん、RT.ワークス',why:'用户侧，看场景。'},
+{k:'O',n:'团体 / 政府 / 大学 / 展会',lv:1,rel:['ref'],rep:'NEDO、経済産業省、農林水産省、日本ロボット工業会、SIer 協会、K-Robot Pavilion',why:'补助金和标准信息来源。'},
+{k:'X',n:'其他 / 主业未确认',lv:1,rel:['ref'],rep:'カシオ、ストラタシス 以外的小公司',why:'—'}
+];
+const REL={cus:['客户','r-cus'],co:['合作','r-co'],cmp:['竞品','r-cmp'],ref:['参考','r-ref']};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cnt=k=>ROWS.filter(r=>r[2]===k).length;
+const cn=k=>ROWS.filter(r=>r[2]===k&&r[3]==='CN').length;
+CATS.forEach(c=>{c.v=cnt(c.k);c.cn=cn(c.k)});
+const order=[...CATS].sort((a,b)=>b.lv-a.lv||b.v-a.v);
+const max=Math.max(...CATS.map(c=>c.v));
+document.getElementById('bars').innerHTML=order.map(c=>`<div class="br c${c.lv}"><div class="nm">${esc(c.n)}</div><div class="trk"><i class="a" style="width:${c.cn/max*100}%"></i><i class="b" style="width:${(c.v-c.cn)/max*100}%"></i></div><div class="v">${c.v}</div></div>`).join('');
+document.querySelector('#cat tbody').innerHTML=order.map(c=>`<tr><td data-l="类别"><b>${esc(c.n)}</b></td><td class="n" data-l="家数">${c.v}${c.cn?` <span class="note">（中 ${c.cn}）</span>`:''}</td><td data-l="代表公司">${esc(c.rep)}</td><td data-l="对我们是">${c.rel.map(r=>`<span class="rel ${REL[r][1]}">${REL[r][0]}</span>`).join('')}</td><td data-l="帮助度"><span class="stars">${'★'.repeat(c.lv)}</span></td><td data-l="说明">${esc(c.why)}</td></tr>`).join('');
+const CK=[
+['一致','大部分是工厂用的机器人','官方标签「製造業」165/301（55%），是所有用途标签里最多的。机械臂本体 14 家＋系统集成/商社 66 家＋FA 部件 11 家，合计约三分之一。',0],
+['一致','基本用二指夹爪，二指已经做得很好','机械臂厂演示几乎都配二指或吸盘。夹爪本身不单独成大类（专门夹爪厂只有 4 家），因为它是机械臂的标配附件。',0],
+['补充','很少用人形手','对日本展商成立。灵巧手/人形有 9 家，<b>其中 8 家是中国公司</b>（因时、LinkerBot、DexRobot 等），日本厂家只把手当演示（Harmonic Drive、MinebeaMitsumi）。它们的主要买家是采数据和做研究的，还没进产线。',1],
+['一致','传感器展商多',`传感器 ${cnt('S')} 家；再加上 Melexis、iC-Haus、Sensitec 三家传感器芯片，一共 ${cnt('S')+3} 家，是零部件第二大类。`,0],
+['一致','电机展商多',`电机/减速机/关节模组 ${cnt('A')} 家，零部件第一大类，其中 ${cn('A')} 家是中国公司，多数在卖一体化关节。`,0],
+['一致','几乎没看到卖 MCU 的','数据确认：0 家 MCU 厂商。半导体/电子元件相关只有 9 家（3%），全是传感器芯片、专用 IC、元件或代理。',0]
+];
+document.getElementById('chk').innerHTML=CK.map(c=>`<div class="ck${c[3]?' part':''}"><h3><span class="tag">${c[0]}</span>${esc(c[1])}</h3><p>${c[2]}</p></div>`).join('');
+const SEMI=[
+['Melexis（比利时）','A-08','芯片原厂','Tactaxis 磁式 3D 触觉、电感式编码器、电机驱动 IC','cmp'],
+['iC-Haus（德国）','A-06','芯片原厂','编码器 IC、激光/光电驱动 IC','cmp'],
+['Sensitec（德国）','B-38','芯片原厂','磁阻（MR）角度/电流传感芯片','co'],
+['他山 Tashan（中国）','A-18','芯片原厂','AI 触觉芯片＋整手触觉模组','cmp'],
+['DMP ディジタルメディアプロフェッショナル','C-45','IP 厂商','边缘 AI / 图像处理 IP','co'],
+['Restar / PALTEK','B-81','半导体代理','边缘 AI 芯片、FPGA 方案','co'],
+['太陽誘電','C-43','电子元件','电容、电感等被动元件','ref'],
+['アルプスアルパイン','A-31','电子元件','传感器、触觉反馈元件','ref'],
+['ホシデン','D-13','电子元件','连接器、传感器元件','ref']
+];
+document.querySelector('#semi tbody').innerHTML=SEMI.map(s=>`<tr><td data-l="公司">${esc(s[0])}</td><td data-l="展位">${esc(s[1])}</td><td data-l="类型">${esc(s[2])}</td><td data-l="展什么">${esc(s[3])}</td><td data-l="对我们是"><span class="rel ${REL[s[4]][1]}">${REL[s[4]][0]}</span></td></tr>`).join('');
+document.getElementById('list').innerHTML=order.map(c=>`<h4>${esc(c.n)}（${c.v}）</h4>`+ROWS.filter(r=>r[2]===c.k).sort((a,b)=>a[0].localeCompare(b[0])).map(r=>`<div><span>${esc(r[0])}</span>${esc(r[1])}${r[3]!=='JP'?` <span>${esc(r[3])}</span>`:''}</div>`).join('')).join('');
+}
+</script>

@@ -1,0 +1,291 @@
+D-14|ACT Node|P|JP
+B-49|AdD|I|JP
+B-36|AETECH|X|KR
+A-102|AgileX Robotics|M|CN
+D-01|アクティオ|P|JP
+A-71|Algomatic Dynamics|W|JP
+A-31|アルプスアルパイン|E|JP
+A-38|Aoting Intelligent|M|CN
+B-42|アサ電子工業|S|JP
+C-24|旭精機工業|I|JP
+A-52|アサイ・エンジニアリング|I|JP
+B-25|アジア航測|W|JP
+A-19|ATOMIX|X|JP
+C-37|AUBO Robotics|R|CN
+C-42|AVITA|W|JP
+B-48|Inspire Robots（因时）|H|CN
+A-18|Tashan（他山）|E|CN
+B-79|Xiaoyubot|H|CN
+B-80|Bejaguar Exhibition|O|CN
+B-65|bestat|W|JP
+B-34|Bluerobot|I|KR
+C-42|Booster Robotics|H|CN
+C-45|ブリッジ・ソリューション|I|JP
+C-29|ブライセン|W|JP
+D-42|カシオ計算機|X|JP
+C-11|セントラル工業|I|JP
+A-71|JR東海|O|JP
+B-45|Chitose Robotics|I|JP
+C-07|千代田興業|I|JP
+A-29|CKD|G|JP
+D-01|建設RXコンソーシアム|P|JP
+C-08|クロスデザイン|X|JP
+B-40|CubeMars|A|CN
+A-50|CUP-K|O|JP
+B-58|Daejeon Technopark|O|KR
+A-69|ダイヘン|R|JP
+B-78|大喜産業|I|JP
+B-49|データ・デザイン|W|JP
+D-22|ダイドー(農)|P|JP
+C-45|デナリパム|W|JP
+B-74|デンソーウェーブ|R|JP
+B-49|電通総研|W|JP
+A-66|Dexmate|H|US
+C-27|DexRobot|H|CN
+C-45|DMP（边缘AI IP）|E|JP
+C-22|Dobot|R|CN
+B-12|DOYOKU DRIVE|A|CN
+C-25|アーストレック ロボティクス|P|JP
+C-49|Elite Robot|R|CN
+B-06|emblem|X|JP
+B-74|新エフエイコム|W|JP
+C-42|Fairy Devices|T|JP
+B-85|FANUC|R|JP
+A-49|ファスニング・ラボ|I|JP
+D-21|FieldWorks|P|JP
+A-62|FingerVision|S|JP
+A-25|エフ・アイ・ティ|I|JP
+C-30|FNS|I|JP
+A-13|フジル|I|JP
+B-33|福井精機工業|I|JP
+B-22|Gaussy|W|JP
+A-47|Genics|I|JP
+A-45|グランツテクノワークス|I|JP
+A-50|首都圏産業活性化協会|O|JP
+D-17|グリーンサム|P|JP
+A-32|Huayan Robotics|R|CN
+A-10|Seal Robot|A|CN
+B-58|Gyeonggi Center|O|KR
+C-22|浜正|I|JP
+A-02|Seenpin（新剑传动）|A|CN
+A-55|阪南大学|O|JP
+C-38|Harmonic Drive|A|JP
+C-20|HCI|I|JP
+A-71|Highlanders|W|JP
+C-31|北越電研|C|JP
+D-16|ほくつう|P|JP
+D-13|ホシデン|E|JP
+B-70|HTP Automation|I|JP
+B-11|Huizhou Wenshan|X|CN
+C-45|i-RooBO Network Forum|O|JP
+B-70|i-テクノロジー|I|JP
+C-48|IAI|A|JP
+A-06|iC-Haus（编码器IC）|E|DE
+B-46|IDEC|C|JP
+B-18|イマクリエイト|T|JP
+B-50|イマオコーポレーション|G|JP
+A-12|InD Events|O|AE
+C-40|Informa Markets|O|TH
+D-11|スマート農業推進会議|O|JP
+B-21|Itumo|W|JP
+B-23|JAKA|R|CN
+A-71|JAXA|O|JP
+D-19|日本農業機械工業会|O|JP
+B-26|日本原子力研究開発機構|O|JP
+B-01|日本認証|O|JP
+B-82|ジャパンマグネット|A|JP
+C-11|日本部品供給装置工業会|O|JP
+C-05|日本品質保証機構|O|JP
+C-13|日本ロボット工業会|O|JP
+B-04|ロボットSIer協会|O|JP
+B-03|機械振興協会|O|JP
+A-71|日揮グローバル|O|JP
+B-62|EYOU Robotics（伊佑）|A|CN
+B-32|Jinhua Lanhai Photoelectricity|S|CN
+B-53|JINOSYS|X|KR
+D-01|ジザイエ|T|JP
+A-46|樹脂リードモデル|I|JP
+B-51|K-Robot Pavilion|O|KR
+A-08|Melexis|E|BE
+A-13|神谷商会|I|JP
+A-47|神奈川県立産業技術総合研究所|O|JP
+B-19|金沢工業大学|O|JP
+D-01|関電工|P|JP
+B-70|金子コード|C|JP
+A-44|カネパッケージ|I|JP
+C-23|関東機械センター|I|JP
+A-46|関東精密|I|JP
+C-04|Kardex|M|CH
+A-09|Karobert Technology|X|US
+A-68|川崎重工業|R|JP
+A-64|キーエンス|S|JP
+D-01|キッズウェイ|P|JP
+A-13|木村鋳造所|I|JP
+D-01|きんでん|P|JP
+C-44|KingKong Robotics|A|CN
+A-21|コバヤシ|I|JP
+B-58|Korea Assoc. of AI·Robot|O|KR
+A-14|興和オプトロニクス|S|JP
+A-71|クボタ|P|JP
+D-01|熊谷組|P|JP
+C-09|クラボウ|S|JP
+C-31|倉茂電工|C|JP
+A-71|京都橘大学|O|JP
+C-16|省力化投資補助金事務局|O|JP
+A-30|Leaderdrive（绿的谐波）|A|CN
+B-28|Leptrino|S|JP
+B-60|Lingyu Robotics（DexTeleop）|T|CN
+A-26|LinkerBot（灵心巧手）|H|CN
+C-45|マシンオート|I|JP
+B-55|Magenta Robotics|X|KR
+D-18|マゼックス|P|JP
+B-75|Mech-Mind|S|CN
+C-41|ミネベアミツミ|A|JP
+D-11|農林水産省|O|JP
+D-45|経済産業省|O|JP
+A-71|国土交通省|O|JP
+A-40|エム・アイ・アール|I|JP
+B-61|ミスミ|C|JP
+B-49|三井物産マシンテック|I|JP
+D-41|ミズノ|P|JP
+A-46|モールドテック|I|JP
+A-71|monoAI Robotics|W|JP
+B-10|森宝|I|JP
+A-24|MOTOREVO|A|CN
+A-17|ミューラボ|A|JP
+C-10|村田精工|I|JP
+C-14|奈珂電子（昆山）|I|CN
+B-84|不二越|R|JP
+A-39|NACOL|I|JP
+B-68|Encos（因克斯）|H|CN
+C-32|南陽|I|JP
+B-09|NEDO|O|JP
+A-65|ニュースダイジェスト社|O|JP
+B-08|次世代ロボットエンジニア支援機構|O|JP
+C-35|エヌアイシ・オートテック|I|JP
+D-01|レンタルのニッケン|P|JP
+C-15|日本オートマティック・コントロール|I|JP
+C-21|西川産業|I|JP
+D-01|西尾レントオール|P|JP
+C-31|日星電気|C|JP
+A-23|Noitom Robotics（诺亦腾）|T|CN
+A-03|リケンNPR|X|JP
+A-60|日本精工 NSK|A|JP
+C-18|NTNテクニカルサービス|A|JP
+D-01|大林組|P|JP
+A-47|小川優機製作所|I|JP
+A-15|岡谷鋼機|I|JP
+C-22|OMKS|I|JP
+C-11|大阪精工|I|JP
+D-40|オリジン|I|JP
+B-74|ORiN協議会|O|JP
+C-25|大阪商工会議所|O|JP
+A-55|大阪公立大学|O|JP
+B-20|大阪府教育庁|O|JP
+D-30|大阪外食産業協会|O|JP
+B-76|パナソニック グループ|R|JP
+B-17|フォトニック・エッジ|S|JP
+C-33|ピアブ・ジャパン PIAB|G|SE
+B-52|PLAiF|W|KR
+A-42|Qeight|X|JP
+B-35|REACH Machinery|A|CN
+B-81|レスター／PALTEK（半导体代理）|E|JP
+B-37|ROAI|W|KR
+C-45|ロボリューション|I|JP
+C-01|ロボットデリバリー協会|O|JP
+B-02|ロボット加工技術研究会|O|JP
+B-03|RINGプロジェクト|O|JP
+C-39|Robotphoenix|R|CN
+C-26|RT.ワークス|P|JP
+C-49|RYODEN|I|JP
+B-29|Rysen Robotics|H|CN
+B-54|SAEON|X|KR
+A-41|さがみはらロボットビジネス協議会|O|JP
+A-49|サイマコーポレーション|I|JP
+A-71|さくらインターネット|W|JP
+A-51|シュヴァルベル|I|JP
+B-57|Scientec Lab Center|X|KR
+C-31|泉州電業|C|JP
+B-38|Sensitec（磁阻传感芯片）|E|DE
+D-01|センシンロボティクス|P|JP
+A-59|SERVO-ROBOT|S|CA
+A-70|Ant Robby（蚂蚁灵波）|H|CN
+A-27|Slamtec（思岚）|S|CN
+A-36|Nous Robot|R|CN
+B-63|Skyworth XR（Pancake）|T|CN
+B-44|XJCSENSOR（鑫精诚）|S|CN
+A-04|島根自動機|I|JP
+D-01|清水建設|P|JP
+A-71|シャインマスカット栽培コンソーシアム|P|JP
+A-55|信栄工業|I|JP
+A-07|Shining 3D（先临三维）|S|CN
+B-77|しのはらプレスサービス|I|JP
+A-13|静岡県産業振興財団|O|JP
+C-19|シンフォニアテクノロジー|M|JP
+B-15|Detail Future|X|SG
+B-56|SLM|X|KR
+D-20|SmartOne|P|JP
+B-59|SNUAILAB|W|KR
+C-45|TEQS（大阪産業局）|O|JP
+A-13|ソミックトランスフォーメーション|P|JP
+B-69|エスエスシー|I|JP
+A-53|聖マリアンナ医科大学|O|JP
+A-106|StarMotion Precision|A|CN
+B-72|ストラタシス・ジャパン|I|US
+A-67|住友電気工業|C|JP
+A-67|住友理工|S|JP
+D-15|Suzak|P|JP
+C-36|Joy-Motion|A|CN
+B-13|MyActuator（脉塔）|A|CN
+B-43|Zongwei Technology|A|CN
+C-12|SYncle|X|JP
+A-13|TAFLINK|I|JP
+B-66|TAIROA（台湾）|O|TW
+C-31|太陽ケーブルテック|C|JP
+C-43|太陽誘電|E|JP
+D-01|竹中工務店|P|JP
+A-61|タツタ電線|C|JP
+A-16|タワシテック|X|JP
+B-83|Tebiki|W|JP
+A-67|テクノアソシエ|I|JP
+C-22|TechShare|I|JP
+B-27|テガラ|I|JP
+B-13|帝華機械|I|JP
+B-31|セーフティグローバル推進機構|O|JP
+C-02|日本物流システム機器協会|O|JP
+A-43|西武信用金庫/西武トレーディング|O|JP
+A-37|Thinker|S|JP
+C-46|THK|A|JP
+B-39|TMT神津|I|JP
+A-05|東北エンタープライズ|I|JP
+A-71|東京都立大学|O|JP
+A-48|TOMOMI RESEARCH|X|JP
+C-28|トーヨーコーケン|I|JP
+B-71|TRIART|X|JP
+C-17|トラスト・テクノロジー|W|JP
+C-03|Twinny|M|KR
+A-34|ユニパルス|S|JP
+B-64|ユニック|I|JP
+A-103|UNIQCONN|X|JP
+A-56|VEST|X|JP
+B-05|VicOne|W|JP
+B-51|VISIONSPACE|S|KR
+A-28|Visual Components|W|FI
+C-45|ヴイストン|P|JP
+C-31|ワゴジャパン WAGO|C|DE
+B-16|和ロボ|X|JP
+D-12|農研機構 西日本農業研究センター|O|JP
+A-01|WHA A.I.|W|KR
+B-67|Crabnova（巨蟹传动）|A|CN
+B-41|八千代ソリューションズ|I|JP
+A-57|山善|I|JP
+C-47|安川電機|R|JP
+A-54|横浜国立大学|O|JP
+A-33|ZeroErr（零差云控）|A|CN
+A-35|Reagle Sensing（瑞鸽）|S|CN
+A-11|浙江省机器人产业发展协会|O|CN
+A-58|Zivid|S|NO
+C-34|ブリヂストン ソフトロボティクス|G|JP
+B-73|ダイドー(チェーン)|I|JP
+A-22|346|X|JP
+C-06|A&Cサービス|I|JP

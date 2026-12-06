@@ -38,13 +38,15 @@ PC ──USB── KM1M7C (3.3V IO) ⇄ TXB0104 (3.3V↔5V) ⇄ 74LVC2G241 (5V, 
 
 13. **AI 触觉芯片 3D 演示**：[`docs/tactile/ai_tactile_chip_demo.html`](docs/tactile/ai_tactile_chip_demo.html)（直接双击用 Edge/Chrome 打开即可，three.js 已打包在文件里，断网也能用；双击根目录 `Start-AI-Tactile-Demo.bat` 会先更新再打开）。他山科技指尖触觉传感器（TS-F）里的「数模混合 AI 触觉芯片」是什么：零件认识、爆炸图、普通做法和 AI 芯片做法的数据量对比、芯片内部 5 个模块（模拟前端、ADC、脉冲神经网络、权重存储、I2C/UART）和脉冲放电记录、「训练出来的」是哪部分。右上角切换中文 / 日本語 / English，网址末尾加 `#ja`、`#en` 直接打开对应语言。芯片内部布局、数据量、MCU 负荷为示意。配套讲解：[`docs/tactile/SNN原理与应用.md`](docs/tactile/SNN原理与应用.md)（脉冲神经网络的漏水桶原理、阈值和累积的例子、历史、用途和局限）。
 
+14. **RoboNext 2026 展会备忘录**：[`docs/展会/展会备忘录.md`](docs/展会/展会备忘录.md)。逐家记录 15 个展位（灵巧手、关节模组、力觉/触觉传感器、气动软手、视觉控制）：现场看到的、规格、照片，以及对机器手 MCU 方案的意义。开头有白话词典、力觉传感器装在哪里的图解，以及力觉/触觉传感器对比表（尺寸、安装、输出信号、MCU 接口）。展商分类：[`docs/展会/展商分类.html`](docs/展会/展商分类.html)（291 家按 14 类分，下载后用浏览器打开），原始数据 [`展商分类_data.txt`](docs/展会/展商分类_data.txt)。
+
 ## 目录
 
 ```
 docs/breadboard/   接线文档、交互页面、电路图和布局图
 docs/exploded/     3D 爆炸图页面（three.js，单文件）
 docs/course/       嵌入式避坑课（单文件 HTML，10 关）
-docs/展会/         展会参观表
+docs/展会/         展会参观表、展会备忘录（照片在 img/）、展商分类
 docs/tactile/      AI 触觉芯片 3D 演示（three.js，单文件，三语）、SNN 原理讲解
 docs/usecase/      机器手应用场景选型报告（中文 HTML、日语 Markdown）
 docs/新架构_M55M1/  新架构（M55M1 主控 + 6 × KM1M7C）通信问题分析和执行路线
