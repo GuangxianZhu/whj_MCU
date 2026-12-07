@@ -140,7 +140,7 @@ C-45|マシンオート|I|JP
 B-55|Magenta Robotics|X|KR
 D-18|マゼックス|P|JP
 B-75|Mech-Mind|S|CN
-C-41|ミネベアミツミ|A|JP
+C-41|ミネベアミツミ|S|JP
 D-11|農林水産省|O|JP
 D-45|経済産業省|O|JP
 A-71|国土交通省|O|JP

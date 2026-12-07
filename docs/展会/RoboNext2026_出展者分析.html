@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboNext 2026 出展者分析</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: briefing slide-page for colleagues
+   IDEA engineering datasheet, same family as the earlier 展商分类 page
+   PICTURE category bars split by country (Japan = dark navy), grouped by relation to semiconductors
+   COLOUR white ground, navy Japan, orange China, teal Korea, grey others; cobalt title strip
+   TYPE Space Grotesk numbers + Noto Sans JP / SC text
+   LAYOUT strip with finding + KPIs; chart left, country mix + 3 points right; reasons band; sources */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e18);--ink:light-dark(#0d1020,#e8ebf5);--mut:light-dark(#4c5468,#a5adc3);--zone:light-dark(#f1f4fb,#141a2c);--line:light-dark(#d6dcea,#2a3250);--strip:light-dark(#14306e,#14306e);--jp:light-dark(#17306b,#8fa8ee);--cn:light-dark(#e0662f,#f08a55);--kr:light-dark(#1f8a80,#3fb3a6);--ot:light-dark(#b9c0cf,#566078);--red:light-dark(#c8102e,#ff6b7a);--acc:light-dark(#c4501c,#f08a55)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+:root:not([data-lang=zh]) .zh{display:none}
+:root[data-lang=zh] .ja{display:none}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Noto Sans SC","Yu Gothic",Meiryo,sans-serif;overflow-x:clip}
+:root[data-lang=zh] body{font-family:"Noto Sans SC","Noto Sans JP","Microsoft YaHei",sans-serif}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;font-size:14px;color:#d9e2ff}
+.lang{display:flex;border:1px solid rgba(255,255,255,.5)}
+.lang button{font:600 14px "Noto Sans JP",sans-serif;background:none;color:#fff;border:0;padding:8px 14px;min-height:40px;cursor:pointer}
+.lang button[aria-pressed=true]{background:#fff;color:var(--strip)}
+.lang button:focus-visible{outline:2px solid #ffd2bf;outline-offset:2px}
+.strip h1{font:700 clamp(26px,3.8vw,42px)/1.2 "Noto Sans JP","Noto Sans SC",sans-serif;letter-spacing:-.01em;margin:0 0 10px;max-width:26em}
+.strip p{margin:0;max-width:60em;color:#dfe6ff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:22px;border:1px solid rgba(255,255,255,.25)}
+.kpi{background:var(--strip);padding:12px 14px}
+.kpi b{display:block;font:600 clamp(28px,3.4vw,40px)/1.05 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi b small{font-size:.5em;margin-left:3px}
+.kpi span{font-size:14px;color:#dfe6ff}
+.kpi.hot b{color:#ffd2bf}
+h2{font:700 clamp(21px,2.4vw,28px)/1.25 "Noto Sans JP","Noto Sans SC",sans-serif;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:15px}
+.grid2{display:grid;gap:36px}
+@media(min-width:980px){.grid2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:14px}
+.key i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px}
+.grp{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin:22px 0 10px}
+.grp h3{margin:0;font-size:17px}
+.grp b{font:600 18px "Space Grotesk",sans-serif;color:var(--acc);white-space:nowrap}
+.grp span{font-size:13.5px;color:var(--mut)}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.6em;gap:4px 12px;align-items:start;padding:6px 0;border-bottom:1px solid var(--line)}
+.row .nm{font-size:14.5px;line-height:1.35;font-weight:500}
+.trk{display:flex;height:20px;margin-top:2px}
+.trk i{display:block;height:100%}
+.brk{font-size:13px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+.val{text-align:right;white-space:nowrap}
+.val b{font:600 17px "Space Grotesk",sans-serif}
+.val .p{display:block;font-size:13px;color:var(--mut)}
+.incl{font-size:13.5px;color:var(--mut);margin:6px 0 0;line-height:1.55}
+.incl b{color:var(--ink);font-weight:600}
+.row .incl{grid-column:1/-1;margin:0 0 2px}
+.vis,.incl .vis{color:var(--red);font-weight:700}
+.vis .vx{font-weight:500}
+.nms{color:var(--ink)!important;opacity:.85}
+.vkey{font-size:13.5px;margin:-6px 0 12px;color:var(--mut)}
+.jp{background:var(--jp)}.cn{background:var(--cn)}.kr{background:var(--kr)}.ot{background:var(--ot)}
+.mix{display:grid;gap:14px;margin-bottom:26px}
+.mx .lb{display:flex;justify-content:space-between;gap:8px;font-size:14.5px;font-weight:500;margin-bottom:4px}
+.mx .lb span{font:600 14px "Space Grotesk",sans-serif;color:var(--mut);white-space:nowrap}
+.mx .st{display:flex;height:30px}
+.mx .st i{display:flex;align-items:center;justify-content:center;font:600 13px "Space Grotesk",sans-serif;color:#fff;overflow:hidden;white-space:nowrap}
+.mx .st i.ot{color:var(--ink)}
+.mx .nb{font-size:13px;color:var(--mut);margin-top:3px}
+.pts{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.pts li{border-left:4px solid var(--jp);padding:2px 0 2px 12px}
+.pts li.c{border-color:var(--cn)}
+.pts li.a{border-color:var(--acc)}
+.pts b{display:block;font-size:16px}
+.pts p{margin:2px 0 0;font-size:14.5px;color:var(--mut)}
+.zone{background:var(--zone)}
+.why{display:grid;gap:18px 32px;margin-top:8px}
+@media(min-width:760px){.why{grid-template-columns:1fr 1fr}}
+.rs{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px}
+.rs .n{font:700 30px/1 "Space Grotesk",sans-serif;color:var(--acc)}
+.rs h3{margin:0 0 4px;font-size:16.5px}
+.rs p{margin:0;font-size:14.5px;color:var(--mut)}
+.rs p b{color:var(--ink);font-weight:600}
+.so{margin-top:22px;border:2px solid var(--strip);padding:14px 18px;font-size:16px;background:var(--bg)}
+.foot{font-size:13px;color:var(--mut)}
+.foot p{margin:0 0 6px}
+.foot a{color:inherit}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto}.row .nm{grid-column:1/-1}.row .bw{grid-column:1}.row .val{grid-row:2;grid-column:2}}
+.imp-h{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;margin:26px 0 10px!important;color:#fff!important}
+.imp-h b{font-size:17px}
+.imp-h span.k{font-size:13px;color:#d9e2ff}
+.imp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr));gap:10px}
+.imp li{background:rgba(255,255,255,.07);border-left:4px solid #ffd2bf;padding:12px 16px}
+.imp li.na{border-left-color:rgba(255,255,255,.45)}
+.imp .ih{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:4px 8px;align-items:baseline}
+.imp .no{font:700 22px/1 "Space Grotesk",sans-serif;color:#ffd2bf}
+.imp li.na .no{color:#d9e2ff}
+.imp .ih b{font-size:clamp(17px,1.7vw,19px);line-height:1.4;color:#fff}
+.imp .vd{grid-column:2;justify-self:start;font-size:13px;font-weight:700;padding:1px 8px}
+.imp .vd.ok{background:#ffd2bf;color:#14306e}
+.imp .vd.na{border:1px solid #d9e2ff;color:#d9e2ff}
+.imp p{font-size:14px;line-height:1.6;margin:6px 0 0 calc(1.6em + 8px)!important;color:#dfe6ff}
+.kh{font-size:13px;color:#d9e2ff;margin:26px 0 0!important}
+.kh+.kpis{margin-top:8px}
+.qa-sec{border-top:1px solid var(--line)}
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:22px 28px;margin-top:14px}
+.qa>div{border-top:3px solid var(--jp);padding-top:12px}
+.qa .q{display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;align-items:baseline;margin:0 0 10px}
+.qa .q i{font:700 20px/1 "Space Grotesk",sans-serif;font-style:normal;color:var(--acc)}
+.qa .q b{font-size:16.5px;line-height:1.45}
+.qa .a{font-weight:700;font-size:15px;line-height:1.55;margin:0 0 10px;padding:8px 12px;background:var(--zone);border-left:4px solid var(--acc)}
+.qa ul{margin:0;padding-left:1.15em;font-size:14.5px;line-height:1.6;color:var(--mut);display:grid;gap:7px}
+.qa li b{color:var(--ink);font-weight:600}
+.cmp{margin-top:28px}
+.cmp h3{font-size:16.5px;margin:0 0 8px}
+.cmp table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14.5px;line-height:1.55}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+.cmp thead th{border-bottom:2px solid var(--ink);font-size:14px}
+.cmp thead th:first-child{width:8.5em}
+.cmp tbody th{color:var(--mut);font-weight:600}
+.qa-src{font-size:13px;color:var(--mut);margin:18px 0 0}
+.qa-src a{color:inherit}
+.nx{max-width:60em}
+.nx a{color:inherit;font-size:13px}
+@media(max-width:600px){.cmp thead th:first-child{width:5em}.cmp th,.cmp td{padding:7px 6px}}
+.hl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28em),1fr));gap:24px;margin-top:14px}
+.hl>article{border:1px solid var(--line);border-top:4px solid var(--acc);padding:16px 18px}
+.hl h3{margin:0;font-size:20px;line-height:1.3}
+.hl .who{font-size:13.5px;color:var(--mut);margin:2px 0 0}
+.hl .one{font-weight:600;font-size:15.5px;margin:10px 0 12px;line-height:1.55}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.flow li{background:var(--zone);border:1px solid var(--line);padding:6px 9px;font-size:13.5px;line-height:1.4}
+.flow li.ar{background:none;border:0;padding:0;color:var(--mut);font-weight:700}
+.flow li.k{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.hl ul:not(.flow){margin:0;padding-left:1.15em;font-size:14.5px;line-height:1.6;color:var(--mut);display:grid;gap:6px}
+.hl ul b{color:var(--ink);font-weight:600}
+.hl .us{margin:14px 0 0;padding:10px 12px;background:var(--zone);border-left:4px solid var(--jp);font-size:14.5px;line-height:1.6}
+.hl .us b{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
+.hl a{color:inherit;font-size:13.5px}
+.auto{margin-top:30px}
+.auto .lead{font-size:14.5px;color:var(--mut);margin:0 0 10px}
+.auto ul{margin:12px 0 0;padding-left:1.15em;font-size:14.5px;line-height:1.6;color:var(--mut);display:grid;gap:6px;max-width:62em}
+.auto ul b{color:var(--ink)}
+.auto thead th:first-child{width:11em}
+.auto thead th:nth-child(2){width:14em}
+@media(max-width:600px){.auto thead th:first-child{width:6.5em}.auto thead th:nth-child(2){width:6.5em}}
+.row .vp{grid-column:1/-1;margin:6px 0 4px;padding:7px 10px;background:var(--zone);border-left:3px solid var(--red);color:var(--ink)!important}
+.row .vp b{color:var(--red)}
+.fut{display:grid;gap:28px;margin-top:14px}
+@media(min-width:900px){.fut{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.fut h3{font-size:17px;margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+.fut h3 span{font-weight:700}
+.fut ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fut li{background:var(--bg);border-left:4px solid var(--jp);padding:11px 14px}
+.fut .nx2 li{border-left-color:var(--acc)}
+.fut .h{display:grid;grid-template-columns:1.4em minmax(0,1fr);gap:8px;align-items:baseline}
+.fut .h i{font:700 20px/1 "Space Grotesk",sans-serif;font-style:normal;color:var(--jp)}
+.fut .nx2 .h i{color:var(--acc)}
+.fut .h b{font-size:16px;line-height:1.45}
+.fut p{margin:4px 0 0 calc(1.4em + 8px);font-size:14.5px;line-height:1.6;color:var(--mut)}
+.fut p.mcu{color:var(--ink);background:var(--zone);padding:5px 9px;border-left:3px solid var(--red)}
+.fut p.mcu b{color:var(--red)}
+</style>
+</head>
+<body>
+
+<section class="band strip"><div class="in">
+<div class="top"><span><span class="ja">RoboNext 2026・インテックス大阪・2026/12/2〜4</span><span class="zh">RoboNext 2026 · INTEX 大阪 · 2026/12/2–4</span></span>
+<div class="lang" role="group" aria-label="言語 / 语言"><button type="button" id="b-ja" aria-pressed="true">日本語</button><button type="button" id="b-zh" aria-pressed="false">中文</button></div></div>
+<h1><span class="ja">現場の印象 6 つを、<br>出展者データで確かめる</span><span class="zh">6 个现场感受，<br>用展商数据来验证</span></h1>
+<p><span class="ja">先に会場を見て回った直観を書き、公式出展者リスト（301 件・291 社）の出展タグ・主業・説明文で合っているかを確認した。</span><span class="zh">先写逛展的直观感受，再用官方展商名单（301 条、291 家）的出展标签、主业和介绍文来验证对不对。</span></p>
+<div class="imp-h"><b><span class="ja">現場で見た印象 → データで確認</span><span class="zh">现场感受 → 数据验证</span></b><span class="k"><span class="ja">◯ データと合う 5 つ、△ データでは測れない 1 つ</span><span class="zh">◯ 和数据一致 5 条，△ 数据测不了 1 条</span></span></div>
+<ol class="imp">
+<li class="ok"><div class="ih"><span class="no">1</span><b><span class="ja">工場で使う産業用ロボットが大半</span><span class="zh">大部分是工厂用的机器人</span></b><span class="vd ok"><span class="ja">◯ 合っている</span><span class="zh">◯ 对</span></span></div><p><span class="ja">公式リスト 301 件の 55%（165 件）が「製造業」タグ。主業で分けても SIer・商社・加工の 66 社が最大のグループ。</span><span class="zh">官方名单 301 条里 55%（165 条）选了「制造业」。按主业分，系统集成 / 商社 / 加工 66 家也是最大的一组。</span></p></li>
+<li class="na"><div class="ih"><span class="no">2</span><b><span class="ja">ハンドは 2 指グリッパーが中心で、出来もいい。吸着（真空）もある</span><span class="zh">手基本都是二指夹爪，做得也很好；吸盘也有</span></b><span class="vd na"><span class="ja">△ 件数では確かめられない</span><span class="zh">△ 数据验证不了</span></span></div><p><span class="ja">公式データにはハンドの種類が書かれていないので、件数では確かめられない。グリッパー・エンドエフェクタ専業は 4 社（CKD、イマオ、ブリヂストン、ピアブ〈真空吸着〉）。説明文に「グリッパー・把持」とあるのは 11 件、「吸着・真空」は 3 件。</span><span class="zh">官方数据里没写用的是哪种手，没法按条数验证。夹爪 / 末端执行器专业厂 4 家（CKD、Imao、普利司通、Piab〈真空吸盘〉）；介绍文里写了「夹爪 / 抓取」的 11 条，「吸附 / 真空」的 3 条。</span></p></li>
+<li class="ok"><div class="ih"><span class="no">3</span><b><span class="ja">産業用では人型の多指ハンドはほとんど使われていない</span><span class="zh">工业用的很少用人形手（灵巧手）</span></b><span class="vd ok"><span class="ja">◯ 合っている</span><span class="zh">◯ 对</span></span></div><p><span class="ja">多指ハンドが主力の出展は 9 社（中国 8、米 1）で、日本は 0 社。日本勢（ハーモニック・ドライブ、NSK、ミネベアミツミ、川崎）はヒューマノイドを「次世代向け」のデモや部品として出していた。</span><span class="zh">以灵巧手为主打的 9 家（中国 8、美国 1），日本 0 家。日本公司（哈默纳科、NSK、美蓓亚三美、川崎）是把人形机器人当「下一代」的演示或零部件来展示的。</span></p></li>
+<li class="ok"><div class="ih"><span class="no">4</span><b><span class="ja">センサーの出展が多い</span><span class="zh">传感器展商很多</span></b><span class="vd ok"><span class="ja">◯ 合っている</span><span class="zh">◯ 对</span></span></div><p><span class="ja">センサーが主業の会社は 20 社（全体の 7%）。半導体と関係ある 70 社の中では関節に次いで 2 番目。説明文で力覚・触覚に触れたのは 14 件。</span><span class="zh">主业是传感器的 20 家（全体的 7%），在和半导体相关的 70 家里排第 2，仅次于关节。介绍文里提到力觉 / 触觉的有 14 条。</span></p></li>
+<li class="ok"><div class="ih"><span class="no">5</span><b><span class="ja">モーター（関節）の出展も多い</span><span class="zh">电机（关节）展商也很多</span></b><span class="vd ok"><span class="ja">◯ 合っている</span><span class="zh">◯ 对</span></span></div><p><span class="ja">モーター・減速機・関節モジュールは 22 社で、半導体と関係ある分野の中で最多。うち 15 社が中国。</span><span class="zh">电机 / 减速机 / 关节模组 22 家，是和半导体相关的分类里最多的，其中 15 家是中国公司。</span></p></li>
+<li class="ok"><div class="ih"><span class="no">6</span><b><span class="ja">MCU を売る会社はなく、チップは専用 IC やセンサーチップ</span><span class="zh">没看到卖 MCU 的，大部分是专用 IC 和传感器芯片</span></b><span class="vd ok"><span class="ja">◯ 合っている</span><span class="zh">◯ 对</span></span></div><p><span class="ja">半導体・電子部品の 9 社のうち、チップを出していたのはセンサー IC・専用 IC（Melexis、iC-Haus、Sensitec、他山）。301 件の説明文で MCU（マイコン）に触れたのは学生の実習展示 1 件だけ。</span><span class="zh">半导体 / 电子元件的 9 家里，展出芯片的都是传感器 IC / 专用 IC（Melexis、iC-Haus、Sensitec、他山）。301 条介绍文里提到 MCU（单片机）的只有 1 条学生实习展示。</span></p></li>
+</ol>
+<p class="kh"><span class="ja">数字で見ると</span><span class="zh">关键数字</span></p>
+<div class="kpis">
+<div class="kpi"><b>291</b><span class="ja">社が出展（公式リスト 301 件）</span><span class="zh">家展商（官方名单 301 条）</span></div>
+<div class="kpi"><b>9</b><span class="ja">社が半導体・電子部品関連（3%）</span><span class="zh">家半导体 / 电子元器件相关（3%）</span></div>
+<div class="kpi hot"><b>55<small>%</small></b><span class="ja">「製造業」タグ（165 / 301 件）</span><span class="zh">「制造业」标签（165 / 301 条）</span></div>
+<div class="kpi"><b>73<small>%</small></b><span class="ja">日本企業（212 社）</span><span class="zh">日本公司（212 家）</span></div>
+</div>
+</div></section>
+
+<section class="band"><div class="in grid2">
+<div>
+<h2><span class="ja">出展タグ別の件数と国</span><span class="zh">各出展标签的条数和国家</span></h2>
+<p class="sub"><span class="ja">公式リスト 301 件ベース。1 件が複数のタグを選べるので、合計は 301 を超える。割合は 301 件に対する値。</span><span class="zh">以官方名单 301 条为准。一条可以选多个标签，所以加起来超过 301。百分比以 301 条为分母。</span></p>
+<div class="key"><span><i class="jp"></i><span class="ja">日本</span><span class="zh">日本</span></span><span><i class="cn"></i>中国</span><span><i class="kr"></i><span class="ja">韓国</span><span class="zh">韩国</span></span><span><i class="ot"></i><span class="ja">その他の国</span><span class="zh">其他国家</span></span></div>
+<div id="tags"></div>
+</div>
+<div>
+<h2><span class="ja">タグから見えること</span><span class="zh">从标签能看出什么</span></h2>
+<ul class="pts">
+<li><b><span class="ja">製造業が圧倒的</span><span class="zh">制造业遥遥领先</span></b><p><span class="ja">2 位「要素技術（ハード）」75 件の 2 倍以上。中国勢は 47 件中 33 件（70%）が製造業タグ。</span><span class="zh">是第二名「基础技术（硬件）」75 条的两倍多。中国展商 47 条里 33 条（70%）选了制造业。</span></p></li>
+<li><b><span class="ja">日本勢は使い道が広い（導入する側）</span><span class="zh">日本展商用途广（导入机器人的一方）</span></b><p><span class="ja">日本の 221 件のうち 43%（96 件）が、製造業以外の用途タグ（物流・建設・農業・サービス・医療・暮らし）も選んだ。中国は 21%。土木・建設は 36 件中 34 件、農林水産業は 25 件中 22 件が日本で、選んだのはゼネコン、農機メーカー、SIer、団体など導入する側の会社。</span><span class="zh">日本 221 条里 43%（96 条）除了制造业还选了别的用途标签（物流、建设、农业、服务、医疗、生活），中国只有 21%。土木 / 建设 36 条里 34 条、农林水产业 25 条里 22 条是日本，选这些的是总包建筑商、农机厂、系统集成和团体这类「导入方」。</span></p></li>
+<li class="c"><b><span class="ja">中国勢は部品・技術寄り</span><span class="zh">中国展商偏零部件和技术</span></b><p><span class="ja">中国の出展の 38% が「要素技術（ハード）」（日本は 24%）。この 18 件の半分は関節モジュールと多指ハンドの会社。</span><span class="zh">中国展商有 38% 选了「基础技术（硬件）」（日本是 24%）。这 18 条里一半是关节模组和灵巧手公司。</span></p></li>
+</ul>
+</div>
+</div></section>
+
+<section class="band zone"><div class="in grid2">
+<div>
+<h2><span class="ja">半導体との関係で分けると（主業で 1 社 1 分類・291 社）</span><span class="zh">按和半导体的关系分（按主业每家归一类，291 家）</span></h2>
+<p class="sub"><span class="ja">棒の長さ＝社数、色＝国。半導体と関係が薄い分類はまとめて下に置いた。</span><span class="zh">柱长＝展商数，颜色＝国家。和半导体关系不大的类别合在下面。</span></p>
+<div class="key"><span><i class="jp"></i><span class="ja">日本</span><span class="zh">日本</span></span><span><i class="cn"></i>中国</span><span><i class="kr"></i><span class="ja">韓国</span><span class="zh">韩国</span></span><span><i class="ot"></i><span class="ja">その他の国</span><span class="zh">其他国家</span></span></div>
+<p class="vkey"><b class="vis">✓ <span class="ja">赤字</span><span class="zh">红字</span></b> <span class="ja">＝ブースを実際に見た会社</span><span class="zh">＝亲自去展位看过的公司</span></p>
+<div id="cats"></div>
+</div>
+<div>
+<h2><span class="ja">国別の構成：全体と、半導体に近い 70 社</span><span class="zh">国家构成：全体 vs 和半导体相关的 70 家</span></h2>
+<p class="sub"><span class="ja">全体では日本が 7 割強。半導体に近い 70 社に限ると、中国 33 社・日本 29 社で中国が最多。</span><span class="zh">整体七成多是日本公司；只看和半导体相关的 70 家，中国 33 家、日本 29 家，中国最多。</span></p>
+<div class="mix" id="mix"></div>
+<h2><span class="ja">見えた傾向</span><span class="zh">趋势</span></h2>
+<ul class="pts">
+<li><b><span class="ja">導入する側の展示会</span><span class="zh">这是「导入机器人的一方」的展会</span></b><p><span class="ja">SIer・商社・加工と、団体・官公庁・大学で 119 社（41%）。ロボット本体メーカーは 14 社だけ。</span><span class="zh">系统集成 / 商社 / 加工和团体 / 政府 / 大学合计 119 家（41%）。机器人本体厂商只有 14 家。</span></p></li>
+<li class="c"><b><span class="ja">ハンドと関節は中国勢が主導</span><span class="zh">灵巧手和关节模组由中国公司主导</span></b><p><span class="ja">多指ハンドは 9 社中 8 社、関節モジュールは 22 社中 15 社が中国。日本勢はセンサーと部品が中心。</span><span class="zh">灵巧手 9 家里 8 家、关节模组 22 家里 15 家是中国公司。日本公司集中在传感器和零部件。</span></p></li>
+<li class="a"><b><span class="ja">チップはセンサー IC・専用 IC だけ</span><span class="zh">展出芯片的只有传感器 IC 和专用 IC</span></b><p><span class="ja">Melexis、iC-Haus、Sensitec、他山など。処理を指先・関節の側に寄せる流れ。</span><span class="zh">Melexis、iC-Haus、Sensitec、他山等。处理在往指尖、关节一侧下沉。</span></p></li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2><span class="ja">なぜ SIer・商社・加工と、団体・大学が多いのか</span><span class="zh">为什么系统集成 / 商社 / 加工、团体 / 大学这么多</span></h2>
+<p class="sub"><span class="ja">展示会の性格で説明がつく。</span><span class="zh">展会本身的定位就决定了这一点。</span></p>
+<div class="why">
+<div class="rs"><span class="n">1</span><div><h3><span class="ja">ロボットを導入するユーザー向けの展示会</span><span class="zh">面向「要导入机器人的用户」的展会</span></h3><p><span class="ja">趣旨は「様々な業界が抱える直近の課題解決」。協力に <b>SIer 協会</b>などが入り、SIer は正式な出展分類の一つ。日本ではロボットは SIer・商社を通して現場に入る。</span><span class="zh">宗旨是「解决各行业眼下的课题」。<b>日本机器人系统集成商协会</b>等是协办方，SIer 是正式的展商类别之一。在日本，机器人一般经由系统集成商和商社进入工厂。</span></p></div></div>
+<div class="rs"><span class="n">2</span><div><h3><span class="ja">国際ロボット展の「裏年」に関西で初開催</span><span class="zh">国际机器人展「空档年」在关西办的第一届</span></h3><p><span class="ja">主催は日本ロボット工業会と日刊工業新聞社。メーカーの主舞台は東京の国際ロボット展（2025 年 <b>15.6 万人</b>）。RoboNext は西日本のユーザー層を狙う。</span><span class="zh">主办是日本机器人工业会和日刊工业新闻社。机器人大厂的主舞台是东京的国际机器人展（2025 年 <b>15.6 万人</b>）。RoboNext 瞄准的是西日本的用户。</span></p></div></div>
+<div class="rs"><span class="n">3</span><div><h3><span class="ja">ものづくり・加工の展示会と同時開催</span><span class="zh">和制造、加工类展会同场举办</span></h3><p><span class="ja"><b>MONO×TECH、高精度・難加工技術展、表面改質展</b>と同じ会場で相互入場。来場者は製造現場の人が中心なので、加工会社や商社が出展しやすい。</span><span class="zh">和 <b>MONO×TECH、高精度・难加工技术展、表面改质展</b>同馆、互通入场。观众以制造现场的人为主，所以加工厂和商社愿意来。</span></p></div></div>
+<div class="rs"><span class="n">4</span><div><h3><span class="ja">団体・官公庁・大学の企画ゾーン</span><span class="zh">团体、政府、大学有专门的企划展区</span></h3><p><span class="ja">「Next to you」（業界団体と連携した企画展示）と「Next Generation」（スタートアップ・教育機関）がある。経産省・農水省・国交省・NEDO、<b>省力化投資補助金の事務局</b>、韓国の地域パビリオンも出展。</span><span class="zh">有「Next to you」（和行业团体合作的企划展示）和「Next Generation」（初创公司、教育机构）展区。经产省、农水省、国交省、NEDO、<b>省力化投资补助金事务局</b>、韩国的地方展团也来了。</span></p></div></div>
+</div>
+<div class="so"><span class="ja">→ 来場者の中心は「ロボットを導入したい製造業」。<b>チップの話ができる相手は、関節・センサー・ハンドの約 50 社</b>に絞られる。</span><span class="zh">→ 观众主体是「想导入机器人的制造业」。<b>能谈芯片的对象，集中在关节、传感器、灵巧手这约 50 家</b>。</span></div>
+</div></section>
+
+<section class="band qa-sec"><div class="in">
+<h2><span class="ja">現場で注目した 2 社：他山と FingerVision</span><span class="zh">现场重点分享：他山和 FingerVision</span></h2>
+<p class="sub"><span class="ja">どちらも「指先の感覚」を作る会社。ただしやり方は正反対。</span><span class="zh">两家都在做「指尖的感觉」，但做法正好相反。</span></p>
+<div class="hl">
+<article>
+<h3>他山 Tashan</h3>
+<p class="who"><span class="ja">中国・北京／AI 触覚チップと指先触覚センサー</span><span class="zh">中国・北京／AI 触觉芯片和指尖触觉传感器</span></p>
+<p class="one"><span class="ja">指先センサーのすぐ横に自社チップを置き、「力・滑り・材質」を判定してから、結果だけを MCU に送る。</span><span class="zh">在指尖传感器旁边放自研芯片，先判断「多大力、滑没滑、什么材料」，只把结果发给 MCU。</span></p>
+<ul class="flow"><li><span class="ja">静電容量の電極</span><span class="zh">电容电极</span></li><li class="ar">→</li><li class="k"><span class="ja">他山チップ：測定＋小さな脳型 AI（SNN）</span><span class="zh">他山芯片：测量＋小型类脑 AI（SNN）</span></li><li class="ar">→</li><li><span class="ja">結果「3.2 N・滑りあり・金属」</span><span class="zh">结果「3.2 N、在滑、是金属」</span></li><li class="ar">→</li><li><span class="ja">I2C / UART で MCU へ</span><span class="zh">经 I2C / UART 给 MCU</span></li></ul>
+<ul>
+<li><span class="ja"><b>性能</b>：分解能 0.01 N（約 1 g）、0〜20 N、触れる前に 1〜2 cm で接近を検知、30 種以上の材質を識別。</span><span class="zh"><b>性能</b>：分辨率 0.01 N（约 1 克），0–20 N，碰到之前 1–2 cm 就能感觉到接近，能认 30 多种材料。</span></li>
+<li><span class="ja"><b>市場</b>：ヒューマノイド向け触覚センサー出荷の 80% 超、顧客 180 社超（因時など）と自社発表。</span><span class="zh"><b>市场</b>：自称占人形机器人触觉传感器出货的 80% 以上，客户 180 多家（包括因时）。</span></li>
+<li><span class="ja"><b>売り方</b>：チップ＋センサー＋学習データ＋シミュレーション（NVIDIA Isaac Sim・MuJoCo 用の触覚プラグインを無償公開）をセットで提供。</span><span class="zh"><b>打法</b>：芯片＋传感器＋训练数据＋仿真一整套（免费公开给 NVIDIA Isaac Sim 和 MuJoCo 用的触觉插件）。</span></li>
+</ul>
+<p class="us"><b><span class="ja">私たちにとって</span><span class="zh">对我们的意义</span></b><span class="ja">処理をセンサー側に寄せる流れの代表。手の中の MCU は「生データを計算する役」から「結果を集めて動かす役」に変わり、I2C の多チャンネル化が必要になる。</span><span class="zh">「处理往传感器端下沉」的代表。手里的 MCU 从「算原始数据」变成「收结果、管动作」，需要多路 I2C。</span></p>
+<p><a href="../tactile/ai_tactile_chip_demo.html"><span class="ja">AI 触覚チップの解説デモ</span><span class="zh">AI 触觉芯片讲解演示</span></a></p>
+</article>
+<article>
+<h3>FingerVision</h3>
+<p class="who"><span class="ja">日本／視触覚センサー入りロボットハンド</span><span class="zh">日本／带视触觉传感器的机器手</span></p>
+<p class="one"><span class="ja">指の中に小さなカメラ。透明なシリコンの皮を裏から撮り、黒い点の動きで力と滑りを測る。</span><span class="zh">手指里藏一个小相机，从里面拍透明硅胶皮，看皮上黑点怎么动来测力和滑移。</span></p>
+<ul class="flow"><li><span class="ja">透明シリコン皮（黒い点）</span><span class="zh">透明硅胶皮（黑点）</span></li><li class="ar">→</li><li><span class="ja">指の中のカメラ 640×480・60 fps</span><span class="zh">指尖相机 640×480、60 帧</span></li><li class="ar">→</li><li><span class="ja">USB</span><span class="zh">USB</span></li><li class="ar">→</li><li class="k"><span class="ja">外部 PC：画像処理・滑り判定（ルールベース）</span><span class="zh">外部 PC：图像处理、滑移判断（规则）</span></li><li class="ar">→</li><li><span class="ja">Modbus/TCP・ROS 2 でロボットへ</span><span class="zh">经 Modbus/TCP、ROS 2 给机器人</span></li></ul>
+<ul>
+<li><span class="ja"><b>強み</b>：「滑らない最小の力」でつかむので、物ごとに力を設定しなくていい（イチゴ、食品、電線）。</span><span class="zh"><b>强项</b>：用「刚好不滑的最小力」去夹，不用每种东西单独设定力（草莓、食品、电线）。</span></li>
+<li><span class="ja"><b>構成</b>：グリッパー本体は ROBOTIS 製（最大把持力 170 N）＋視触覚の指 2 本＋小型 PC。FANUC CRX 用プラグインあり。CES Innovation Awards 2025。</span><span class="zh"><b>组成</b>：夹爪本体用 ROBOTIS 的（最大夹持力 170 N）＋两根视触觉手指＋小型 PC。有 FANUC CRX 插件。获 CES Innovation Awards 2025。</span></li>
+<li><span class="ja"><b>データ</b>：指先の画像・滑り・力をそのまま AI の学習データ（VTLA）に使える。</span><span class="zh"><b>数据</b>：指尖图像、滑移、力可以直接当 AI 训练数据（VTLA）。</span></li>
+</ul>
+<p class="us"><b><span class="ja">私たちにとって</span><span class="zh">对我们的意义</span></b><span class="ja">データ量が桁違い（カメラ 1 台で毎秒約 1,800 万バイト、I2C 触覚の数千倍）。今は PC で処理しているので、手の中に入れるならカメラ入力と NPU を持つ高性能 MCU / MPU が要る。用途（柔らかい物・データ収集）は私たちの候補シーンと同じ。</span><span class="zh">数据量差几千倍（一个相机每秒约 1,800 万字节，I2C 触觉每秒才几千字节）。现在靠外部 PC 算，要放进手里就需要带相机接口和 NPU 的高端 MCU / MPU。用途（软物、数据采集）跟我们选的场景一样。</span></p>
+</article>
+</div>
+<div class="cmp"><h3><span class="ja">2 社のやり方の違い</span><span class="zh">两家做法的区别</span></h3><table><thead><tr><th></th><th>他山</th><th>FingerVision</th></tr></thead><tbody><tr><th><span class="ja">原理</span><span class="zh">原理</span></th><td><span class="ja">静電容量＋専用チップ</span><span class="zh">电容＋专用芯片</span></td><td><span class="ja">カメラで皮の変形を撮る</span><span class="zh">相机拍皮的变形</span></td></tr><tr><th><span class="ja">出すもの</span><span class="zh">输出</span></th><td><span class="ja">数値（力・滑り・材質）</span><span class="zh">几个数（力、滑移、材料）</span></td><td><span class="ja">画像 1 枚分（力の分布・滑り・物も見える）</span><span class="zh">一整张图（力分布、滑移，还能看到物体）</span></td></tr><tr><th><span class="ja">処理の場所</span><span class="zh">在哪算</span></th><td><span class="ja">センサーの横のチップ</span><span class="zh">传感器旁边的芯片</span></td><td><span class="ja">外部 PC</span><span class="zh">外部 PC</span></td></tr><tr><th><span class="ja">接続</span><span class="zh">接口</span></th><td>I2C / UART</td><td>USB</td></tr><tr><th><span class="ja">大きさ</span><span class="zh">大小</span></th><td><span class="ja">指先の小さなモジュール</span><span class="zh">指尖小模组</span></td><td><span class="ja">指 1 本 72×48×35 mm</span><span class="zh">一根手指 72×48×35 mm</span></td></tr></tbody></table></div>
+</div></section>
+
+<section class="band zone"><div class="in">
+<h2><span class="ja">まとめ：今の主流と、3〜5 年先の芽</span><span class="zh">总结：现在的主流，和未来 3–5 年的苗头</span></h2>
+<p class="sub"><span class="ja">どちらも会場で見たものから。「3〜5 年先」の 4 つは予想。</span><span class="zh">都来自展会上看到的东西，「未来 3–5 年」那 4 条是推测。</span></p>
+<div class="fut">
+<div><h3><span class="ja">今（会場で見た主流）</span><span class="zh">现在（展会上看到的主流）</span></h3><ol><li><div class="h"><i>1</i><b><span class="ja">工場の自動化が、まだ主役</span><span class="zh">工厂自动化仍是主场</span></b></div><p><span class="ja">ロボットアーム＋2 指グリッパーか吸着＋3D ビジョンで、人手不足を解決する。国の「中小企業省力化投資補助金」の事務局もブースを出していた。</span><span class="zh">机械臂＋二指夹爪或吸盘＋3D 视觉，解决的是人手不足。政府的「中小企業省力化投資補助金」事务局也来设了展位。</span></p></li><li><div class="h"><i>2</i><b><span class="ja">2 指で足りる作業は、もう成熟している</span><span class="zh">二指够用的场景已经很成熟</span></b></div><p><span class="ja">搬送・ワークの出し入れ・パレタイズ・組立は、タクトも精度も安定している。だからロボット本体メーカーは 5 指ハンドをほぼ付けていない。</span><span class="zh">搬运、上下料、码垛、装配，节拍和精度都稳定，所以本体厂几乎不配五指手。</span></p></li><li><div class="h"><i>3</i><b><span class="ja">中国の部品メーカーが、日本に大きく入ってきた</span><span class="zh">中国零部件大举进入日本</span></b></div><p><span class="ja">中国の出展 46 社のうち、関節モジュール・減速機・モーターが 15 社、多指ハンド・ヒューマノイドが 8 社。主な武器は価格。</span><span class="zh">46 家中国展商里，15 家做关节模组 / 减速机 / 电机，8 家做灵巧手或人形，价格是主要武器。</span></p></li><li><div class="h"><i>4</i><b><span class="ja">センサーは手先へ</span><span class="zh">传感器往末端走</span></b></div><p><span class="ja">6 軸力覚・触覚・近接覚が小さくなってきた。狙いは指先と関節に入れること。</span><span class="zh">6 轴力觉、触觉、接近觉开始做小，目标是塞进指尖和关节。</span></p></li></ol></div>
+<div class="nx2"><h3><span class="ja">3〜5 年先（会場で見えた芽）</span><span class="zh">未来 3–5 年（展会上看到的苗头）</span></h3><ol><li><div class="h"><i>1</i><b><span class="ja">Physical AI にはデータが要る</span><span class="zh">Physical AI 需要数据</span></b></div><p><span class="ja">データグローブ・モーキャプ・遠隔操作・XR の専門出展が 6 社。多指ハンドのメーカーも、多くが手袋かモーキャプをセットで出していた（LinkerBot・ENCOS は手袋、DexRobot は光学モーキャプ）。まずデータを集めて AI を学習させる。今の多指ハンドのいちばんの買い手はここ。</span><span class="zh">数据手套、动捕、遥操作、XR 已有 6 家专门展商，灵巧手厂家多数也配数据手套或动捕（LinkerBot、ENCOS 配手套，DexRobot 配光学动捕）。先采数据再训练，是灵巧手现阶段最大的买家。</span></p></li><li><div class="h"><i>2</i><b><span class="ja">一体型の関節モジュール</span><span class="zh">一体化关节</span></b></div><p><span class="ja">モーター＋減速機＋ドライバ＋エンコーダ＋MCU を 1 つのモジュールにする（MyActuator、ZeroErr。KingKong の触覚サーボはさらに力覚まで入れている）。</span><span class="zh">电机＋减速机＋驱动＋编码器＋MCU 做成一个模组（MyActuator、ZeroErr；KingKong 的触觉伺服还加上了力觉）。</span></p><p class="mcu"><span class="ja"><b>チップへの要求</b>：多チャンネル PWM、電流ループ、高速バス（EtherCAT / CAN FD）、複数センサーのインターフェース。</span><span class="zh"><b>芯片要求</b>：多路 PWM、电流环、高速总线（EtherCAT / CAN FD）、多路传感器接口。</span></p></li><li><div class="h"><i>3</i><b><span class="ja">処理はセンサーの近くへ</span><span class="zh">处理下沉到传感器端</span></b></div><p><span class="ja">他山の AI 触覚チップ、DMP のエッジ AI IP。フィルタや滑り判定を、センサーのすぐ近くでやる。</span><span class="zh">他山的 AI 触觉芯片、DMP 的边缘 AI IP，把滤波和滑移判断放到靠近传感器的地方。</span></p><p class="mcu"><span class="ja"><b>チップへの要求</b>：MCU にも少し AI 演算力が要る。</span><span class="zh"><b>芯片要求</b>：MCU 要带一点 AI 算力。</span></p></li><li><div class="h"><i>4</i><b><span class="ja">5 指ハンドは、研究から少量の現場導入へ</span><span class="zh">五指手从研究走向小批量现场</span></b></div><p><span class="ja">最初は壊れやすい物・柔らかい物のつかみ、3C（スマホ・PC など）の小物部品。どれも 2 指が苦手な作業。Chitose の講演「5本指じゃないと…」もこの境目を問いかけていた（Chitose の答えは「工場なら 5 指でなくてよい」）。</span><span class="zh">先进入易碎 / 软物抓取、3C 小件，这正是二指做不好的地方。Chitose 讲座题目「5本指じゃないと…」问的就是这个分界（他们的答案是「工厂里不用五指也行」）。</span></p></li></ol></div>
+</div>
+</div></section>
+
+<section class="band qa-sec"><div class="in">
+<h2><span class="ja">Q&amp;A</span><span class="zh">Q&amp;A</span></h2>
+<p class="sub"><span class="ja">展示会を見たあとの疑問と回答。市場の数字は公開レポートの値（予測を含む）。</span><span class="zh">看完展会后的疑问和回答。市场数字来自公开报告，含预测值。</span></p>
+<div class="qa">
+<div><p class="q"><i>Q1</i><b><span class="ja">なぜ「製造業」が圧倒的に多いのか？</span><span class="zh">为什么「制造业」遥遥领先？</span></b></p><p class="a"><span class="ja">工場は、ロボットが今いちばん確実に稼げる場所だから。しかもこの展示会自体が工場の人向け。</span><span class="zh">工厂是现在机器人唯一稳赚钱的地方，而且这次展会本来就是给工厂的人办的。</span></p><ul><li><span class="ja"><b>台数の差が大きい</b>：2024 年に世界で新設された産業用ロボットは 54.2 万台、稼働中は 466 万台。ヒューマノイドは 2025 年に世界で約 1.5 万台。</span><span class="zh"><b>数量差得很远</b>：2024 年全球新装工业机器人 54.2 万台，在用 466 万台。人形机器人 2025 年全球才约 1.5 万台。</span></li><li><span class="ja"><b>工場は「毎回同じ問題が出る試験」</b>：部品も位置も動作も同じなので、ロボットが安定して動き、投資を回収しやすい。家庭や店舗は毎回問題が違うので難しい。日本は人手不足も大きい。</span><span class="zh"><b>工厂像「每次考同一道题」</b>：零件、位置、动作都一样，机器人做得稳、回本快。家里和商店每次题目都不一样，难得多。再加上日本缺人。</span></li><li><span class="ja"><b>展示会側の理由</b>：加工・ものづくりの展示会と同時開催で、来場者の多くが工場の人。出展者も「製造業」タグを選びやすい。</span><span class="zh"><b>展会本身的原因</b>：和加工类展会同场办，来的大多是工厂的人，展商也都往「制造业」上靠。</span></li></ul></div>
+<div><p class="q"><i>Q2</i><b><span class="ja">MCU でロボットハンドのモーターを制御する製品に、伸びしろはあるか？</span><span class="zh">做 MCU 控制机器手的电机，有发展空间吗？</span></b></p><p class="a"><span class="ja">ある。ただし大手はもう参入済み。小型・低発熱・組み込みやすさで勝負し、多指ハンドだけに賭けない。</span><span class="zh">有，但大厂已经进场。要靠小、省电、好集成挤进去，而且别只押灵巧手。</span></p><ul><li><span class="ja"><b>伸びる理由</b>：多指ハンド 1 つにモーター 6〜20 個以上、ヒューマノイド 1 台に手が 2 つ。会場でも処理を指・関節側に寄せる流れが見えた。</span><span class="zh"><b>为什么有空间</b>：一只灵巧手要 6 到 20 多个电机，一台人形机器人有两只手。这次展会也看到处理在往手指和关节那一侧挪。</span></li><li><span class="ja"><b>今の量はまだ小さい</b>（1 手 10 モーターで概算）：2026 年のヒューマノイド約 5〜6 万台（予測）→ 約 100 万チャネル。2031 年に 112 万台（予測）になれば約 2,200 万チャネル。</span><span class="zh"><b>现在的量还小</b>（按每只手 10 个电机粗算）：2026 年人形约 5–6 万台（预测）→ 约 100 万路电机控制。要是 2031 年真到 112 万台（预测），就是约 2,200 万路。</span></li><li><span class="ja"><b>競合</b>：TI・ST・Infineon・Renesas がヒューマノイドハンド向けソリューションを公開済み。顧客の多くは中国のハンドメーカー（今回の多指ハンド 9 社中 8 社）で、価格は厳しい。</span><span class="zh"><b>竞争</b>：TI、ST、英飞凌、瑞萨都出了「人形机器人手」的方案。客户主要是中国手厂（这次 9 家灵巧手里 8 家），价格会被压得很低。</span></li><li><span class="ja"><b>提案</b>：同じ MCU をまず工場で今売れている電動 2 指グリッパーに載せ、多指ハンドの成長に合わせて広げる。差別化は「指に入るサイズ・低発熱・電流検出の精度・触覚センサーを直接つなげること」。</span><span class="zh"><b>建议</b>：同一颗 MCU 先打工厂现在就在买的电动二指夹爪，再跟着灵巧手一起长大。拉开差距靠四点：小到能塞进手指、发热低、电流测得准、能直接接触觉传感器。</span></li></ul></div>
+<div><p class="q"><i>Q3</i><b><span class="ja">5 指の多指ハンドは今ヒューマノイドや研究向けだが、将来性はあるか？</span><span class="zh">五指灵巧手现在还在人形机和科研方向，有未来吗？</span></b></p><p class="a"><span class="ja">ある。ただし工場の 2 指グリッパーや吸着を置き換えるものではない。ヒューマノイドと「人の手のように使う」用途と一緒に伸びる。</span><span class="zh">有，但它不会把工厂里的二指夹爪和吸盘挤掉。它跟着人形机器人和「要像人手一样用」的场景一起长。</span></p><ul><li><span class="ja"><b>良い兆し</b>：ヒューマノイド出荷のうち産業・商業用途が、1 年前の約 50% から 2026 年上半期は 70% 以上に。研究室の外に出始めている。</span><span class="zh"><b>好信号</b>：人形机器人出货里，工业和商业用途从一年前的约 50% 涨到 2026 上半年的 70% 以上，已经在走出实验室。</span></li><li><span class="ja"><b>未解決の課題</b>：器用さと触覚はまだ大きな壁で、ハンドの設計に業界標準もない。Unitree H2 はハンドなしで出荷し、ハンドはオプション。</span><span class="zh"><b>还没解决</b>：灵巧度和触觉还是大难关，手的设计也没有统一标准。宇树 H2 出厂就不带手，手是选配。</span></li><li><span class="ja"><b>使い分け</b>：下の表のとおり。工場の今の作業の大半は 2 指グリッパー・吸着で足りる。</span><span class="zh"><b>怎么分工</b>：见下表。工厂现在的大部分活，二指夹爪和吸盘就够了。</span></li></ul></div>
+</div>
+<div class="cmp"><h3><span class="ja">5 指ハンドと 2 指グリッパー・吸着の使い分け</span><span class="zh">五指灵巧手 vs 二指夹爪 / 吸盘</span></h3><table><thead><tr><th></th><th><span class="ja">5 指ハンドが向く</span><span class="zh">五指灵巧手更合适</span></th><th><span class="ja">2 指グリッパー・吸着が向く</span><span class="zh">二指夹爪 / 吸盘更合适</span></th></tr></thead><tbody><tr><th><span class="ja">対象物</span><span class="zh">东西</span></th><td><span class="ja">種類が多く毎回違う、柔らかい・壊れやすい</span><span class="zh">种类多、每次不一样、软或易碎</span></td><td><span class="ja">形が決まった同じものを大量に</span><span class="zh">形状固定、同一种大量重复</span></td></tr><tr><th><span class="ja">環境</span><span class="zh">环境</span></th><td><span class="ja">人向けに作られた場所（家・店、人の道具を使う）</span><span class="zh">给人设计的地方（家、店、要用人类工具）</span></td><td><span class="ja">専用に整えた生産ライン</span><span class="zh">专门布置好的产线</span></td></tr><tr><th><span class="ja">求められること</span><span class="zh">要求</span></th><td><span class="ja">器用さ、1 台で多くの作業</span><span class="zh">灵活，一台能干很多种活</span></td><td><span class="ja">速さ、安さ、耐久性、保守のしやすさ</span><span class="zh">快、便宜、耐用、好维护</span></td></tr><tr><th><span class="ja">今の買い手</span><span class="zh">现在的买家</span></th><td><span class="ja">ヒューマノイド企業、研究機関、遠隔操作でのデータ収集</span><span class="zh">人形机器人公司、研究机构、遥操作采数据</span></td><td><span class="ja">工場（今の作業の大半）</span><span class="zh">工厂（现在的大部分活）</span></td></tr></tbody></table></div>
+<p class="qa-src"><span class="ja">出典</span><span class="zh">来源</span>：<a href="https://ifr.org/ifr-press-releases/news/global-robot-demand-in-factories-doubles-over-10-years">IFR World Robotics 2025</a>、<a href="https://omdia.tech.informa.com/blogs/2026/dec/humanoid-robots--sensing-and-dexterity-as-key-enablers-of-commercial-scale">Omdia（2026/12）</a>、<span class="ja">SAG（</span><span class="zh">SAG（经 </span><a href="https://techrepublic.com/article/news-humanoid-robot-shipments-chinese-vendors">TechRepublic</a>、<a href="https://news.bgov.com/private-equity/china-fuels-near-quadrupling-in-2026-humanoid-robots-data-shows">Bloomberg Government</a><span class="ja"> 経由）</span><span class="zh">）</span>、<a href="https://www.st.com/resource/en/application_note/an6570-motor-control-architectures-for-dexterous-humanoid-robot-hands-stmicroelectronics.pdf">ST AN6570</a>、<a href="https://www.ti.com/solution/humanoid-hand">TI</a>、<a href="https://www.infineon.com/applications/industrial/robotics/humanoid-robots/humanoid-robot-dexterous-hands">Infineon</a></p>
+</div></section>
+
+<section class="band qa-sec"><div class="in">
+<h2><span class="ja">備考・次のステップ</span><span class="zh">备注・下一步</span></h2>
+<ul class="pts nx">
+<li><b><span class="ja">今回は「導入する側」向けの展示会</span><span class="zh">这次是面向「导入方」的展会</span></b><p><span class="ja">展示会の趣旨（業界の課題解決、SIer 協会の協力）から分かり、出展者の話でも同じだった。</span><span class="zh">从展会的宗旨（解决各行业课题、SIer 协会协办）就能看出来，参展厂家也这么说。</span></p></li>
+<li><b><span class="ja">メーカー側の情報はまだ少ない</span><span class="zh">厂商这一侧的信息还不全</span></b><p><span class="ja">ロボット本体メーカーは 14 社だけで、大手の部品・半導体メーカーの出展も限られた。今回のデータは関西の導入側に寄っている。</span><span class="zh">机器人本体厂商只有 14 家，大的零部件和半导体厂商也来得不多。这次的数据偏向关西的导入方。</span></p></li>
+<li class="a"><b><span class="ja">次は東京の国際ロボット展へ。関西も引き続き見る</span><span class="zh">下一步去东京的国际机器人展，关西也继续看</span></b><p><span class="ja">2027 年 12 月上旬、東京ビッグサイトの国際ロボット展（iREX 2027、会期は予定）でメーカー側の情報を補う。関西の RoboNext も見続けて、導入する側の動きと比べる。</span><span class="zh">2027 年 12 月上旬在东京 Big Sight 举办的国际机器人展（iREX 2027，日期待官方确认），去把厂商这一侧的信息补全。关西的 RoboNext 也继续看，跟导入方的动向对比。</span> <a href="https://ifr.org/event/irex-2027">iREX 2027（IFR）</a></p></li>
+</ul>
+<div class="cmp auto"><h3><span class="ja">車載部品メーカーが、ロボット用センサー・部品に広げている</span><span class="zh">车载零部件厂商正在转向机器人传感器和零件</span></h3><p class="lead"><span class="ja">現場の印象：Melexis はもともと車載向けだが、今はロボットにも広げている。アルプスアルパインなど車載系の会社もロボット用センサーを始めている。→ 調べた結果、その通りだった。</span><span class="zh">现场感受：Melexis 原来是做车的，现在也做机器人；阿尔卑斯阿尔派等车载厂家也开始做机器人传感器。→ 查了一下，确实如此。</span></p><table><thead><tr><th><span class="ja">会社</span><span class="zh">公司</span></th><th><span class="ja">売上に占める車載</span><span class="zh">车载占收入</span></th><th><span class="ja">今回ロボット向けに出したもの</span><span class="zh">这次给机器人展的东西</span></th></tr></thead><tbody><tr><th>Melexis<span class="ja">（ベルギー）</span><span class="zh">（比利时）</span></th><td><span class="ja">88%（2025 年）</span><span class="zh">88%（2025 年）</span></td><td><span class="ja">Tactaxis 触覚指先モジュール、関節用エンコーダー、モータードライバー。中国 OYMotion のハンドに採用され量産準備中</span><span class="zh">Tactaxis 触觉指尖模组、关节编码器、电机驱动芯片。被中国 OYMotion 的手采用，正准备量产</span></td></tr><tr><th><span class="ja">アルプスアルパイン（日本）</span><span class="zh">阿尔卑斯阿尔派（日本）</span></th><td><span class="ja">3 事業の一つが車載（比率は非公開）</span><span class="zh">三大业务之一是车载（比例未公开）</span></td><td><span class="ja">力覚センサー、磁気角度センサー、ToF カメラ、ミリ波レーダー</span><span class="zh">力传感器、磁角度传感器、ToF 相机、毫米波雷达</span></td></tr><tr><th><span class="ja">住友理工（日本）</span><span class="zh">住友理工（日本）</span></th><td><span class="ja">約 91%</span><span class="zh">约 91%</span></td><td><span class="ja">圧電ゴムセンサー（「ロボットに触覚を」）</span><span class="zh">压电橡胶传感器（「给机器人触觉」）</span></td></tr><tr><th><span class="ja">住友電工（日本）</span><span class="zh">住友电工（日本）</span></th><td><span class="ja">約 57%</span><span class="zh">约 57%</span></td><td><span class="ja">ヒューマノイド向けケーブル、圧電センサーワイヤー、アキシャルモーター</span><span class="zh">人形机器人用线缆、压电传感线、轴向电机</span></td></tr><tr><th><span class="ja">ブリヂストン（日本）</span><span class="zh">普利司通（日本）</span></th><td><span class="ja">タイヤ</span><span class="zh">轮胎</span></td><td><span class="ja">ゴム人工筋肉のソフトハンド TETOTE</span><span class="zh">橡胶人工肌肉软体手 TETOTE</span></td></tr></tbody></table><ul><li><span class="ja"><b>理由</b>：車とロボットは同じ種類の部品（小型モーター、エンコーダー、センサー）を使い、車載の量産・信頼性の経験がそのまま使える。車市場は伸び悩み、ロボット部品は利益率が高い（中国の拓普：ロボット用アクチュエーターの粗利 28%、車部品 18%）。海外でも Schaeffler（独）がヒューマノイド用の関節アクチュエーターを発表。</span><span class="zh"><b>原因</b>：车和机器人用同一类零件（小电机、编码器、传感器），车载的量产和可靠性经验能直接搬过来。车市不好，机器人零件毛利更高（中国拓普：机器人执行器毛利 28%，汽车零件 18%）。海外的 Schaeffler（德国）也发布了人形机器人用的关节执行器。</span></li><li><span class="ja"><b>注意</b>：Melexis のモータードライバーは MCU コアを内蔵している。エンコーダー・触覚と合わせると、1 社でハンド関節の「センサー＋駆動＋制御」をまとめて出せる。私たちの方向と直接競合する。</span><span class="zh"><b>要注意</b>：Melexis 的电机驱动芯片本来就带 MCU 内核，再加上编码器和触觉，一家就能给机器手关节包下「传感＋驱动＋控制」，跟我们想做的方向直接竞争。</span></li></ul><p class="qa-src"><span class="ja">出典</span><span class="zh">来源</span>：<a href="https://www.melexis.com/en/news/2026/financial/melexis-q4-2025-results">Melexis FY2025</a>、<a href="https://www.melexis.com/en/news/2026/21apr2026-melexis-and-oymotion-elevate-tactile-sensing-for-next-generation-robotic-hands">Melexis × OYMotion</a>、<a href="https://dempa-digital.com/?p=705557"><span class="ja">電波新聞（アルプスアルパイン社長）</span><span class="zh">电波新闻（阿尔卑斯阿尔派社长访谈）</span></a>、<a href="https://edinetdb.jp/company/E01097/earnings/FY2025">住友理工 FY2025</a>、<a href="https://the-shashi.com/tse/5802/financials/segment/"><span class="ja">住友電工 セグメント</span><span class="zh">住友电工分部业绩</span></a>、<a href="https://www.hannovermesse.de/en/news/news-articles/robots-instead-of-cars-strategic-expansion-of-business-models">Hannover Messe</a>、<a href="https://autonews.gasgoo.com/articles/market-industry/tier-1-suppliers-second-battlefield-more-profitable-than-autos-but-harder-than-imagined-2037709209863352321">Gasgoo</a><span class="ja">。各社の展示内容は RoboNext 2026 公式出展者情報</span><span class="zh">。各家展出内容来自 RoboNext 2026 官方展商介绍</span></p></div>
+</div></section>
+
+<section class="band zone"><div class="in foot">
+<p><span class="ja">出展タグ：公式出展者一覧の「用途分野」で各社が選んだもの（10 種、複数選択）。要素技術（ハード／ソフト）も同じ一覧の中にある。301 件ベース。</span><span class="zh">出展标签：官方展商名单「用途领域」里各家自己选的（10 种，可多选）。基础技术（硬件 / 软件）也在同一个列表里。以 301 条为准。</span></p>
+<p><span class="ja">集計方法：公式出展者リストを 1 社 1 分類（主業）で 14 分類し、半導体と関係ある 6 分類と関係が薄い 8 分類に分けた。「その他の国」＝米国・ドイツ 各 3、台湾・タイ・シンガポール・スウェーデン・ノルウェー・フィンランド・スイス・カナダ・ベルギー・UAE 各 1。割合は 291 社に対する値。</span><span class="zh">统计方法：官方展商名单按主业每家归一类，共 14 类；再分成和半导体相关的 6 类、关系不大的 8 类。「其他国家」＝美国、德国各 3 家，台湾、泰国、新加坡、瑞典、挪威、芬兰、瑞士、加拿大、比利时、阿联酋各 1 家。百分比以 291 家为分母。</span></p>
+<p><span class="ja">出典</span><span class="zh">来源</span>：<a href="https://robonext.nikkan.co.jp/exhibitor/">RoboNext 2026 出展者一覧</a>、<a href="https://robonext.nikkan.co.jp/image/robonext2026/recruitment/pdf/robonext2026_exhibitor_information.pdf">RoboNext 2026 出展案内</a>、<a href="https://monotech.nikkan.co.jp/image/monotech2026/recruitment/pdf/monotech2026_exhibitor_information.pdf">MONO×TECH 2026 出展案内</a>、<a href="https://www.jara.jp/news/2026/260113/info.pdf">日本ロボット工業会 2026 年 年頭所感</a></p>
+</div></section>
+
+<script>
+{
+const T=(ja,zh)=>`<span class="ja">${ja}</span><span class="zh">${zh}</span>`;
+const C=[['jp','日','日'],['cn','中','中'],['kr','韓','韩'],['ot','他','他']];
+const CATS=[
+{g:1,ja:'モーター・減速機・関節モジュール',zh:'电机 / 减速机 / 关节模组',c:[7,15,0,0],nm:'<b class="vis">✓ KingKong Robotics<span class="vx">（<span class="ja">中国・力覚付き一体型関節サーボ</span><span class="zh">中国・带力觉的一体化关节伺服</span>）</span></b>、<span class="ja">Harmonic Drive</span><span class="zh">哈默纳科</span>、IAI、<span class="ja">日本精工 NSK</span><span class="zh">NSK</span>、THK、<span class="ja">NTNテクニカルサービス</span><span class="zh">NTN 技术服务</span>、<span class="ja">ジャパンマグネット</span><span class="zh">Japan Magnet</span>、<span class="ja">ミューラボ</span><span class="zh">μLab</span>、ZeroErr（零差云控）、Leaderdrive（绿的谐波）、MyActuator（脉塔）、CubeMars、EYOU Robotics（伊佑）、Seenpin（新剑传动）、Crabnova（巨蟹传动）、DOYOKU DRIVE、Seal Robot、MOTOREVO、REACH Machinery、StarMotion Precision、Joy-Motion、Zongwei Technology'},
+{g:1,ja:'センサー（力覚・触覚・視覚・測距）',zh:'传感器（力觉 / 触觉 / 视觉 / 测距）',c:[11,6,1,2],vp:'<span class="ja"><b>見た目的</b>：指先に入る大きさかを比べる（基準：ミネベアミツミ MMS101 Φ9.6×9 mm） → XJCSENSOR は Φ9.5×17 mm（MEMS）と Φ16×14 mm、Leptrino は Φ18×26 mm。いちばん薄いのは MMS101。</span><span class="zh"><b>看的目的</b>：比一比能不能塞进指尖（以美蓓亚三美 MMS101 Φ9.6×9 mm 为基准） → XJCSENSOR 是 Φ9.5×17 mm（MEMS）和 Φ16×14 mm，Leptrino 是 Φ18×26 mm。最薄的还是 MMS101。</span>',nm:'<b class="vis">✓ XJCSENSOR 鑫精诚<span class="vx">（<span class="ja">中国・6 軸力覚センサー</span><span class="zh">中国・6 轴力觉传感器</span>）</span></b>、<b class="vis">✓ Leptrino<span class="vx">（<span class="ja">日本・6 軸力覚センサー</span><span class="zh">日本・6 轴力觉传感器</span>）</span></b>、<b class="vis">✓ FingerVision<span class="vx">（<span class="ja">日本・視触覚〈指先カメラで滑りを検出〉</span><span class="zh">日本・视触觉〈指尖相机测滑移〉</span>）</span></b>、<b class="vis">✓ <span class="ja">ミネベアミツミ</span><span class="zh">美蓓亚三美</span><span class="vx">（<span class="ja">日本・6 軸／3 軸力覚センサー、カメラで人の手に追従するハンド</span><span class="zh">日本・6 轴 / 3 轴力觉传感器、用相机跟随人手的机器手</span>）</span></b>、<span class="ja">キーエンス</span><span class="zh">基恩士</span>、<span class="ja">ユニパルス</span><span class="zh">Unipulse</span>、Thinker、住友理工、<span class="ja">クラボウ</span><span class="zh">仓敷纺织</span>、<span class="ja">アサ電子工業</span><span class="zh">Asa 电子工业</span>、<span class="ja">興和オプトロニクス</span><span class="zh">兴和光电</span>、<span class="ja">フォトニック・エッジ</span><span class="zh">Photonic Edge</span>、Mech-Mind（梅卡曼德）、Slamtec（思岚）、Shining 3D（先临三维）、Reagle Sensing（瑞鸽）、Jinhua Lanhai、VISIONSPACE、SERVO-ROBOT、Zivid'},
+{g:1,ja:'ヒューマノイド・多指ハンド',zh:'人形机器人 / 灵巧手',c:[0,8,0,1],vp:'<span class="ja"><b>見た目的</b>：顧客と今の開発段階 → 因時の顧客はヒューマノイドメーカーで、量産中（自社発表）。DexRobot は手＋データ収集システム＋データセットをセットで売り、買い手は研究・データ収集。LinkerBot は価格表つきで市販中（O6 $1,499〜L30 $19,999、一部売り切れ）。市販・量産には入ったが、工場への本格導入はまだ。</span><span class="zh"><b>看的目的</b>：客户是谁、发展到哪一步 → 因时的客户是人形机器人厂，已经量产（自称）。DexRobot 卖「手＋数据采集系统＋数据集」一整套，买家是做研究和采数据的。LinkerBot 有价格表在卖（O6 $1,499 到 L30 $19,999，有的已售罄）。已经进入市售和量产，但还没真正进工厂。</span>',nm:'<b class="vis">✓ DexRobot<span class="vx">（<span class="ja">中国・多指ハンド、データ収集システム</span><span class="zh">中国・灵巧手、数据采集系统</span>）</span></b>、<b class="vis">✓ <span class="ja">Inspire Robots 因時</span><span class="zh">Inspire Robots 因时</span><span class="vx">（<span class="ja">中国・量産多指ハンド、小型電動シリンダー</span><span class="zh">中国・量产灵巧手、微型伺服电缸</span>）</span></b>、<b class="vis">✓ LinkerBot 灵心巧手<span class="vx">（<span class="ja">中国・多指ハンド、自社製電動シリンダー</span><span class="zh">中国・灵巧手、自研电缸</span>）</span></b>、Rysen Robotics、Encos（因克斯）、Xiaoyubot、Booster Robotics、Ant Robby（蚂蚁灵波）、Dexmate'},
+{g:1,ja:'半導体・電子部品・代理店',zh:'半导体 / 电子元件 / 代理',c:[5,1,0,3],nm:'<b class="vis">✓ Melexis<span class="vx">（<span class="ja">ベルギー・磁気式触覚センサー IC</span><span class="zh">比利时・磁式触觉传感器 IC</span>）</span></b>、<b class="vis">✓ Tashan 他山<span class="vx">（<span class="ja">中国・AI 触覚チップ</span><span class="zh">中国・AI 触觉芯片</span>）</span></b>、<b class="vis">✓ <span class="ja">アルプスアルパイン</span><span class="zh">阿尔卑斯阿尔派</span><span class="vx">（<span class="ja">日本・静電式触覚センサー、安川ブースで展示</span><span class="zh">日本・静电式触觉传感器，在安川展位展出</span>）</span></b>、iC-Haus、Sensitec、DMP、<span class="ja">レスター／PALTEK</span><span class="zh">Restar / PALTEK</span>、<span class="ja">太陽誘電</span><span class="zh">太阳诱电</span>、<span class="ja">ホシデン</span><span class="zh">星电</span>'},
+{g:1,ja:'遠隔操作・モーキャプ・データグローブ・XR',zh:'遥操作 / 动捕 / 数据手套 / XR',c:[3,3,0,0],nm:'Noitom（诺亦腾）、Lingyu Robotics、Skyworth XR、Fairy Devices、<span class="ja">イマクリエイト</span><span class="zh">ImaCreate</span>、<span class="ja">ジザイエ</span><span class="zh">Jizai</span>'},
+{g:1,ja:'空圧・グリッパー・エンドエフェクタ',zh:'气动 / 夹爪 / 末端执行器',c:[3,0,0,1],nm:'<b class="vis">✓ <span class="ja">ブリヂストン TETOTE</span><span class="zh">普利司通 TETOTE</span><span class="vx">（<span class="ja">日本・ゴム人工筋肉のソフトハンド</span><span class="zh">日本・橡胶人工肌肉软体手</span>）</span></b>、CKD、<span class="ja">イマオコーポレーション</span><span class="zh">Imao</span>、<span class="ja">ピアブ（真空吸着）</span><span class="zh">Piab（真空吸盘）</span>'},
+{g:0,ja:'SIer・自動化設備・商社・加工',zh:'系统集成 / 自动化设备 / 商社 / 加工',c:[63,1,1,1],nm:'山善、<span class="ja">岡谷鋼機</span><span class="zh">冈谷钢机</span>、RYODEN、<span class="ja">三井物産マシンテック</span><span class="zh">三井物产 Machine Tech</span>、NACOL、<span class="ja">西川産業</span><span class="zh">西川产业</span>、<span class="ja">大喜産業</span><span class="zh">大喜产业</span>、<span class="ja">テガラ</span><span class="zh">Tegara</span>、<span class="ja">Chitose Robotics（講演を聴講）</span><span class="zh">Chitose Robotics（听了讲座）</span>、<span class="ja">ほか 57 社</span><span class="zh">等 57 家</span>'},
+{g:0,ja:'団体・官公庁・大学・展示会',zh:'团体 / 政府 / 大学 / 展会',c:[44,2,4,3],nm:'<span class="ja">経済産業省</span><span class="zh">经产省</span>、<span class="ja">国土交通省</span><span class="zh">国交省</span>、<span class="ja">農林水産省</span><span class="zh">农林水产省</span>、NEDO、JAXA、<span class="ja">日本ロボット工業会</span><span class="zh">日本机器人工业会</span>、<span class="ja">ロボット SIer 協会</span><span class="zh">机器人 SIer 协会</span>、<span class="ja">省力化投資補助金事務局</span><span class="zh">省力化投资补助金事务局</span>、<span class="ja">大阪商工会議所</span><span class="zh">大阪商工会议所</span>、<span class="ja">K-Robot Pavilion（韓国）</span><span class="zh">韩国机器人馆</span>、<span class="ja">大学（東京都立大、横浜国大、大阪公立大、金沢工大など）ほか</span><span class="zh">大学（东京都立大、横滨国大、大阪公立大、金泽工大等）等</span>'},
+{g:0,ja:'その他の分野',zh:'其他领域',c:[76,10,11,5],vp:'<span class="ja"><b>安川を見た目的</b>：産業用ロボットの今の進み具合 → AI と移動の組み合わせが中心。言葉で指示できる双腕 AI ロボット（2026/12 発売）、加工機の間を動き回る自走 AI ロボット。ヒューマノイドは 2030 年までに出す計画。</span><span class="zh"><b>看安川的目的</b>：工业机器人现在发展到哪了 → 重点是「AI＋移动」。用说话下指令的双腕 AI 机器人（2026/12 开卖）、在加工机之间跑来跑去的自走 AI 机器人。人形机器人计划 2030 年前推出。</span>',
+ incl:T('（産業用ロボット本体 14：FANUC、<b class="vis">✓ 安川<span class="vx">（日本・産業用ロボット）</span></b>、川崎、デンソーウェーブ、不二越、ダイヘン、パナソニック、JAKA、Dobot、AUBO ほか／応用ロボット〈農業・建設・介護・サービス〉27：清水建設、大林組、クボタ ほか／AI・ソフト・シミュレーション 22：ブライセン、VicOne、Tebiki ほか／ケーブル・FA 部品 11：ミスミ、IDEC、住友電工 ほか／移動・物流ロボット 5：AgileX、Kardex ほか／その他・主業未確認 23）','（工业机器人本体 14：发那科、<b class="vis">✓ 安川<span class="vx">（日本・工业机器人）</span></b>、川崎、电装 Wave、不二越、Daihen、松下、节卡、越疆、遨博等／应用机器人〈农业 / 建设 / 护理 / 服务〉27：清水建设、大林组、久保田等／AI / 软件 / 仿真 22：Brycen、VicOne、Tebiki 等／线缆 / FA 电气部件 11：米思米、IDEC、住友电工等／移动 / 物流机器人 5：松灵 AgileX、Kardex 等／其他 / 主业未确认 23）')}
+];
+const ALL=291,sum=a=>a.reduce((x,y)=>x+y,0);
+CATS.forEach(k=>k.n=sum(k.c));
+const MAX=Math.max(...CATS.map(k=>k.n));
+const tot=g=>{const r=[0,0,0,0];CATS.filter(k=>k.g===g).forEach(k=>k.c.forEach((v,i)=>r[i]+=v));return r};
+const pct=n=>Math.round(n/ALL*100);
+const brk=c=>c.map((v,i)=>v?`${T(C[i][1],C[i][2])} ${v}`:'').filter(Boolean).join(' · ');
+const row=k=>`<div class="row"><div class="nm">${T(k.ja,k.zh)}</div><div class="bw"><div class="trk" style="width:${(k.n/MAX*100).toFixed(1)}%">${k.c.map((v,i)=>v?`<i class="${C[i][0]}" style="width:${(v/k.n*100).toFixed(2)}%"></i>`:'').join('')}</div><div class="brk">${brk(k.c)}</div></div><div class="val"><b>${k.n}</b> ${T('社','家')}<span class="p">${pct(k.n)}%</span></div>${k.nm?`<p class="incl nms">${k.nm}</p>`:''}${k.incl?`<p class="incl">${k.incl}</p>`:''}${k.vp?`<p class="incl vp">${k.vp}</p>`:''}</div>`;
+const grp=(g,ja,zh,nja,nzh)=>{const t=tot(g),n=sum(t);return `<div class="grp"><h3>${T(ja,zh)}</h3><b>${n} ${T('社','家')} · ${pct(n)}%</b><span>${T(nja,nzh)}</span></div>`+CATS.filter(k=>k.g===g).map(row).join('')};
+document.getElementById('cats').innerHTML=
+ grp(1,'半導体と関係あり','和半导体相关','MCU・センサー IC の顧客・競合・パートナーになり得る分野','可能成为 MCU、传感器 IC 的客户、竞品或伙伴')+
+ grp(0,'半導体と関係が薄い','和半导体关系不大','現場の課題・用途を知る参考','了解现场需求和应用场景的参考');
+const TAGS=[
+{g:1,ja:'製造業',zh:'制造业',c:[120,33,3,9],ex:T('内訳（主業）：SIer・商社・加工 45（岡谷鋼機、RYODEN、NACOL）、モーター・減速機・関節 19（ハーモニック・ドライブ、THK、IAI、KingKong、ZeroErr）、ロボット本体 17（FANUC、安川、川崎、デンソーウェーブ、JAKA）、センサー 16（キーエンス、レプトリノ、FingerVision、Mech-Mind）、AI・ソフト 12、団体・大学 10、多指ハンド 7（DexRobot、LinkerBot、Rysen）、半導体・部品 3（iC-Haus、Sensitec、太陽誘電）ほか','构成（按主业）：系统集成 / 商社 / 加工 45（冈谷钢机、RYODEN、NACOL）、电机 / 减速机 / 关节 19（哈默纳科、THK、IAI、KingKong、ZeroErr）、机器人本体 17（发那科、安川、川崎、电装 Wave、节卡）、传感器 16（基恩士、Leptrino、FingerVision、梅卡曼德）、AI / 软件 12、团体 / 大学 10、灵巧手 7（DexRobot、灵心巧手、Rysen）、半导体 / 部件 3（iC-Haus、Sensitec、太阳诱电）等')},
+{g:1,ja:'物流・輸送',zh:'物流 / 运输',c:[53,9,1,2],ex:T('例：SIer・商社 17（山善、岡谷鋼機、RYODEN）、ロボット本体 9（FANUC、安川、川崎）、3D ビジョン（Mech-Mind、Zivid）、自動倉庫・AMR（Kardex、AgileX）、団体（日本物流システム機器協会、ロボットデリバリー協会、JR 東海）','例：系统集成 / 商社 17（山善、冈谷钢机、RYODEN）、机器人本体 9（发那科、安川、川崎）、3D 视觉（梅卡曼德、Zivid）、自动仓库 / AMR（Kardex、松灵 AgileX）、团体（日本物流系统机器协会、机器人配送协会、JR 东海）')},
+{g:1,ja:'土木・建設',zh:'土木 / 建设',c:[34,1,1,0],ex:T('例：ゼネコン・電気工事（清水建設、大林組、竹中工務店、熊谷組、きんでん、関電工）、建機レンタル（アクティオ、レンタルのニッケン、西尾レントオール）、建設 RX コンソーシアム','例：总包 / 电气工程（清水建设、大林组、竹中工务店、熊谷组、Kinden、关电工）、工程机械租赁（Aktio、Nikken、西尾 Rentall）、建设 RX 联盟')},
+{g:1,ja:'農林水産業',zh:'农林水产业',c:[22,2,0,1],ex:T('例：農機・農業ロボット（クボタ、マゼックス、FieldWorks）、農林水産省、日本農業機械工業会、農研機構、スマート農業イノベーション推進会議','例：农机 / 农业机器人（久保田、Mazex、FieldWorks）、农林水产省、日本农业机械工业会、农研机构、智慧农业创新推进会议')},
+{g:1,ja:'サービス業・小売業',zh:'服务业 / 零售业',c:[19,4,1,1],ex:T('例：ロボット本体（川崎、パナソニック、JAKA）、SIer（ロボリューション、テガラ）、大阪外食産業協会、東京都立大学','例：机器人本体（川崎、松下、节卡）、系统集成（Robolution、Tegara）、大阪外食产业协会、东京都立大学')},
+{g:1,ja:'医療・介護・福祉',zh:'医疗 / 护理 / 福利',c:[19,2,0,2],ex:T('例：聖マリアンナ医科大学、神奈川県立産業技術総合研究所、川崎、パナソニック、ミズノ、アーストレック ロボティクス','例：圣玛丽安娜医科大学、神奈川县立产业技术综合研究所、川崎、松下、美津浓、Earthtrek Robotics')},
+{g:1,ja:'暮らし',zh:'生活',c:[8,3,0,1],ex:T('例：安川、パナソニック、ミズノ、Dexmate、阪南大学','例：安川、松下、美津浓、Dexmate、阪南大学')},
+{g:0,ja:'要素技術（ハードウェア）',zh:'基础技术（硬件）',c:[52,18,0,5],ex:T('内訳（主業）：部品・技術を売る会社の集まり。SIer・商社・加工 16（山善、岡谷鋼機、RYODEN）、ロボット本体 8（FANUC、川崎、JAKA）、モーター・減速機・関節 7（ハーモニック・ドライブ、日本精工、ZeroErr、CubeMars）、センサー 6（キーエンス、FingerVision、ユニパルス）、<b>半導体・電子部品 5（Melexis、iC-Haus、Sensitec、アルプスアルパイン、レスター／PALTEK）</b>、多指ハンド 5（因時、DexRobot、Rysen）、遠隔操作 4（Noitom）ほか','构成（按主业）：卖零部件和技术的公司。系统集成 / 商社 / 加工 16（山善、冈谷钢机、RYODEN）、机器人本体 8（发那科、川崎、节卡）、电机 / 减速机 / 关节 7（哈默纳科、NSK、ZeroErr、CubeMars）、传感器 6（基恩士、FingerVision、Unipulse）、<b>半导体 / 电子元件 5（Melexis、iC-Haus、Sensitec、阿尔卑斯阿尔派、Restar / PALTEK）</b>、灵巧手 5（因时、DexRobot、Rysen）、遥操作 4（诺亦腾）等')},
+{g:0,ja:'要素技術（ソフトウェア）',zh:'基础技术（软件）',c:[41,8,1,1],ex:T('例：AI・ソフト 10（ブライセン、VicOne、Tebiki、monoAI、bestat）、ロボット本体 8（FANUC、川崎、JAKA）、SIer・商社 8（チトセロボティクス、山善）、ORiN 協議会','例：AI / 软件 10（Brycen、VicOne、Tebiki、monoAI、bestat）、机器人本体 8（发那科、川崎、节卡）、系统集成 / 商社 8（Chitose Robotics、山善）、ORiN 协议会')},
+{g:0,ja:'その他（タグ未選択 50 件を含む）',zh:'其他（含未选标签 50 条）',c:[66,14,15,5],ex:T('例：団体・官公庁・大学 38（経産省、国交省、日本ロボット工業会、SIer 協会、JAXA、K-Robot Pavilion、省力化投資補助金事務局）、SIer・加工 24、部品・センサー（ミネベアミツミ、他山、XJCSENSOR）','例：团体 / 政府 / 大学 38（经产省、国交省、日本机器人工业会、SIer 协会、JAXA、韩国机器人馆、省力化投资补助金事务局）、系统集成 / 加工 24、部件 / 传感器（美蓓亚三美、他山、XJCSENSOR）')}
+];
+TAGS.forEach(k=>k.n=sum(k.c));
+const TMAX=Math.max(...TAGS.map(k=>k.n)),ENT=301;
+const trow=k=>`<div class="row"><div class="nm">${T(k.ja,k.zh)}</div><div class="bw"><div class="trk" style="width:${(k.n/TMAX*100).toFixed(1)}%">${k.c.map((v,i)=>v?`<i class="${C[i][0]}" style="width:${(v/k.n*100).toFixed(2)}%"></i>`:'').join('')}</div><div class="brk">${brk(k.c)}</div></div><div class="val"><b>${k.n}</b> ${T('件','条')}<span class="p">${Math.round(k.n/ENT*100)}%</span></div>${k.ex?`<p class="incl">${k.ex}</p>`:''}</div>`;
+const tgrp=(g,ja,zh)=>`<div class="grp"><h3>${T(ja,zh)}</h3></div>`+TAGS.filter(k=>k.g===g).map(trow).join('');
+const TS=TAGS.filter(k=>!/^その他/.test(k.ja)).sort((a,b)=>b.n-a.n).concat(TAGS.filter(k=>/^その他/.test(k.ja)));
+document.getElementById('tags').innerHTML=`<div class="grp"><h3>${T('公式の「用途分野」（10 種・複数選択）','官方「用途领域」（10 种，可多选）')}</h3></div>`+TS.map(trow).join('');
+const MIX=[[T('全体','全体'),[212,46,17,16]],[T('半導体と関係あり','和半导体相关'),tot(1)],[T('半導体と関係が薄い','和半导体关系不大'),tot(0)]];
+document.getElementById('mix').innerHTML=MIX.map(([lb,c])=>{const n=sum(c);return `<div class="mx"><div class="lb">${lb}<span>${n} ${T('社','家')}</span></div><div class="st">${c.map((v,i)=>{const p=v/n*100;return v?`<i class="${C[i][0]}" style="width:${p.toFixed(2)}%">${p>=9?Math.round(p)+'%':''}</i>`:''}).join('')}</div><div class="nb">${brk(c)}</div></div>`}).join('');
+const root=document.documentElement;
+const setLang=l=>{root.dataset.lang=l;root.lang=l==='zh'?'zh-CN':'ja';document.getElementById('b-ja').setAttribute('aria-pressed',l==='ja');document.getElementById('b-zh').setAttribute('aria-pressed',l==='zh');try{localStorage.setItem('rn-lang',l)}catch(e){}};
+document.getElementById('b-ja').onclick=()=>setLang('ja');
+document.getElementById('b-zh').onclick=()=>setLang('zh');
+let init='ja';try{init=localStorage.getItem('rn-lang')||'ja'}catch(e){}
+if(location.hash==='#zh')init='zh';if(location.hash==='#ja')init='ja';
+setLang(init);
+}
+</script>
+</body>
+</html>
