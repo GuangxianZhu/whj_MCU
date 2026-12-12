@@ -3,3 +3,5 @@ __pycache__/
 tools/orca/orca_core/
 tools/orca/my_hand/
 tools/orca/orca_ui/
+.pytest_cache/
+tools/m55hub/.venv/

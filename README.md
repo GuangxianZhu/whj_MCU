@@ -57,3 +57,5 @@ firmware/bridge/   PC ↔ 舵机转发固件（按包转发、自动切 DIR、�
 firmware/test/     电脑上运行的测试（驱动、转发固件）
 tools/             组包和解读工具 dxl_packet.py，接线核对脚本 check_wiring.py，检查表的数据 full_check_data.py、staged_check_data.py、quick_check_data.py
 ```
+
+14. **M55M1 6 路分发**：[`docs/新架构_M55M1/6路分发_周三前.md`](docs/新架构_M55M1/6路分发_周三前.md)。PC 用一个 COM 口连 M55M1，M55M1 按帧头的板号（0–5）把 Dynamixel 包分发到 6 块 M7C，应答带板号送回。固件在 `firmware/m55_hub/M55_Hub6/`（Keil 工程，放进 BSP 的 `SampleCode\StdDriver\` 下编译），PC 端和模拟器在 `tools/m55hub/`。没有硬件时双击根目录 `Start-M55Hub-Test.bat` 选 1：电脑里的假 M55 + 6 块假 M7C + 17 个假舵机跑完整测试；有板子时同一个菜单做状态、回环、扫描、压力测试。

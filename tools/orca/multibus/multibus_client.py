@@ -33,6 +33,17 @@ from .motor_client import MotionTimeoutError, MotorClient, MotorRead
 
 logger = logging.getLogger(__name__)
 
+# --- m55hub begin ---
+# Optional: boards behind one M55M1 hub. With m55hub.py in this folder, a bus
+# port written as "m55:<board>@<COM port>" in buses.yaml goes through the hub.
+# Without that file nothing changes.
+try:
+    from . import m55hub as _m55hub
+    _m55hub.install()
+except ImportError:
+    _m55hub = None
+# --- m55hub end ---
+
 MULTIBUS_PORT = "multibus"
 """The value of ``port:`` in config.yaml that switches this client on."""
 

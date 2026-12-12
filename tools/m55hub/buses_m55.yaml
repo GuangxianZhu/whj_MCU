@@ -1,0 +1,22 @@
+# 6 块 M7C 接在一块 M55M1 后面时的路由表。
+# 用法：复制到你用的 config.yaml 的同一个文件夹，改名为 buses.yaml，
+#       把下面 6 处 COM7 换成 M55M1 的 COM 号。config.yaml 里写 port: multibus。
+#
+# 端口写法：m55:<板号>@<M55M1 的 COM 号>
+#   板号 0–5 = M55M1 的 UART1–UART6（板号 n = UART(n+1)）。
+
+# 舵机总线的波特率（M7C 到舵机这一段）。
+baudrate: 1000000
+
+# false = 6 块板一块一块轮流；true = 6 块板同时。先用 false。
+parallel: false
+
+buses:
+  index:     {ids: [7, 8, 9],    port: "m55:0@COM7"}   # 食指      UART1
+  middle:    {ids: [6, 17, 2],   port: "m55:1@COM7"}   # 中指      UART2
+  ring:      {ids: [5, 4, 3],    port: "m55:2@COM7"}   # 无名指    UART3
+  pinky:     {ids: [14, 15, 16], port: "m55:3@COM7"}   # 小指      UART4
+  thumb:     {ids: [13, 12, 11], port: "m55:4@COM7"}   # 拇指 3 个 UART5
+  wrist_cmc: {ids: [1, 10],      port: "m55:5@COM7"}   # 手腕 + 拇指 CMC  UART6
+
+# 在家用模拟器试（Start-M55Hub-Test.bat 选 3 以后）：把 COM7 换成 socket://127.0.0.1:7655
