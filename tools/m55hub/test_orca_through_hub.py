@@ -1,0 +1,142 @@
+"""orca_core driving a whole hand through the hub, no hardware.
+
+    OrcaHand -> MultiBusClient -> 6 x official DynamixelClient -> DynamixelSDK
+      -> m55hub channel -> TCP -> pretend M55M1 (sim_hub.py) -> 6 pretend
+      KM1M7C boards -> 17 pretend servos
+
+Run it inside the orca_core environment (orca_core must have multibus_client.py
+and m55hub.py in orca_core/hardware/):
+
+    uv run python -m pytest <whj_MCU>/tools/m55hub/test_orca_through_hub.py -q -p no:cacheprovider -o addopts=""
+
+Skipped when orca_core (with the multibus addition) is not installed.
+"""
+from __future__ import annotations
+
+import os
+import socket
+import sys
+import threading
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+orca_core = pytest.importorskip("orca_core")
+mb = pytest.importorskip("orca_core.hardware.multibus_client")
+if getattr(mb, "_m55hub", None) is None:
+    pytest.skip("orca_core/hardware/m55hub.py is not installed", allow_module_level=True)
+
+from orca_core import OrcaHand                                   # noqa: E402
+from orca_core.hardware.dynamixel_client import DynamixelClient  # noqa: E402
+
+from dxl_sim import SIX_BOARDS                                   # noqa: E402
+from sim_hub import SimHub, serve                                # noqa: E402
+
+NAMES = ["index", "middle", "ring", "pinky", "thumb", "wrist_cmc"]
+LEFT_CONFIG = os.path.join(os.path.dirname(os.path.abspath(orca_core.__file__)),
+                           "models", "v2", "orcahand-left", "config.yaml")
+ADDR_TORQUE, ADDR_GOAL = 64, 116
+
+
+@pytest.fixture
+def bench(tmp_path, monkeypatch):
+    """Yields ``(SimHub, make_config(parallel=False) -> config path)``."""
+    monkeypatch.setattr(mb, "MOTOR_PORT_CLOSE_SETTLE_S", 0.0)
+    monkeypatch.setattr(OrcaHand, "_port_close_settle_s", 0.0, raising=False)
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    tcp = probe.getsockname()[1]
+    probe.close()
+    hub = SimHub()
+    ready, stop = threading.Event(), threading.Event()
+    thread = threading.Thread(target=serve, args=("127.0.0.1", tcp, hub),
+                              kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
+    thread.start()
+    assert ready.wait(5)
+
+    def make_config(parallel=False):
+        text = open(LEFT_CONFIG, encoding="utf-8").read()
+        (tmp_path / "config.yaml").write_text(
+            text.replace("port: auto", "port: multibus"), encoding="utf-8")
+        lines = ["baudrate: 1000000", f"parallel: {'true' if parallel else 'false'}", "buses:"]
+        for ch, (name, ids) in enumerate(zip(NAMES, SIX_BOARDS)):
+            lines.append(f'  {name}: {{ids: {ids}, port: "m55:{ch}@socket://127.0.0.1:{tcp}"}}')
+        (tmp_path / mb.BUSES_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return str(tmp_path / "config.yaml")
+
+    yield hub, make_config
+    stop.set()
+    thread.join(5)
+
+
+def connected_hand(config_path):
+    hand = OrcaHand(config_path=config_path)
+    ok, message = hand.connect(interactive=False)
+    assert ok, message
+    return hand
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_whole_hand_on_six_boards_behind_one_hub(bench, parallel):
+    hub, make_config = bench
+    hand = connected_hand(make_config(parallel))
+    try:
+        client = hand.motor_client
+        assert isinstance(client, mb.MultiBusClient) and isinstance(client, DynamixelClient)
+        assert client.responding_motor_ids() == list(range(1, 18))
+        assert not hand.absent_motor_ids
+
+        position = hand.get_motor_pos()
+        assert len(position) == 17 and client.last_read_ok is True
+        assert len(hand.get_motor_temp()) == 17
+
+        hand.enable_torque()
+        for board in hub.boards:
+            assert all(s.table[ADDR_TORQUE] == 1 for s in board.servos.values())
+
+        # one goal per board; each must land on the servo of the right board
+        ids = hand.config.motor_ids
+        target = client.read_position_velocity_current().position.copy()
+        moved = [board_ids[0] for board_ids in SIX_BOARDS]
+        for n, motor_id in enumerate(moved):
+            target[ids.index(motor_id)] += 0.05 * (n + 1)
+        client.write_desired_pos(ids, target)
+        after = client.read_position_velocity_current().position
+        for motor_id in ids:
+            want = target[ids.index(motor_id)]
+            assert after[ids.index(motor_id)] == pytest.approx(want, abs=2e-3)
+        for ch, board in enumerate(hub.boards):
+            goal = int.from_bytes(board.servos[moved[ch]].table[ADDR_GOAL:ADDR_GOAL + 4], "little")
+            assert goal != 0
+
+        # 200 full reads in a row, none lost
+        for _ in range(200):
+            client.read_position_velocity_current()
+            assert client.last_read_ok is True
+
+        hand.disable_torque()
+        for board in hub.boards:
+            assert all(s.table[ADDR_TORQUE] == 0 for s in board.servos.values())
+    finally:
+        ok, message = hand.disconnect()
+    assert ok, message
+    status_boards = [b.packets for b in hub.boards]
+    assert all(n > 200 for n in status_boards)
+
+
+def test_one_board_unplugged_leaves_the_other_five_working(bench):
+    hub, make_config = bench
+    hub.boards[3].dead = True                      # pinky board has no power
+    hand = OrcaHand(config_path=make_config())
+    ok, message = hand.connect(interactive=False)
+    try:
+        if ok:
+            assert sorted(hand.absent_motor_ids) == sorted(SIX_BOARDS[3])
+            assert len(hand.get_motor_pos()) == 17
+        else:
+            # refusing to start is acceptable, but the message must name the bus
+            assert "pinky" in message
+    finally:
+        hand.disconnect()

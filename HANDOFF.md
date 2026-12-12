@@ -68,6 +68,7 @@ PC ──USB── KM1M7C（Nuvoton，3.3V IO）⇄ TXB0104（Adafruit 1875 模�
 - **2026-11-30 通信时序图**：`docs/时序图/机器手通信时序图.md`（mermaid sequenceDiagram，按 orca_core `48a3856` + `tools/orca/multibus/` + 用户透传固件的描述画）。指出 3 个问题：1 Mbps 下 TXEN 的 20 µs 窗口只有 2 字节时间；SDK 超时 34 ms 在 `parallel: false` 时会拖慢所有手指；演示步长 = sleep 20 ms + 6 块板写入时间。
 - **2026-11-30 演示时序图**：`docs/时序图/演示_张开闭合抓取时序图.md`，按 orca_core 官方 `examples/main_demo.py`（open_hand → power_grasp → pinch → 中立，8 步 × 20 ms，3 轮）画；用户说的“手打开关闭抓的 code”按这个理解，若指 `two_finger_demo.py` 再补。指出：姿势之间不等到位、没标定会自动撞限位、掉线不停。
 - **2026-12-01 标定与预紧时序图**：`docs/时序图/标定与预紧时序图.md`（+ 英文、drawio、PDF）。源码确认（`48a3856` 和 `e7a8540` 相同）：标定时手指按电机上限 910 mA 驱动（不是 300 mA），预紧保持阶段电流上限也放开到 910 mA。
+- **2026-12-12 M55M1 6 路分发（周三 12-16 必须在真机上跑通）。** 用户已在公司跑通 M55 一路透传（那份代码在公司电脑，Claude 没见过）；周末在家只有电脑。用户的回答：M55 板 = NuMaker-M55M1（在公司）；PC 经板载调试器的虚拟串口（UART0）连 M55；Keil；引脚由 Claude 选。已做：帧格式 `[板号][原样 Dynamixel 包]`（板号 0–5，`F0` = M55 自己，两个方向相同）；固件 `firmware/m55_hub/M55_Hub6/`（`hub.c` 不含硬件，`main.c` 用 BSP StdDriver：UART0 = PC，UART1–6 = 板 0–5，引脚都在 Arduino 排针上，中断收数进环形缓冲，PC_BAUD/BUS_BAUD 默认 1 Mbps）；PC 端 `tools/m55hub/`（`m55hub.py` 把端口名 `m55:<板号>@<COM>` 变成给 DynamixelSDK 用的虚拟串口，`sim_hub.py` 假 M55 + 假 M7C + 假舵机，`hub_test.py` status/loopback/scan/stress）；`multibus_client.py` 加了 10 行钩子（`# --- m55hub begin/end ---`），`multibus.patch` 已重新生成（四个 orca_core 版本都能打）；`Start-M55Hub-Test.bat`。计划和周一联调清单：`docs/新架构_M55M1/6路分发_周三前.md`。验证过：`hub.c` 电脑测试 + 和 Python 模型 20 组随机数据逐字节一致；`main.c` 用 arm-none-eabi-gcc 对官方 BSP 编译链接通过；DynamixelSDK 和 orca_core 整只手（6 板 17 舵机）经模拟器通过。**没验证**：Keil 工程没在 Keil 里打开过；真板上的引脚、Nu-Link 虚拟串口能否 1 Mbps（不行就 `PC_BAUD` 115200 + `M55HUB_BAUD=115200`）、bat 没在 Windows 上跑过。下一步：等用户周一的 status/loopback/scan/stress 结果；之后才是把 PC 的控制逻辑搬进 M55。
 - 以后：根据传感器数据更新指令包（设计在 `firmware/应用通信流程.md` 第 6 节，用 `bridge_submit()`）。
 
 ## 仓库里有什么
@@ -93,6 +94,7 @@ PC ──USB── KM1M7C（Nuvoton，3.3V IO）⇄ TXB0104（Adafruit 1875 模�
 | `Start-ORCA.bat`、`tools/orca/make_config.py` | 用 KM1M7C 跑 orca_core 的一键启动和配置生成 |
 | `tools/orca/multibus/` | **当前任务**：多块 M7C 的电脑端软件。**`明天照着做.md` 先看**（11-17 用：修 TTL 板 → 单总线验证 → 两指多总线，一份到底）；`上机清单.md`（11-15 版，接线检查和逐步命令）；`故障排查_5V碰到12V.md`（事故分析记录）；`tx_test.py`（万用表验证发送通路）；`改动说明.md`（改了哪里、手动改法、`buses.yaml` 写法、报错对照、证据）；`multibus.patch`（orca_core `f311073`–`48a3856` 都能打）；`multibus_client.py`、两个测试文件（假电机 36 个 + 真驱动模拟串口 11 个）；`check_buses.py`（只读接线检查）；`two_finger_demo.py`（两指开合）；`buses.yaml`（两根手指版） |
 | `docs/多总线PC软件设计.md` | 多总线的最初设计稿（三个方向的取舍、四类调用、掉线策略）；开头的更新框写了哪些已被 `改动说明.md` 取代 |
+| `firmware/m55_hub/`、`tools/m55hub/`、`Start-M55Hub-Test.bat` | **当前任务**：M55M1 6 路分发固件、PC 端虚拟串口、模拟器和测试；先看 `docs/新架构_M55M1/6路分发_周三前.md` |
 | `docs/新架构_M55M1/通信问题分析与路线.md` | **新方向**：M55M1 主控 + 6 × KM1M7C 的 14 个关键问题、链路取舍、命令块/状态块草案、四期路线 |
 | `docs/六块M7C方案调研.md` | **当前任务**：6 块 M7C / 6 条总线的分组、时间账、三个方向、硬件和软件改动、实施顺序 |
 | `docs/换M7C_一页纸.md` | U2D2 换 M7C（已完成）：U2D2 → M7C 的四步（基准、config、换线、K1–K8），官方命令版 |

@@ -1,0 +1,241 @@
+/*
+ * main.c - 6-way hub on the NuMaker-M55M1 (NuMicro M55M1, BSP StdDriver).
+ *
+ *   PC  <-- USB (Nu-Link2 virtual COM port) -->  UART0   PB12 = RX, PB13 = TX
+ *   board 0 (KM1M7C)  <-->  UART1   D0  = PB2  RX   D1  = PB3  TX
+ *   board 1           <-->  UART2   A4  = PB0  RX   A5  = PB1  TX
+ *   board 2           <-->  UART3   D2  = PC9  RX   D3  = PC10 TX
+ *   board 3           <-->  UART4   D13 = PA2  RX   D10 = PA3  TX
+ *   board 4           <-->  UART5   D6  = PB4  RX   D7  = PB5  TX
+ *   board 5           <-->  UART6   D4  = PC11 RX   D5  = PC12 TX
+ *   (Dx / Ax = the Arduino UNO header of the NuMaker-M55M1.)
+ *
+ *   Rule to remember: board number n  =  UART(n + 1).
+ *   Wire M55 TX -> KM1M7C RX, M55 RX <- KM1M7C TX, and GND to GND.
+ *
+ * The packet logic is in hub.c (no hardware in it). This file only moves
+ * bytes: each UART receives in an interrupt into a ring buffer, and
+ * hub_poll() in while(1) takes the bytes out.
+ *
+ * UART0 is the PC link, so printf() must not be used in this program.
+ *
+ * Green LED (PD5) blinks once a second: the program is running.
+ * Yellow LED (PD6) is lit while packets are passing.
+ */
+#include "NuMicro.h"
+#include "hub.h"
+#include "hub_port.h"
+
+/* ---- settings you may need to change ----------------------------------- */
+#define PC_BAUD     1000000u    /* PC link. Same as M55HUB_BAUD on the PC (default 1000000). */
+#define BUS_BAUD    1000000u    /* M55M1 <-> KM1M7C. Same as the KM1M7C PC-side UART.        */
+/* ------------------------------------------------------------------------ */
+
+#define RING_SIZE   2048u                   /* must be a power of 2 */
+#define RING_MASK   (RING_SIZE - 1u)
+#define NUM_STREAMS (HUB_NUM_BUS + 1u)      /* 6 buses + PC */
+
+typedef struct {
+    volatile uint16_t head;         /* written by the interrupt     */
+    volatile uint16_t tail;         /* written by the main loop     */
+    volatile uint16_t lost;         /* bytes dropped (ring or UART) */
+    uint8_t           data[RING_SIZE];
+} ring_t;
+
+static ring_t s_ring[NUM_STREAMS];              /* 0..5 = bus, 6 = PC */
+static UART_T *const s_bus_uart[HUB_NUM_BUS] = { UART1, UART2, UART3, UART4, UART5, UART6 };
+static volatile uint32_t s_ms;
+
+/* ---- interrupts --------------------------------------------------------- */
+
+void SysTick_Handler(void)
+{
+    s_ms++;
+}
+
+static void uart_rx_isr(UART_T *uart, ring_t *ring)
+{
+    /* Take everything out of the hardware FIFO. Reading clears the
+     * "data available" and "receive time-out" interrupt flags. */
+    while (!UART_GET_RX_EMPTY(uart)) {
+        uint8_t  byte = (uint8_t)UART_READ(uart);
+        uint16_t next = (uint16_t)((ring->head + 1u) & RING_MASK);
+        if (next != ring->tail) {
+            ring->data[ring->head] = byte;
+            ring->head = next;
+        } else if (ring->lost < 0x7FFFu) {
+            ring->lost++;
+        }
+    }
+    if (uart->FIFOSTS & UART_FIFOSTS_RXOVIF_Msk) {
+        if (ring->lost < 0x7FFFu) {
+            ring->lost++;
+        }
+    }
+    /* Clear the error flags (write 1 to clear). */
+    uart->FIFOSTS = UART_FIFOSTS_RXOVIF_Msk | UART_FIFOSTS_BIF_Msk |
+                    UART_FIFOSTS_FEF_Msk | UART_FIFOSTS_PEF_Msk;
+}
+
+void UART0_IRQHandler(void) { uart_rx_isr(UART0, &s_ring[HUB_STREAM_PC]); }
+void UART1_IRQHandler(void) { uart_rx_isr(UART1, &s_ring[0]); }
+void UART2_IRQHandler(void) { uart_rx_isr(UART2, &s_ring[1]); }
+void UART3_IRQHandler(void) { uart_rx_isr(UART3, &s_ring[2]); }
+void UART4_IRQHandler(void) { uart_rx_isr(UART4, &s_ring[3]); }
+void UART5_IRQHandler(void) { uart_rx_isr(UART5, &s_ring[4]); }
+void UART6_IRQHandler(void) { uart_rx_isr(UART6, &s_ring[5]); }
+
+/* ---- the functions hub.c asks for (hub_port.h) --------------------------- */
+
+static int ring_get(ring_t *ring)
+{
+    uint8_t byte;
+
+    if (ring->tail == ring->head) {
+        return -1;
+    }
+    byte = ring->data[ring->tail];
+    ring->tail = (uint16_t)((ring->tail + 1u) & RING_MASK);
+    return byte;
+}
+
+int hub_port_pc_getc(void)
+{
+    return ring_get(&s_ring[HUB_STREAM_PC]);
+}
+
+void hub_port_pc_write(const uint8_t *data, uint16_t n)
+{
+    UART_Write(UART0, data, n);
+}
+
+int hub_port_bus_getc(uint8_t ch)
+{
+    return ring_get(&s_ring[ch]);
+}
+
+void hub_port_bus_write(uint8_t ch, const uint8_t *data, uint16_t n)
+{
+    UART_Write(s_bus_uart[ch], data, n);
+}
+
+uint32_t hub_port_millis(void)
+{
+    return s_ms;
+}
+
+uint16_t hub_port_rx_lost(uint8_t stream)
+{
+    return s_ring[stream].lost;
+}
+
+/* ---- start-up ------------------------------------------------------------ */
+
+static void SYS_Init(void)
+{
+    /* The 24 MHz crystal (HXT) clocks the PLL and all UARTs. */
+    CLK_EnableXtalRC(CLK_SRCCTL_HXTEN_Msk);
+    CLK_WaitClockReady(CLK_STATUS_HXTSTB_Msk);
+
+    /* System clock: APLL0 at 220 MHz from the crystal (same as the BSP samples). */
+    CLK_SetBusClock(CLK_SCLKSEL_SCLKSEL_APLL0, CLK_APLLCTL_APLLSRC_HXT, FREQ_220MHZ);
+    SystemCoreClockUpdate();
+
+    /* All 7 UARTs run from the 24 MHz crystal: 24 MHz / 24 = exactly 1 Mbps. */
+    CLK_SetModuleClock(UART0_MODULE, CLK_UARTSEL0_UART0SEL_HXT, CLK_UARTDIV0_UART0DIV(1));
+    CLK_SetModuleClock(UART1_MODULE, CLK_UARTSEL0_UART1SEL_HXT, CLK_UARTDIV0_UART1DIV(1));
+    CLK_SetModuleClock(UART2_MODULE, CLK_UARTSEL0_UART2SEL_HXT, CLK_UARTDIV0_UART2DIV(1));
+    CLK_SetModuleClock(UART3_MODULE, CLK_UARTSEL0_UART3SEL_HXT, CLK_UARTDIV0_UART3DIV(1));
+    CLK_SetModuleClock(UART4_MODULE, CLK_UARTSEL0_UART4SEL_HXT, CLK_UARTDIV0_UART4DIV(1));
+    CLK_SetModuleClock(UART5_MODULE, CLK_UARTSEL0_UART5SEL_HXT, CLK_UARTDIV0_UART5DIV(1));
+    CLK_SetModuleClock(UART6_MODULE, CLK_UARTSEL0_UART6SEL_HXT, CLK_UARTDIV0_UART6DIV(1));
+    CLK_EnableModuleClock(UART0_MODULE);
+    CLK_EnableModuleClock(UART1_MODULE);
+    CLK_EnableModuleClock(UART2_MODULE);
+    CLK_EnableModuleClock(UART3_MODULE);
+    CLK_EnableModuleClock(UART4_MODULE);
+    CLK_EnableModuleClock(UART5_MODULE);
+    CLK_EnableModuleClock(UART6_MODULE);
+    CLK_EnableModuleClock(GPIOA_MODULE);
+    CLK_EnableModuleClock(GPIOB_MODULE);
+    CLK_EnableModuleClock(GPIOC_MODULE);
+    CLK_EnableModuleClock(GPIOD_MODULE);
+
+    /* Pins. To move a UART to other pins, change the two lines of that UART
+     * (the available SET_UARTn_..._Pxx() names are listed in sys.h). */
+    SET_UART0_RXD_PB12();   SET_UART0_TXD_PB13();   /* PC, through the Nu-Link2 VCOM */
+    SET_UART1_RXD_PB2();    SET_UART1_TXD_PB3();    /* board 0: D0 / D1   */
+    SET_UART2_RXD_PB0();    SET_UART2_TXD_PB1();    /* board 1: A4 / A5   */
+    SET_UART3_RXD_PC9();    SET_UART3_TXD_PC10();   /* board 2: D2 / D3   */
+    SET_UART4_RXD_PA2();    SET_UART4_TXD_PA3();    /* board 3: D13 / D10 */
+    SET_UART5_RXD_PB4();    SET_UART5_TXD_PB5();    /* board 4: D6 / D7   */
+    SET_UART6_RXD_PC11();   SET_UART6_TXD_PC12();   /* board 5: D4 / D5   */
+
+    /* PB0, PB1, PB4, PB5 are analog-capable pins: make sure the digital input is on. */
+    GPIO_ENABLE_DIGITAL_PATH(PB, BIT0 | BIT1 | BIT2 | BIT3 | BIT4 | BIT5);
+
+    /* A UART line idles high. An RX pin with nothing connected would float
+     * and deliver random bytes, so pull every RX pin up. */
+    GPIO_SetPullCtl(PB, BIT2 | BIT0 | BIT4, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PC, BIT9 | BIT11, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PA, BIT2, GPIO_PUSEL_PULL_UP);
+}
+
+static void uart_start(UART_T *uart, IRQn_Type irq, uint32_t baud)
+{
+    UART_Open(uart, baud);
+    /* Interrupt when 8 bytes wait in the FIFO, or when the line has been
+     * quiet for 40 bit times with fewer than 8 waiting (end of a packet). */
+    uart->FIFO = (uart->FIFO & ~UART_FIFO_RFITL_Msk) | UART_FIFO_RFITL_8BYTES;
+    UART_SetTimeoutCnt(uart, 40);
+    UART_EnableInt(uart, UART_INTEN_RDAIEN_Msk | UART_INTEN_RXTOIEN_Msk);
+    NVIC_EnableIRQ(irq);
+}
+
+int main(void)
+{
+    uint32_t t_blink = 0, t_traffic = 0, seen = 0;
+
+    SYS_UnlockReg();
+    SYS_Init();
+    SYS_LockReg();
+
+    /* LEDs are active low: 1 = off. */
+    PD5 = 1;
+    PD6 = 1;
+    GPIO_SetMode(PD, BIT5 | BIT6, GPIO_MODE_OUTPUT);
+
+    SysTick_Config(SystemCoreClock / 1000u);    /* 1 ms tick */
+
+    hub_init();
+    uart_start(UART0, UART0_IRQn, PC_BAUD);
+    uart_start(UART1, UART1_IRQn, BUS_BAUD);
+    uart_start(UART2, UART2_IRQn, BUS_BAUD);
+    uart_start(UART3, UART3_IRQn, BUS_BAUD);
+    uart_start(UART4, UART4_IRQn, BUS_BAUD);
+    uart_start(UART5, UART5_IRQn, BUS_BAUD);
+    uart_start(UART6, UART6_IRQn, BUS_BAUD);
+
+    while (1) {
+        uint32_t now, total = 0;
+        uint8_t  ch;
+
+        hub_poll();
+
+        now = s_ms;
+        if ((uint32_t)(now - t_blink) >= 500u) {    /* green: alive */
+            t_blink = now;
+            PD5 ^= 1;
+        }
+        for (ch = 0; ch < HUB_NUM_BUS; ch++) {      /* yellow: traffic */
+            total += hub_stats()->bus[ch].to_bus + hub_stats()->bus[ch].to_pc;
+        }
+        if (total != seen) {
+            seen = total;
+            t_traffic = now;
+            PD6 = 0;
+        } else if ((uint32_t)(now - t_traffic) >= 100u) {
+            PD6 = 1;
+        }
+    }
+}

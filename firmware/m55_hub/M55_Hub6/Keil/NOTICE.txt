@@ -1,0 +1,2 @@
+M55_Hub6.uvprojx, M55_Hub6.uvoptx and Nu_Link_Driver.ini are adapted from
+OpenNuvoton/M55M1BSP, SampleCode/StdDriver/UART_TxRxFunction/Keil (Apache-2.0).
