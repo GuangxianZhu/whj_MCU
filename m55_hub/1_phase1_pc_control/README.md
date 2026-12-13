@@ -184,12 +184,36 @@ python hub_test.py --port COM7 scan
 
 **硬件**：和 E 相同，接线不用动。PC 上多需要 orca_core 的运行环境、`config.yaml` 和标定文件。这一步手会动，手边不要放东西。
 
-在公司电脑的 orca_core 里只动 2 个文件和 1 个设置：
+不新建 orca_core。继续用现在那份（11 月改过、能控 6 块 M7C 的那份），加 1 个文件、换 1 个文件、换 1 个设置：
 
-1. 把这里的 `pc\m55hub.py` 复制到 `orca_core\orca_core\hardware\`。
-2. 把仓库根目录 `tools\orca\multibus\multibus_client.py` 复制到同一个文件夹，覆盖旧的（只多了 10 行，用来认 `m55:` 这种端口）。
-3. 把这里的 `pc\buses_m55.yaml` 复制到 `config.yaml` 旁边，改名 `buses.yaml`（先把原来的改名留底），把里面的 `COM7` 都换成 M55 的 COM 号。
+```
+orca_core\orca_core\hardware\
+├─ multibus_client.py   ← 用新的覆盖（只比 11 月的多 10 行）
+├─ m55hub.py            ← 新增，复制进来
+└─ 其它文件              ← 不动
+
+orca_core\orca_core\hardware_hand.py   ← 不动（11 月改的 3 处保留）
+
+手的设置文件夹\
+├─ config.yaml          ← 不动（已经是 port: multibus）
+├─ buses.yaml           ← 换成 M55 版，旧的改名留底
+└─ calibration.yaml     ← 不动
+```
+
+| 步 | 文件 | 从哪拿 | 做法 |
+|---|---|---|---|
+| 1 | `m55hub.py` | 这里的 `pc\` | 复制进 `orca_core\orca_core\hardware\` |
+| 2 | `multibus_client.py` | 仓库根目录 `tools\orca\multibus\` | 先把旧的复制一份留底（比如 `multibus_client.py.bak`），再覆盖 |
+| 3 | `buses.yaml` | 这里的 `pc\buses_m55.yaml` | 旧的改名 `buses_6com.yaml`；新的复制到 `config.yaml` 旁边，改名 `buses.yaml`，把里面的 `COM7` 都换成 M55 的 COM 号 |
+
 4. 按原来的顺序验证：`bus_timing.py` → `manual_control.py` → 中立 → `main_demo.py`。
+
+规则：
+
+- 新的 `multibus_client.py` 两种接法都认：端口写 `COM3` 这种是原来 6 个 COM 口的走法，写 `m55:0@COM7` 这种才经过 M55。
+- 退回 6 个 COM 口的接法：把 `buses.yaml` 换回留底的 `buses_6com.yaml`，代码不用动。
+- 公司那份 `multibus_client.py` 如果自己改过，覆盖会冲掉改动，先留底再对比。
+- A–E 不需要碰 orca_core，做到这一步再动。
 
 orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，这是预期的（手腕那块板关着）。
 
