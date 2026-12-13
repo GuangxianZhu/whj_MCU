@@ -640,3 +640,13 @@ def test_start_virtual_bat_is_plain_ascii_with_crlf():
     data = open(os.path.join(ROOT, "0_virtual", "Start-Virtual.bat"), "rb").read()
     data.decode("ascii")
     assert b"\n" not in data.replace(b"\r\n", b"") and b"virtual_menu.py" in data
+
+
+@pytest.mark.parametrize("phase", [1, 2])
+def test_pc_link_speed_is_the_same_in_firmware_and_pc_tools(phase):
+    import re
+    text = open(os.path.join(FIRMWARE[phase], "main.c"), encoding="utf-8").read()
+    pc = int(re.search(r"#define PC_BAUD\s+(\d+)u", text).group(1))
+    bus = int(re.search(r"#define BUS_BAUD\s+(\d+)u", text).group(1))
+    assert pc == m55hub.DEFAULT_BAUD == 115200      # debugger virtual COM port
+    assert bus == 1000000                           # servo side
