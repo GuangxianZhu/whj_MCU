@@ -15,7 +15,8 @@ flowchart LR
 
 | 这个文件夹里 | 内容 |
 |---|---|
-| `firmware/M55_Hub6/` | M55 固件的 Keil 工程：`main.c`（时钟、引脚、中断）、`hub.c`（分发） |
+| `firmware/replace_TxRx_main/main.c` | **周一用这个**：单文件版固件，直接替换 TxRx 工程里的 `main.c` |
+| `firmware/M55_Hub6/` | 同样的固件分成几个文件：`main.c`（时钟、引脚、中断）、`hub.c`（分发），带独立的 Keil 工程（备用） |
 | `pc/hub_test.py` | 测试脚本：status / loopback / scan / stress |
 | `pc/m55hub.py` | PC 端：把 M55 后面的每块板变成一个“虚拟串口”，板号自动加 |
 | `pc/buses_m55.yaml` | orca_core 用的表：哪些舵机 ID 在哪块板 |
@@ -67,11 +68,25 @@ cd m55_hub\1_phase1_pc_control\pc
 
 **硬件**：PC（装了 Keil 和 M55M1 BSP）+ M55M1，USB 线插在板载调试器那个口。排针上什么都不接，M7C 和舵机不需要。
 
-1. 把 `firmware\M55_Hub6` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，变成 `M55M1BSP\SampleCode\StdDriver\M55_Hub6\`，和 `UART_TxRxFunction` 并排。
-2. 用 Keil 打开 `M55_Hub6\Keil\M55_Hub6.uvprojx`，Build（F7），Download（F8）。
-3. 板上的绿灯每秒闪一次 = 程序在跑。
+用你已经能编译、能下载的那个 TxRx 工程，只换 `main.c`，工程设置不动、不加文件：
 
-不过时：工程打不开或编译报错，就复制一份 BSP 自带的 `SampleCode\StdDriver\UART_TxRxFunction`，把 `main.c` 换成这里的，把 `hub.c`、`hub.h`、`hub_port.h` 放到 `main.c` 旁边，在 Keil 左边 User 组上右键 → Add Existing Files → 选 `hub.c`。
+1. 打开那个工程所在的文件夹（BSP 里是 `SampleCode\StdDriver\UART_TxRxFunction\`），把里面的 `main.c` 改名留底，比如 `main_周五.c`。改了名的文件不在工程里，不影响编译。
+2. 把这里的 `firmware\replace_TxRx_main\main.c` 复制进去，名字还是 `main.c`。
+3. 用 Keil 打开原来那个工程，Rebuild，Download（F8）。
+4. 板上的绿灯每秒闪一次 = 程序在跑。
+
+想换回周五的程序：把两个文件的名字换回来，重新编译下载。
+
+这个 `main.c` 是单文件版：分发逻辑（`hub.c`）和硬件部分都在这一个文件里，内容和 `firmware\M55_Hub6\` 里分开的几个文件相同。要改的设置在文件里用 `/* SETTING */` 标着：`HUB_BUS_MASK`、`PC_BAUD`、`BUS_BAUD`。
+
+另一种做法（分开的 `.c`、`.h` 加进 TxRx 工程，内容和单文件版相同，二选一）：
+
+1. 把 `firmware\M55_Hub6\` 里的 `main.c`、`hub.c`、`hub.h`、`hub_port.h` 这 4 个文件复制到 TxRx 工程的文件夹里，和原来的 `main.c` 放在一起（原来的 `main.c` 先改名留底）。
+2. Keil 左边的 Project 窗口里，在 **User** 这个组上点右键 → **Add Existing Files to Group 'User'...** → 选 `hub.c` → Add → Close。
+3. `.h` 文件不用加，和 `main.c` 在同一个文件夹里编译器自己找得到。
+4. Rebuild，Download。
+
+备用做法（独立工程）：把 `firmware\M55_Hub6` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，和 `UART_TxRxFunction` 并排，用 Keil 打开 `M55_Hub6\Keil\M55_Hub6.uvprojx`。这个工程没有在 Keil 里打开过，优先用上面的替换做法。
 
 ### B. 只插 USB：M55 活着吗
 
@@ -172,7 +187,7 @@ orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，�
 
 ## 以后启用手腕那一路（板 5）
 
-1. `firmware\M55_Hub6\hub.h` 里 `HUB_BUS_MASK` 从 `0x1Fu` 改成 `0x3Fu`，重新编译烧录。
+1. 你用的那个 `main.c` 里（标着 `/* SETTING */`）`HUB_BUS_MASK` 从 `0x1Fu` 改成 `0x3Fu`，重新编译烧录。
 2. `buses.yaml` 里去掉 `wrist_cmc` 那一行开头的 `#`。
 3. 接线：UART6，D4（RX）、D5（TX）。
 

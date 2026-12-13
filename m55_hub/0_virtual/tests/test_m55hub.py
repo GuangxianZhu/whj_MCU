@@ -650,3 +650,18 @@ def test_pc_link_speed_is_the_same_in_firmware_and_pc_tools(phase):
     bus = int(re.search(r"#define BUS_BAUD\s+(\d+)u", text).group(1))
     assert pc == m55hub.DEFAULT_BAUD == 115200      # debugger virtual COM port
     assert bus == 1000000                           # servo side
+
+
+def test_single_file_firmware_is_up_to_date():
+    """firmware/replace_TxRx_main/main.c = the separate files joined (tools/gen_m55_single_main.py)."""
+    repo = os.path.normpath(os.path.join(ROOT, ".."))
+    out = subprocess.run([sys.executable, os.path.join(repo, "tools", "gen_m55_single_main.py"),
+                          repo, "--check"], capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout
+    for phase, folder in ((1, "1_phase1_pc_control"), (2, "2_phase2_buttons")):
+        text = open(os.path.join(ROOT, folder, "firmware", "replace_TxRx_main", "main.c"),
+                    encoding="ascii").read()
+        assert text.count("#include") == 3 and '#include "NuMicro.h"' in text
+        assert f"#define HUB_VERSION        {phase + 1}u" in text
+        assert text.count("int main(void)") == 1
+        assert ("motion_poll" in text) == (phase == 2)

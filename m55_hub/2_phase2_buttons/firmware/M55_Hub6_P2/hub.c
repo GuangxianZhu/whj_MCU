@@ -126,7 +126,7 @@ static void put16(uint8_t *at, uint16_t v)
 }
 
 /* Remove Dynamixel byte stuffing (FF FF FD FD -> FF FF FD); returns the new length. */
-static uint16_t unstuff(uint8_t *data, uint16_t n)
+static uint16_t hub_unstuff(uint8_t *data, uint16_t n)
 {
     uint16_t in, out = 0;
 
@@ -156,7 +156,7 @@ static void answer_self(const uint8_t *request, uint16_t total, uint32_t now)
     if (inst != 0x01u) {
         n = (uint16_t)(total - 10u);            /* parameters, still stuffed */
         memcpy(params, &request[8], n);
-        n = unstuff(params, n);
+        n = hub_unstuff(params, n);
         error = motion_command(inst, params, n, now);
     }
     out[at++] = HUB_CH_SELF;

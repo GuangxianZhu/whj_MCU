@@ -37,7 +37,8 @@
 
 | 这个文件夹里 | 内容 |
 |---|---|
-| `firmware/M55_Hub6_P2/` | M55 固件的 Keil 工程：第一阶段的文件 + `motion.c`、`motion.h` + `main.c` 里的按键 |
+| `firmware/replace_TxRx_main/main.c` | **用这个**：单文件版固件，直接替换 TxRx 工程里的 `main.c` |
+| `firmware/M55_Hub6_P2/` | 同样的固件分成几个文件：第一阶段的文件 + `motion.c`、`motion.h` + `main.c` 里的按键，带独立的 Keil 工程（备用） |
 | `pc/m55_poses.py` | 把姿势表下载到 M55；也能从命令行播放动作、“按按键” |
 | `比第一阶段多改了哪里.md` | 和第一阶段的文件逐行对比 + 备注 |
 
@@ -53,9 +54,17 @@
 
 **硬件**：PC（Keil + BSP）+ M55M1 + USB 线。第 3 步之后的 `scan` 需要 5 块 M7C、整只手和舵机电源都接着（第一阶段 E 的状态）。
 
-1. 把 `firmware\M55_Hub6_P2` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，和 `M55_Hub6` 并排。
-2. 用 Keil 打开 `M55_Hub6_P2\Keil\M55_Hub6_P2.uvprojx`，Build（F7），Download（F8）。
-3. 绿灯每秒闪一次 = 程序在跑。
+和第一阶段同一个做法，还是那个 TxRx 工程，只换 `main.c`：
+
+1. 把工程文件夹里现在的 `main.c`（第一阶段的）改名留底，比如 `main_第一阶段.c`。
+2. 把这里的 `firmware\replace_TxRx_main\main.c` 复制进去，名字还是 `main.c`。
+3. Keil 里 Rebuild，Download（F8）。绿灯每秒闪一次 = 程序在跑。
+
+这个 `main.c` 是单文件版，分发、动作播放器、按键都在里面，不用往工程里加 `motion.c`。
+
+另一种做法（分开的 `.c`、`.h` 加进 TxRx 工程，二选一）：把 `firmware\M55_Hub6_P2\` 里的 `main.c`、`hub.c`、`hub.h`、`hub_port.h`、`motion.c`、`motion.h` 这 6 个文件复制到 TxRx 工程的文件夹里；Keil 的 Project 窗口里在 **User** 组上点右键 → **Add Existing Files to Group 'User'...** → 选 `hub.c` 和 `motion.c`（第一阶段已经加过 `hub.c` 就只加 `motion.c`）→ Add → Close；Rebuild，Download。
+
+备用做法（独立工程）：`firmware\M55_Hub6_P2` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，打开 `M55_Hub6_P2\Keil\M55_Hub6_P2.uvprojx`。这个工程没有在 Keil 里打开过。
 
 ```bat
 cd m55_hub\1_phase1_pc_control\pc
