@@ -1,5 +1,8 @@
 """A pretend M55M1 hub with 6 pretend KM1M7C boards and 17 pretend servos.
 
+Like the firmware, board 5 (wrist) is switched off unless ``--all-boards``
+is given, so by default 5 boards and 15 servos answer.
+
 Run it, and the PC software can be tested with no hardware at all::
 
     python sim_hub.py                  # listens on 127.0.0.1:7655
@@ -21,7 +24,8 @@ from typing import Callable, List, Optional
 from dxl_sim import SIX_BOARDS, Board
 from m55hub import CH_SELF, NUM_BUS, Parser, crc16, crc_ok
 
-HUB_VERSION = 1
+HUB_VERSION = 2
+DEFAULT_MASK = 0x1F     # same as HUB_BUS_MASK in hub.h: board 5 (wrist) is off for now
 GAP_MS = 5
 BYTES_PER_POLL = 64
 
@@ -33,7 +37,8 @@ def _sat(value: int) -> int:
 class HubCore:
     """hub.c in Python. ``pc_out`` and ``bus_out[ch]`` collect what it sends."""
 
-    def __init__(self):
+    def __init__(self, mask: int = DEFAULT_MASK):
+        self.mask = mask
         self.pc = Parser(has_ch=True)
         self.bus = [Parser(has_ch=False) for _ in range(NUM_BUS)]
         self.pc_in = bytearray()
@@ -55,6 +60,7 @@ class HubCore:
             for key in ("to_bus", "to_pc", "junk", "bad_crc"):
                 params += _sat(st[key]).to_bytes(2, "little")
             params += (0).to_bytes(2, "little")     # hardware "lost" counter
+        params += bytes([self.mask])
         length = len(params) + 4
         head = b"\xff\xff\xfd\x00" + bytes([motor_id, length & 0xFF, length >> 8, 0x55, 0]) + params
         crc = crc16(head)
@@ -75,13 +81,16 @@ class HubCore:
                 elif ch == CH_SELF:
                     if packet[7] == 0x01:
                         self.pc_out += self._status_frame(packet[4])
-                else:
+                elif (self.mask >> ch) & 1:
                     self.bus_out[ch] += packet
                     self.stats[ch]["to_bus"] += 1
         if self.pc.buf and self.now_ms - self._pc_t >= GAP_MS:
             self.pc_junk += self.pc.drop_partial()
         # the 6 buses
         for ch in range(NUM_BUS):
+            if not (self.mask >> ch) & 1:
+                self.bus_in[ch].clear()     # board switched off: not listened to
+                continue
             parser, st = self.bus[ch], self.stats[ch]
             chunk = bytes(self.bus_in[ch][:BYTES_PER_POLL])
             del self.bus_in[ch][:BYTES_PER_POLL]
@@ -106,8 +115,8 @@ class SimHub:
     """HubCore wired to 6 pretend boards. Bytes from the PC in, bytes to the PC out."""
 
     def __init__(self, layout: Optional[List[List[int]]] = None,
-                 clock: Callable[[], float] = time.monotonic):
-        self.core = HubCore()
+                 clock: Callable[[], float] = time.monotonic, mask: int = DEFAULT_MASK):
+        self.core = HubCore(mask)
         self.boards = [Board(ids) for ids in (layout or SIX_BOARDS)]
         self._clock = clock
         self._t0 = clock()
@@ -184,9 +193,11 @@ def main() -> None:
     ap.add_argument("--dead", type=int, action="append", default=[],
                     help="board that does not answer (repeatable)")
     ap.add_argument("--delay-ms", type=float, default=0.0, help="delay every answer")
+    ap.add_argument("--all-boards", action="store_true",
+                    help="switch board 5 (wrist) on too, as with HUB_BUS_MASK 0x3F")
     args = ap.parse_args()
 
-    hub = SimHub()
+    hub = SimHub(mask=0x3F if args.all_boards else DEFAULT_MASK)
     for board in hub.boards:
         board.loopback = args.loopback
     for ch in args.dead:
@@ -194,6 +205,8 @@ def main() -> None:
     print(f"Pretend M55M1 hub listening on socket://{args.host}:{args.tcp}")
     for ch, board in enumerate(hub.boards):
         state = "DEAD" if board.dead else ("loopback" if board.loopback else "ok")
+        if not (hub.core.mask >> ch) & 1:
+            state = "switched OFF in the firmware"
         print(f"  board {ch}: servo IDs {sorted(board.servos)}  [{state}]")
     print("Leave this window open. Ctrl+C to stop.")
     try:

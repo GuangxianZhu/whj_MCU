@@ -49,19 +49,19 @@ def bench(tmp_path, monkeypatch):
     probe.bind(("127.0.0.1", 0))
     tcp = probe.getsockname()[1]
     probe.close()
-    hub = SimHub()
+    hub = SimHub(mask=0x3F)
     ready, stop = threading.Event(), threading.Event()
     thread = threading.Thread(target=serve, args=("127.0.0.1", tcp, hub),
                               kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
     thread.start()
     assert ready.wait(5)
 
-    def make_config(parallel=False):
+    def make_config(parallel=False, boards=6):
         text = open(LEFT_CONFIG, encoding="utf-8").read()
         (tmp_path / "config.yaml").write_text(
             text.replace("port: auto", "port: multibus"), encoding="utf-8")
         lines = ["baudrate: 1000000", f"parallel: {'true' if parallel else 'false'}", "buses:"]
-        for ch, (name, ids) in enumerate(zip(NAMES, SIX_BOARDS)):
+        for ch, (name, ids) in list(enumerate(zip(NAMES, SIX_BOARDS)))[:boards]:
             lines.append(f'  {name}: {{ids: {ids}, port: "m55:{ch}@socket://127.0.0.1:{tcp}"}}')
         (tmp_path / mb.BUSES_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
         return str(tmp_path / "config.yaml")
@@ -140,3 +140,23 @@ def test_one_board_unplugged_leaves_the_other_five_working(bench):
             assert "pinky" in message
     finally:
         hand.disconnect()
+
+
+def test_five_boards_with_the_wrist_board_switched_off(bench):
+    """What runs first on the real hand: HUB_BUS_MASK 0x1F, no wrist_cmc bus."""
+    hub, make_config = bench
+    hub.core.mask = 0x1F
+    hand = connected_hand(make_config(boards=5))
+    try:
+        client = hand.motor_client
+        assert client.responding_motor_ids() == sorted(m for ids in SIX_BOARDS[:5] for m in ids)
+        assert sorted(hand.absent_motor_ids) == [1, 10]
+        assert len(hand.get_motor_pos()) == 17 and client.last_read_ok is True
+        hand.enable_torque()
+        for board in hub.boards[:5]:
+            assert all(s.table[ADDR_TORQUE] == 1 for s in board.servos.values())
+        hand.disable_torque()
+    finally:
+        ok, message = hand.disconnect()
+    assert ok, message
+    assert hub.boards[5].packets == 0          # the wrist UART stayed silent

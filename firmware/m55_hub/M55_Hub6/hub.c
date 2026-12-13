@@ -128,7 +128,7 @@ static void put16(uint8_t *at, uint16_t v)
 static void answer_self(const uint8_t *request)
 {
     /* CH + header 7 + 0x55 + error + params + CRC 2 */
-    uint8_t  out[1u + HDR_LEN + 2u + 6u + HUB_NUM_BUS * 10u + 2u];
+    uint8_t  out[1u + HDR_LEN + 2u + 6u + HUB_NUM_BUS * 10u + 1u + 2u];
     uint16_t at = 0;
     uint16_t len_at, crc;
     uint8_t  ch;
@@ -154,6 +154,7 @@ static void answer_self(const uint8_t *request)
         put16(&out[at], s_stats.bus[ch].bad_crc); at += 2u;
         put16(&out[at], (lost > 0x7FFFu) ? 0x7FFFu : lost); at += 2u;
     }
+    out[at++] = (uint8_t)HUB_BUS_MASK;   /* which boards are switched on */
     put16(&out[len_at], (uint16_t)(at - len_at - 2u + 2u));  /* bytes after LEN, CRC included */
     crc = hub_crc16(&out[1], (uint16_t)(at - 1u));
     put16(&out[at], crc); at += 2u;
@@ -199,9 +200,11 @@ static void poll_pc(uint32_t now)
                 count(&s_stats.pc_bad_crc, 1u);
             } else if (ch == HUB_CH_SELF) {
                 answer_self(pkt);
-            } else {
+            } else if ((HUB_BUS_MASK >> ch) & 1u) {
                 hub_port_bus_write(ch, pkt, total);
                 count(&s_stats.bus[ch].to_bus, 1u);
+            } else {
+                /* board switched off in HUB_BUS_MASK: drop */
             }
             s_pc.n = 0;
         }
@@ -245,6 +248,8 @@ void hub_poll(void)
 
     poll_pc(now);
     for (ch = 0; ch < HUB_NUM_BUS; ch++) {
-        poll_bus(ch, now);
+        if ((HUB_BUS_MASK >> ch) & 1u) {
+            poll_bus(ch, now);
+        }
     }
 }

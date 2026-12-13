@@ -63,7 +63,7 @@ cd /d "%~dp0tools\m55hub"
 echo.
 echo ---------------------------------------------------------------
 echo  No hardware needed:
-echo    1  Simulator self-test ^(pretend M55M1 + 6 boards + 17 servos^)
+echo    1  Simulator self-test ^(pretend M55M1 + 5 boards + 15 servos, wrist board off^)
 echo    2  Simulator loopback test ^(as if TX is wired to RX^)
 echo    3  Start the simulator and leave it running ^(for orca_core^)
 echo  Real M55M1 board:

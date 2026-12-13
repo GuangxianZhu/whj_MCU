@@ -1,9 +1,9 @@
 diff --git a/orca_core/hardware/m55hub.py b/orca_core/hardware/m55hub.py
 new file mode 100644
-index 0000000..0ef159f
+index 0000000..6d995e1
 --- /dev/null
 +++ b/orca_core/hardware/m55hub.py
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,346 @@
 +"""PC side of the M55M1 6-way hub ("PC -> M55M1 -> 6 x KM1M7C -> servos").
 +
 +Frame format on the PC <-> M55M1 link, the same in both directions::
@@ -256,6 +256,10 @@ index 0000000..0ef159f
 +            status["bus"].append({"to_bus": u16(at), "to_pc": u16(at + 2),
 +                                  "junk": u16(at + 4), "bad_crc": u16(at + 6),
 +                                  "lost": u16(at + 8)})
++        at = 6 + p[1] * 10
++        # version 2 and later: which boards are switched on in the firmware
++        status["mask"] = p[at] if len(p) > at else (1 << p[1]) - 1
++        status["enabled"] = [ch for ch in range(p[1]) if (status["mask"] >> ch) & 1]
 +        return status
 +
 +

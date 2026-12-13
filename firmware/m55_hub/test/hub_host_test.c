@@ -1,7 +1,8 @@
 /*
  * hub_host_test.c - runs hub.c on the PC, no M55M1 needed.
  *
- *   cc -std=c99 -Wall -Wextra -I../M55_Hub6 ../M55_Hub6/hub.c hub_host_test.c -o hub_host_test
+ *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I../M55_Hub6 ../M55_Hub6/hub.c hub_host_test.c -o hub_host_test
+ *   (the built-in checks use all 6 boards, so build them with mask 0x3F)
  *   ./hub_host_test            built-in checks, prints PASS/FAIL
  *   ./hub_host_test --script   reads commands on stdin (used by
  *                              tools/m55hub/test_m55hub.py to compare hub.c
@@ -54,8 +55,19 @@ static int inputs_pending(void)
     return n;
 }
 
+static int inputs_pending(void);
+
+static void drop_input_of_boards_that_are_off(void)
+{
+    int ch;
+    for (ch = 0; ch < (int)HUB_NUM_BUS; ch++) {
+        if (!((HUB_BUS_MASK >> ch) & 1u)) q_clear(&s_bus_in[ch]);
+    }
+}
+
 static void run(void)
 {
+    drop_input_of_boards_that_are_off();
     do { hub_poll(); } while (inputs_pending());
     if (q_len(&s_pc_in) == 0) q_clear(&s_pc_in);
 }
@@ -230,7 +242,8 @@ static int builtin(void)
       crc = hub_crc16(p, 8); p[8] = (uint8_t)crc; p[9] = (uint8_t)(crc >> 8);
       pc_frame(HUB_CH_SELF, p, sizeof p); }
     run();
-    CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 2);
+    CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 1 + 2);
+    CHECK(s_pc_out.d[q_len(&s_pc_out) - 3] == HUB_BUS_MASK);
     CHECK(s_pc_out.d[0] == HUB_CH_SELF && s_pc_out.d[8] == 0x55 && s_pc_out.d[10] == HUB_VERSION);
     CHECK(hub_crc16(s_pc_out.d + 1, (uint16_t)(q_len(&s_pc_out) - 3)) ==
           (uint16_t)(s_pc_out.d[q_len(&s_pc_out) - 2] | (s_pc_out.d[q_len(&s_pc_out) - 1] << 8)));
@@ -243,6 +256,16 @@ static int builtin(void)
     CHECK(q_len(&s_pc_out) == 2 * (int)(1 + sizeof reply));
     CHECK(s_pc_out.d[0] == 5 && s_pc_out.d[1 + sizeof reply] == 5);
     CHECK(hub_stats()->bus[5].to_pc == 2);
+
+    /* 9. a board that is switched off gets nothing and is not listened to */
+    for (ch = 0; ch < (int)HUB_NUM_BUS; ch++) {
+        if ((HUB_BUS_MASK >> ch) & 1u) continue;
+        reset_all();
+        pc_frame((uint8_t)ch, PING1, sizeof PING1);
+        q_put(&s_bus_in[ch], reply, sizeof reply);
+        hub_poll(); hub_poll();
+        CHECK(q_len(&s_bus_out[ch]) == 0 && q_len(&s_pc_out) == 0);
+    }
 
     printf(s_fail ? "RESULT: FAIL (%d)\n" : "RESULT: PASS\n", s_fail);
     return s_fail ? 1 : 0;

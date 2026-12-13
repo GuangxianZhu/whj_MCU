@@ -35,21 +35,30 @@ HOST_TEST = os.path.normpath(os.path.join(FIRMWARE, "..", "test", "hub_host_test
 # 1. hub.c against the Python model
 # ------------------------------------------------------------------------------
 
-@pytest.fixture(scope="module")
-def c_hub(tmp_path_factory):
+@pytest.fixture(scope="module", params=[0x3F, 0x1F], ids=["6boards", "5boards"])
+def c_hub(request, tmp_path_factory):
+    """hub.c built for the PC; yields (exe, mask). 0x1F is what hub.h ships with."""
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if cc is None:
         pytest.skip("no C compiler")
+    mask = request.param
     exe = str(tmp_path_factory.mktemp("hub") / "hub_host_test")
-    subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", FIRMWARE,
-                    os.path.join(FIRMWARE, "hub.c"),
-                    HOST_TEST, "-o", exe],
+    subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", f"-DHUB_BUS_MASK={mask}",
+                    "-I", FIRMWARE, os.path.join(FIRMWARE, "hub.c"), HOST_TEST, "-o", exe],
                    check=True)
-    return exe
+    return exe, mask
+
+
+def test_hub_h_ships_with_the_wrist_board_off():
+    text = open(os.path.join(FIRMWARE, "hub.h"), encoding="utf-8").read()
+    assert "#define HUB_BUS_MASK       0x1Fu" in text
 
 
 def test_c_builtin_checks_pass(c_hub):
-    out = subprocess.run([c_hub], capture_output=True, text=True)
+    exe, mask = c_hub
+    if mask != 0x3F:
+        pytest.skip("the built-in checks walk over all 6 boards")
+    out = subprocess.run([exe], capture_output=True, text=True)
     assert out.returncode == 0, out.stdout
 
 
@@ -92,8 +101,9 @@ def _run_python(core):
 
 @pytest.mark.parametrize("seed", range(20))
 def test_hub_c_and_python_model_agree_byte_for_byte(c_hub, seed):
+    c_hub, mask = c_hub
     rng = random.Random(seed)
-    core = HubCore()
+    core = HubCore(mask)
     script, expected = [], []
     for _ in range(400):
         roll = rng.random()
@@ -137,7 +147,7 @@ def sim():
     probe.bind(("127.0.0.1", 0))
     port = probe.getsockname()[1]
     probe.close()
-    hub = SimHub()
+    hub = SimHub(mask=0x3F)
     ready, stop = threading.Event(), threading.Event()
     thread = threading.Thread(target=serve, args=("127.0.0.1", port, hub),
                               kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
@@ -171,7 +181,7 @@ def test_status_and_raw_transactions(sim):
     link = m55hub.HubLink(device)
     try:
         st = link.hub_status()
-        assert st["version"] == 1 and st["boards"] == 6
+        assert st["version"] == 2 and st["boards"] == 6 and st["enabled"] == [0, 1, 2, 3, 4, 5]
         for ch, ids in enumerate(SIX_BOARDS):
             for motor_id in range(18):
                 got = link.transact(ch, make_packet(motor_id, 1), timeout=0.2 if motor_id in ids else 0.01)
@@ -258,5 +268,19 @@ def test_loopback_mode_returns_every_packet_unchanged(sim):
         for ch in range(6):
             for want in (make_packet(ch + 1, 1), make_packet(0xFE, 0x83, bytes(range(250)))):
                 assert link.transact(ch, want, timeout=0.3) == [want]
+    finally:
+        link.close()
+
+
+def test_wrist_board_switched_off_is_silent_and_reported(sim):
+    hub, device = sim
+    hub.core.mask = 0x1F                       # what the firmware ships with
+    link = m55hub.HubLink(device)
+    try:
+        st = link.hub_status()
+        assert st["mask"] == 0x1F and st["enabled"] == [0, 1, 2, 3, 4]
+        assert link.transact(5, make_packet(1, 1), timeout=0.05) == []
+        assert hub.boards[5].packets == 0      # nothing was sent out on UART6
+        assert link.transact(4, make_packet(13, 1), timeout=0.2) != []
     finally:
         link.close()
