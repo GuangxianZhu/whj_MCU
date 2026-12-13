@@ -44,6 +44,28 @@
 
 没有硬件时先在 [`../0_virtual/README.md`](../0_virtual/README.md) 第 3 步练一遍。
 
+## `m55_poses.py` 是什么
+
+文件名 = **m55**（那块板）+ **poses**（英语“姿势”的复数）。它是第二阶段在电脑上用的唯一一个程序。
+
+```
+  第一阶段：hub_test.py    检查 电脑 ↔ M55 ↔ M7C 通不通
+  第二阶段：m55_poses.py   把姿势表发给 M55，并指挥它播放
+```
+
+写法：`python m55_poses.py` 后面跟一个词，告诉它干什么。
+
+| 后面跟的词 | 干什么 | 用在哪一步 |
+|---|---|---|
+| `download <config.yaml>` | 算出姿势表，发给 M55 | B |
+| `play grasp` | 让 M55 播放“握拳”。`open` 张开、`pinch` 捏、`neutral` 中立同理 | C |
+| `button 0` | 当作按了一下 BTN0（`button 1` = BTN1），不用伸手按板子 | C |
+| `status` | 问 M55 现在什么状态 | 随时 |
+| `stop` | 动作中途停下 | 随时 |
+| `torque-off` | 关力矩，手变软 | 随时 |
+
+- 只有 `download <config.yaml>` 需要在 orca_core 的环境里运行，其它的有 Python 和 pyserial 就行。
+
 ## 前提
 
 第一阶段的清单 A–F 已经通过：orca_core 经 M55 能正常控制手，手有标定文件（`calibration.yaml`）。
