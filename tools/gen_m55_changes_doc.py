@@ -84,7 +84,7 @@ PC                                   M55M1                          M7C × 5（�
 ## 2. M55 的 `main.c`：对照原例程逐段看
 
 原例程做的事：UART0 收到一个字符，在中断里打印出来，再发回去。
-现在做的事：UART0 接 PC，UART1–5 接 5 块 M7C，中断只负责把收到的字节存起来，分发交给 `hub.c`。
+现在做的事：UART0 接 PC，UART1、7、3、4、5 接 5 块 M7C，中断只负责把收到的字节存起来，分发交给 `hub.c`。
 
 ### 2.1 时钟
 """)
@@ -99,13 +99,14 @@ add("原文：\n\n" + orig("""
     /* Debug UART clock setting */
     SetDebugUartCLK();
 """))
-add("现在：\n\n" + cut(FW + "main.c", "The 24 MHz crystal (HXT) clocks", "CLK_EnableModuleClock(GPIOD_MODULE);"))
+add("现在：\n\n" + cut(FW + "main.c", "The 24 MHz crystal (HXT) clocks", "CLK_EnableModuleClock(GPIOI_MODULE);"))
 add("""备注：
 - 系统时钟那一行和原文相同（220 MHz）。
 - 原文只给 UART0 一个串口开时钟（`SetDebugUartCLK()`）。现在每个用到的 UART 都要两行：`CLK_SetModuleClock` 选时钟来源，`CLK_EnableModuleClock` 打开时钟。外设不开时钟就不工作。
 - 时钟来源选 HXT（板上的 24 MHz 晶振）。24 MHz ÷ 24 正好是 1 Mbps，没有误差。
 - UART6 那两行包在 `#if (HUB_BUS_MASK & 0x20u)` 里：手腕关着的时候这两行不参加编译。
-- GPIOA–D 的时钟是给引脚和 LED 用的。
+- GPIOB、C、D、E、I 的时钟是给引脚和 LED 用的（用到哪个口就开哪个口）。
+- 板 1 用的是 UART7：它接的 J7.7 / J7.8 两个脚，芯片只给了 UART7 这一个串口功能。
 
 ### 2.2 引脚
 """)
@@ -113,9 +114,9 @@ add("原文：\n\n" + orig("""
     /* Set PB multi-function pins for Debug UART RXD and TXD */
     SetDebugUartMFP();
 """))
-add("现在：\n\n" + cut(FW + "main.c", "/* Pins. To move a UART", "GPIO_SetPullCtl(PA, BIT2, GPIO_PUSEL_PULL_UP);"))
+add("现在：\n\n" + cut(FW + "main.c", "/* Pins. To move a UART", "GPIO_SetPullCtl(PI, BIT13, GPIO_PUSEL_PULL_UP);"))
 add("""备注：
-- 一个引脚可以当普通 IO，也可以当 UART、SPI 等，这叫“多功能引脚”。`SET_UART1_RXD_PB2()` 的意思是：把 PB2 这个脚设成 UART1 的接收脚。
+- 一个引脚可以当普通 IO，也可以当 UART、SPI 等，这叫“多功能引脚”。`SET_UART1_RXD_PB6()` 的意思是：把 PB6 这个脚设成 UART1 的接收脚。
 - 原文的 `SetDebugUartMFP()` 里面做的就是 `SET_UART0_RXD_PB12()` 和 `SET_UART0_TXD_PB13()`，现在直接写出来。
 - 要换脚，只改对应那一路的两行。能用的名字在 BSP 的 `Library\\StdDriver\\inc\\sys.h` 里。
 - 最后几行给每个 RX 脚加上拉。串口线空闲时是高电平；RX 脚什么都不接会悬空，随机跳变会被当成数据。加了上拉，没接线的那一路就安静。

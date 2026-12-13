@@ -78,7 +78,7 @@ python hub_test.py --port socket://127.0.0.1:7655 stress
 | 命令 | 问的是什么 | 应该看到 |
 |---|---|---|
 | `status` | M55 活着吗，转发了多少包 | `[ OK ] status: hub firmware version 3, boards switched on: [0, 1, 2, 3, 4]` |
-| `scan` | 每块 M7C 后面有哪些舵机 | 5 行 `board n (UARTn+1): [...]`，`[ OK ] scan: 15 servos found` |
+| `scan` | 每块 M7C 后面有哪些舵机 | 5 行 `board n (UARTx): [...]`，`[ OK ] scan: 15 servos found` |
 | `stress` | 所有舵机连读 1000 轮 | `failed reads 0` |
 
 每条命令最后一行都是 `RESULT: PASS` 或 `RESULT: FAIL`。
@@ -93,7 +93,7 @@ rem 窗口 2
 python hub_test.py --port socket://127.0.0.1:7655 loopback
 ```
 
-应该看到 5 行 `[ OK ] loopback board n (UARTn+1): 100/100 came back unchanged`。做完把窗口 1 换回不带 `--loopback` 的。
+应该看到 5 行 `[ OK ] loopback board n (UARTx): 100/100 came back unchanged`。做完把窗口 1 换回不带 `--loopback` 的。
 
 ## 第 3 步：练第二阶段（窗口 2）
 

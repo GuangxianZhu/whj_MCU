@@ -3,7 +3,8 @@
 #       config.yaml 里写 port: multibus。
 #
 # 端口写法：m55:<板号>@<M55M1 的端口>
-#   板号 0–5 = M55M1 的 UART1–UART6（板号 n = UART(n+1)）。
+#   板号 0–5 = 你说的 uart 1–6（板号 = uart 号 − 1），每行末尾写着。
+#   其中 uart 2 在芯片里是 UART7（J7.7 / J7.8 两个脚只有 UART7），其余编号相同。
 #   端口写 auto = 自动找：逐个 USB 串口问“你是 M55 吗”，不用填 COM 号。
 #   想指定就把 auto 换成 COM 号，比如 m55:0@COM7。
 #   @ 后面是 M55 的 COM 口（电脑和 M55 之间那根 USB 线），不是 M7C 的。5 行写同一个口，只有板号不同。
@@ -16,13 +17,13 @@ baudrate: 1000000
 parallel: false
 
 buses:
-  index:     {ids: [7, 8, 9],    port: "m55:0@auto"}   # 食指      UART1
-  middle:    {ids: [6, 17, 2],   port: "m55:1@auto"}   # 中指      UART2
-  ring:      {ids: [5, 4, 3],    port: "m55:2@auto"}   # 无名指    UART3
-  pinky:     {ids: [14, 15, 16], port: "m55:3@auto"}   # 小指      UART4
-  thumb:     {ids: [13, 12, 11], port: "m55:4@auto"}   # 拇指 3 个 UART5
+  index:     {ids: [7, 8, 9],    port: "m55:0@auto"}   # 食指      uart 1
+  middle:    {ids: [6, 17, 2],   port: "m55:1@auto"}   # 中指      uart 2（芯片里是 UART7）
+  ring:      {ids: [5, 4, 3],    port: "m55:2@auto"}   # 无名指    uart 3
+  pinky:     {ids: [14, 15, 16], port: "m55:3@auto"}   # 小指      uart 4
+  thumb:     {ids: [13, 12, 11], port: "m55:4@auto"}   # 拇指 3 个 uart 5
   # 手腕那块板另外开发，先注释掉。启用时：去掉下一行开头的 #，
   # 并把固件 hub.h 里的 HUB_BUS_MASK 从 0x1F 改成 0x3F 重新烧。
-  # wrist_cmc: {ids: [1, 10],      port: "m55:5@auto"}   # 手腕 + 拇指 CMC  UART6
+  # wrist_cmc: {ids: [1, 10],      port: "m55:5@auto"}   # 手腕 + 拇指 CMC  uart 6
 
 # 在家用模拟器试（先启动 m55_hub/0_virtual/sim_hub.py）：把 auto 换成 socket://127.0.0.1:7655

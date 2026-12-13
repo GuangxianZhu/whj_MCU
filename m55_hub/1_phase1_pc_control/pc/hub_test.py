@@ -22,6 +22,16 @@ from m55hub import HubLink, crc_ok, hub_baud, make_packet, unstuff
 PING, SYNC_READ = 0x01, 0x82
 ADDR_PRESENT_POS = 132
 
+# board number -> (UART of the M55M1, TX pin, RX pin). The same table as in main.c.
+BOARD_WIRING = {
+    0: ("UART1", "D1", "A0"),
+    1: ("UART7", "J7.7", "J7.8"),
+    2: ("UART3", "D3", "D2"),
+    3: ("UART4", "D9", "D8"),
+    4: ("UART5", "D7", "D6"),
+    5: ("UART6", "D5", "D4"),
+}
+
 
 def do_status(link: HubLink):
     """Prints the status; returns the list of boards switched on, or None."""
@@ -58,10 +68,11 @@ def do_loopback(link: HubLink, boards, rounds: int) -> bool:
                 bad += 1
         ok = bad == 0
         all_ok &= ok
-        print(f"[{' OK ' if ok else 'FAIL'}] loopback board {ch} (UART{ch + 1}): "
+        uart, tx, rx = BOARD_WIRING[ch]
+        print(f"[{' OK ' if ok else 'FAIL'}] loopback board {ch} ({uart}): "
               f"{rounds - bad}/{rounds} came back unchanged")
         if bad == rounds:
-            print(f"       Nothing came back: is UART{ch + 1} TX wired to UART{ch + 1} RX?")
+            print(f"       Nothing came back: is {tx} (TX) wired to {rx} (RX)?")
     # all six at once: answers must not get mixed up
     for ch in boards:
         link.clear(ch)
@@ -88,7 +99,7 @@ def do_scan(link: HubLink, boards, max_id: int):
             if got and crc_ok(got[0]) and got[0][4] == motor_id and got[0][7] == 0x55:
                 ids.append(motor_id)
         found[ch] = ids
-        print(f"  board {ch} (UART{ch + 1}): " + (str(ids) if ids else "nothing answers"))
+        print(f"  board {ch} ({BOARD_WIRING[ch][0]}): " + (str(ids) if ids else "nothing answers"))
     total = sum(len(v) for v in found.values())
     seen = [m for v in found.values() for m in v]
     doubles = sorted({m for m in seen if seen.count(m) > 1})
