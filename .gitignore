@@ -7,3 +7,4 @@ tools/orca/orca_ui/
 tools/m55hub/
 m55_hub/.venv/
 m55_hub/2_phase2_buttons/pc/m55_poses_saved.json
+m55_hub/0_virtual/sim_flash.bin

@@ -27,6 +27,7 @@ import os
 import socket
 import sys
 import time
+import zlib
 from typing import Callable, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,7 +37,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "1_phase1_pc_control", "pc"))   # m5
 from dxl_sim import SIX_BOARDS, Board                    # noqa: E402
 from m55hub import CH_SELF, NUM_BUS, Parser, crc16, crc_ok, make_packet, unstuff   # noqa: E402
 
-HUB_VERSION = {1: 2, 2: 3}      # phase -> HUB_VERSION in that phase's hub.h
+HUB_VERSION = {1: 2, 2: 3, 3: 4}    # phase -> HUB_VERSION in that phase's hub.h
 DEFAULT_MASK = 0x1F     # same as HUB_BUS_MASK in hub.h: board 5 (wrist) is off for now
 GAP_MS = 5
 BYTES_PER_POLL = 64
@@ -46,6 +47,96 @@ def _sat(value: int) -> int:
     return min(value, 0x7FFF)
 
 
+class Flash:
+    """The one flash page of phase 3 (hub_port_store_read / hub_port_store_write).
+
+    ``fault``: 0 none, 1 writing fails, 2 one bit is written wrong, 3 reading fails.
+    With ``path`` the page is kept in that file, so it survives a restart of the simulator."""
+
+    SIZE = 1024
+
+    def __init__(self, path: Optional[str] = None):
+        self.path, self.fault = path, 0
+        self.data = bytearray(b"\xff" * self.SIZE)
+        if path and os.path.isfile(path):
+            saved = open(path, "rb").read()[:self.SIZE]
+            self.data[:len(saved)] = saved
+
+    def read(self, offset: int, n: int) -> Optional[bytes]:
+        if offset % 4 or n % 4 or offset + n > self.SIZE or self.fault == 3:
+            return None
+        return bytes(self.data[offset:offset + n])
+
+    def write(self, data: bytes) -> bool:
+        if len(data) % 4 or len(data) > self.SIZE:
+            return False
+        self.data[:] = b"\xff" * self.SIZE          # erase
+        if self.fault != 1:
+            self.data[:len(data)] = data
+            if self.fault == 2 and len(data) > 10:
+                self.data[10] ^= 0x04
+        if self.path:
+            with open(self.path, "wb") as handle:
+                handle.write(self.data)
+        return self.fault != 1
+
+
+class Store:
+    """store.c in Python: the pose table kept in flash."""
+
+    SAVED, LOADED = 1, 2
+    HEAD_LEN, LAYOUT = 8, 1
+
+    def __init__(self, flash: Flash, motion: "Motion"):
+        self.flash, self.motion, self.state = flash, motion, 0
+
+    def _read_block(self) -> Optional[bytes]:
+        """The table bytes in the flash, or None if there is no good block."""
+        head = self.flash.read(0, self.HEAD_LEN)
+        if head is None or head[:6] != b"M55T" + bytes([self.LAYOUT, 0]):
+            return None
+        length = head[6] | (head[7] << 8)
+        if length == 0 or length > Motion.EXPORT_MAX:
+            return None
+        rest = self.flash.read(self.HEAD_LEN, (length + 4 + 3) & ~3)
+        if rest is None:
+            return None
+        if zlib.crc32(head + rest[:length]) != int.from_bytes(rest[length:length + 4], "little"):
+            return None
+        return rest[:length]
+
+    def load(self) -> None:
+        table = self._read_block()
+        self.state = 0
+        if table is not None and self.motion.import_table(table):
+            self.state = self.SAVED | self.LOADED
+
+    def save(self) -> int:
+        if self.motion.state != Motion.IDLE:
+            return Motion.ERR_BUSY
+        table = self.motion.export_table()
+        if not table:
+            return Motion.ERR_NO_TABLE
+        block = b"M55T" + bytes([self.LAYOUT, 0]) + len(table).to_bytes(2, "little") + table
+        block += zlib.crc32(block).to_bytes(4, "little")
+        block += b"\xff" * (-len(block) % 4)
+        self.state &= ~self.SAVED
+        if (self.flash.write(block) and self._read_block() == table
+                and self.flash.read(0, len(block)) == block):
+            self.state |= self.SAVED
+            return Motion.OK
+        self.flash.write(b"")                       # leave nothing half written
+        return Motion.ERR_FLASH
+
+    def forget(self) -> int:
+        if self.motion.state != Motion.IDLE:
+            return Motion.ERR_BUSY
+        self.state &= ~self.SAVED
+        if not self.flash.write(b"") or self._read_block() is not None:
+            return Motion.ERR_FLASH
+        return Motion.OK
+
+
 class Motion:
     """motion.c in Python, rule for rule. ``send(ch, packet)`` puts a packet on a bus."""
 
@@ -53,7 +144,8 @@ class Motion:
     STEP_MS, DEFAULT_MS, QUIET_MS, WAIT_PC_MS, READ_MS = 20, 1000, 20, 500, 50
     IDLE, WAIT_QUIET, READING, MOVING = 0, 1, 2, 3
     OK, ERR_NO_TABLE, ERR_PC_BUSY, ERR_NO_REPLY, ERR_BAD_CMD, ERR_BUSY = 0, 1, 2, 3, 4, 5
-    ERR_RANGE, ERR_MODE = 6, 7
+    ERR_RANGE, ERR_MODE, ERR_FLASH = 6, 7, 8
+    EXPORT_MAX = 4 + MAX_MOTORS * 13 + MAX_POSES * (5 + MAX_MOTORS * 4)
     TURN, WRAP_MARGIN = 4096, 512
     POSE_OPEN, POSE_GRASP, POSE_PINCH, POSE_NONE = 0, 1, 2, 0xFF
 
@@ -74,6 +166,48 @@ class Motion:
         self.step = self.steps = 0
         self.t_state = self.t_step = self.t_pc = 0
         self.pc_seen = False
+        self.store: Optional[Store] = None      # phase 3 only
+
+    def export_table(self) -> bytes:
+        """The table as the commands the PC sends: [instruction, length, parameters] ..."""
+        if not self.motors or not self.poses:
+            return b""
+        params = bytes([len(self.motors)]) + b"".join(
+            bytes([board, motor_id]) + current.to_bytes(2, "little") + bytes([mode])
+            + low.to_bytes(4, "little", signed=True) + high.to_bytes(4, "little", signed=True)
+            for (board, motor_id, current), mode, (low, high)
+            in zip(self.motors, self.modes, self.limits))
+        out = bytes([0xA0]) + len(params).to_bytes(2, "little") + params
+        for pose in sorted(self.poses):
+            params = bytes([pose, len(self.motors)]) + b"".join(
+                p.to_bytes(4, "little", signed=True) for p in self.poses[pose])
+            out += bytes([0xA1]) + len(params).to_bytes(2, "little") + params
+        return out
+
+    def import_table(self, data: bytes) -> bool:
+        """Take a block made by export_table(), through the same checks as a download."""
+        ok = self.state == self.IDLE and len(data) > 0
+        self.motors, self.poses, self.current_pose = [], {}, self.POSE_NONE
+        at = 0
+        while ok and at < len(data):
+            if len(data) - at < 3:
+                ok = False
+                break
+            length = data[at + 1] | (data[at + 2] << 8)
+            params = data[at + 3:at + 3 + length]
+            if length > len(data) - at - 3:
+                ok = False
+            elif data[at] == 0xA0 and not self.motors:
+                ok = self.command(0xA0, params, 0) == self.OK
+            elif data[at] == 0xA1:
+                ok = self.command(0xA1, params, 0) == self.OK
+            else:
+                ok = False
+            at += 3 + length
+        if not ok or not self.motors or not self.poses:
+            self.motors, self.poses = [], {}
+            return False
+        return True
 
     def owns_bus(self) -> bool:
         return self.state in (self.READING, self.MOVING)
@@ -172,6 +306,10 @@ class Motion:
             if n != 1 or p[0] > 1:
                 return self.ERR_BAD_CMD
             return self.button(p[0], now)
+        if inst in (0xA6, 0xA7) and self.store is not None:
+            if n != 0:
+                return self.ERR_BAD_CMD
+            return self.store.save() if inst == 0xA6 else self.store.forget()
         return self.ERR_BAD_CMD
 
     def on_bus_packet(self, ch: int, packet: bytes) -> bool:
@@ -253,10 +391,12 @@ class Motion:
 class HubCore:
     """hub.c in Python. ``pc_out`` and ``bus_out[ch]`` collect what it sends.
 
-    ``phase`` 1 is the phase 1 firmware (no motion player), 2 the phase 2 firmware.
+    ``phase`` 1 is the phase 1 firmware (no motion player), 2 the phase 2
+    firmware, 3 the phase 3 firmware (the pose table is kept in ``flash``;
+    making a new HubCore with the same ``flash`` is a power cycle).
     """
 
-    def __init__(self, mask: int = DEFAULT_MASK, phase: int = 2):
+    def __init__(self, mask: int = DEFAULT_MASK, phase: int = 2, flash: Optional[Flash] = None):
         self.mask = mask
         self.phase = phase
         self.pc = Parser(has_ch=True)
@@ -271,6 +411,10 @@ class HubCore:
         self.pc_busy = 0
         self.motion = (Motion(mask, lambda ch, packet: self.bus_out[ch].extend(packet))
                        if phase >= 2 else None)
+        self.flash = (flash or Flash()) if phase >= 3 else None
+        if self.flash is not None:
+            self.motion.store = Store(self.flash, self.motion)
+            self.motion.store.load()
         self.stats = [dict(to_bus=0, to_pc=0, junk=0, bad_crc=0) for _ in range(NUM_BUS)]
         self._pc_t = 0
         self._bus_t = [0] * NUM_BUS
@@ -286,6 +430,8 @@ class HubCore:
         params += bytes([self.mask])
         if self.motion:
             params += self.motion.status() + _sat(self.pc_busy).to_bytes(2, "little")
+        if self.flash is not None:
+            params += bytes([self.motion.store.state])
         length = len(params) + 4
         head = b"\xff\xff\xfd\x00" + bytes([motor_id, length & 0xFF, length >> 8, 0x55, 0]) + params
         crc = crc16(head)
@@ -353,11 +499,26 @@ class SimHub:
 
     def __init__(self, layout: Optional[List[List[int]]] = None,
                  clock: Callable[[], float] = time.monotonic, mask: int = DEFAULT_MASK,
-                 phase: int = 2):
-        self.core = HubCore(mask, phase)
+                 phase: int = 2, flash: Optional[Flash] = None):
+        self.core = HubCore(mask, phase, flash)
         self.boards = [Board(ids) for ids in (layout or SIX_BOARDS)]
+        self._layout = layout
         self._clock = clock
         self._t0 = clock()
+
+    def power_cycle(self, servos_too: bool = True) -> None:
+        """Power off and on. The M55M1 forgets everything except its flash page;
+        with ``servos_too`` the servos lose torque, force limit and goal as well
+        (their position and control mode stay)."""
+        old = self.core
+        self.core = HubCore(old.mask, old.phase, old.flash)
+        self._t0 = self._clock()
+        if servos_too:
+            for board in self.boards:
+                for servo in board.servos.values():
+                    servo.table[64] = 0
+                    servo.table[102:104] = servo.table[38:40]      # back to the current limit
+                    servo.table[116:120] = servo.table[132:136]
 
     def feed(self, data: bytes) -> bytes:
         core = self.core
@@ -470,8 +631,12 @@ def main() -> None:
     ap.add_argument("--delay-ms", type=float, default=0.0, help="delay every answer")
     ap.add_argument("--all-boards", action="store_true",
                     help="switch board 5 (wrist) on too, as with HUB_BUS_MASK 0x3F")
-    ap.add_argument("--phase", type=int, choices=[1, 2], default=2,
-                    help="which firmware to pretend: 1 = PC control only, 2 = plus motion player")
+    ap.add_argument("--phase", type=int, choices=[1, 2, 3], default=2,
+                    help="which firmware to pretend: 1 = PC control only, 2 = plus motion player, "
+                         "3 = plus the pose table kept in flash")
+    ap.add_argument("--flash-file",
+                    default=os.environ.get("M55SIM_FLASH") or os.path.join(HERE, "sim_flash.bin"),
+                    help="phase 3: file that plays the flash page (kept between runs)")
     ap.add_argument("--quiet", action="store_true",
                     help="do not print the servo positions when they change")
     args = ap.parse_args()
@@ -484,7 +649,8 @@ def main() -> None:
         except Exception:
             pass
 
-    hub = SimHub(mask=0x3F if args.all_boards else DEFAULT_MASK, phase=args.phase)
+    flash = Flash(args.flash_file) if args.phase >= 3 else None
+    hub = SimHub(mask=0x3F if args.all_boards else DEFAULT_MASK, phase=args.phase, flash=flash)
     for board in hub.boards:
         board.loopback = args.loopback
     for ch in args.dead:
@@ -496,7 +662,12 @@ def main() -> None:
         if not (hub.core.mask >> ch) & 1:
             state = "switched OFF in the firmware"
         print(f"  board {ch}: servo IDs {sorted(board.servos)}  [{state}]")
-    print("Leave this window open. Ctrl+C to stop.")
+    if args.phase >= 3:
+        store = hub.core.motion.store
+        print(f"  flash page: {args.flash_file}")
+        print("  pose table read from flash at power-on: "
+              + (f"yes, {len(hub.core.motion.motors)} motors" if store.state & store.LOADED else "no"))
+    print("Leave this window open. Ctrl+C to stop. Stopping and starting again = power off and on.")
 
     def show(text: str) -> None:
         print(time.strftime("[%H:%M:%S] ") + text, flush=True)

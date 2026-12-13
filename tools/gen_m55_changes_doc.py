@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the two "what changed" documents from the real source files.
+"""Generate the three "what changed" documents from the real source files.
 
     python tools/gen_m55_changes_doc.py .
 
 Writes
   m55_hub/1_phase1_pc_control/改了哪里_文件说明.md   (phase 1 against the BSP sample)
   m55_hub/2_phase2_buttons/比第一阶段多改了哪里.md    (phase 2 against phase 1)
+  m55_hub/3_phase3_no_pc/比第二阶段多改了哪里.md      (phase 3 against phase 2)
 
 Every "现在" code block and every diff is taken from the files in this
 repository at run time, so the documents cannot drift from the code. The
@@ -20,6 +21,7 @@ ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 FW = "m55_hub/1_phase1_pc_control/firmware/M55_Hub6/"
 PC = "m55_hub/1_phase1_pc_control/pc/"
 FW2 = "m55_hub/2_phase2_buttons/firmware/M55_Hub6_P2/"
+FW3 = "m55_hub/3_phase3_no_pc/firmware/M55_Hub6_P3/"
 
 
 def cut(path, start, end=None, lang=None, through=None):
@@ -340,11 +342,14 @@ print("wrote", out)
 # Phase 2 against phase 1
 # ------------------------------------------------------------------------------
 
+DIFF_NAMES = ["第一阶段", "第二阶段"]
+
+
 def diff(one, two, context=2):
-    """Unified diff of a phase 1 file against the phase 2 file, as a code block."""
+    """Unified diff of one phase's file against the next phase's, as a code block."""
     a = open(os.path.join(ROOT, one), encoding="utf-8").read().split("\n")
     b = open(os.path.join(ROOT, two), encoding="utf-8").read().split("\n")
-    lines = list(difflib.unified_diff(a, b, "第一阶段", "第二阶段", n=context, lineterm=""))
+    lines = list(difflib.unified_diff(a, b, DIFF_NAMES[0], DIFF_NAMES[1], n=context, lineterm=""))
     return "```diff\n" + "\n".join(lines) + "\n```"
 
 
@@ -482,14 +487,163 @@ add("""
 姿势怎么算出来的（`compute_table`），用的是 orca_core 自己的两步：比例 → 关节角 → 电机角，再换成舵机的原始位置值（一圈 4096 格）：
 """)
 add(cut("m55_hub/2_phase2_buttons/pc/m55_poses.py", "        for name, fractions in FRACTIONS.items():",
-        "            raw[name] = "))
+        "                              int(round(float(pair[1]) / POS_SCALE))])"))
 add("""
 - 姿势的比例数字和 orca_core 自带演示（`demo_poses.yaml`）里的张开、握拳、捏相同。
+- 表里的位置是标定时的坐标：orca_core 这一次连接算出的整圈偏移（`_wrap_offsets_dict`）被减掉了。整圈修正由 M55 每次动作前自己做，所以舵机断电再上电后这张表仍然可用。
+- 标定的两端（`ends`）、从舵机读回的电流上限和控制模式一起下载，M55 用它们做动作前的检查。
 - 这个脚本**不会做标定**：手没有标定文件就直接停下并提示。
 - 不在 `buses.yaml` 里的电机、没应答的电机（现在是手腕 1 号和拇指 10 号）自动排除。
 """)
 
 out = os.path.join(ROOT, "m55_hub", "2_phase2_buttons", "比第一阶段多改了哪里.md")
+with open(out, "w", encoding="utf-8", newline="\n") as handle:
+    handle.write("\n\n".join(part.strip("\n") for part in DOC) + "\n")
+print("wrote", out)
+
+
+# ==============================================================================
+# Document 3: phase 3 against phase 2
+# ==============================================================================
+
+DIFF_NAMES[:] = ["第二阶段", "第三阶段"]
+
+
+def whole(path):
+    text = open(os.path.join(ROOT, path), encoding="utf-8").read().strip("\n")
+    return "```c\n" + text + "\n```"
+
+
+DOC = []
+add = DOC.append
+
+add("""# 比第二阶段多改了哪里（原文 + 备注）
+
+这是**第三阶段**（不连电脑也能按键）的改动说明，由 `tools/gen_m55_changes_doc.py` 从仓库里的源文件直接生成。第二阶段的说明看 [`../2_phase2_buttons/比第一阶段多改了哪里.md`](../2_phase2_buttons/比第一阶段多改了哪里.md)。
+
+## 0. 先看全貌
+
+```
+第二阶段：姿势表在 M55 的内存里          第三阶段：姿势表另存一份到 M55 的 Flash
+
+  电脑 ──下载──→ [内存]                     电脑 ──下载──→ [内存] ──保存──→ [Flash]
+                   │ 断电就没了                              ▲                  │ 断电还在
+                   ▼                                         └──── 上电时读回 ──┘
+                 按键                                      按键
+```
+
+决定“手动不动、怎么动”的代码（`motion.c` 里的检查和走步）和第二阶段是同一份，第三阶段只加行，不改行。测试 `test_phase3_firmware_is_phase2_plus_the_flash_store` 盯着这一条。
+
+| 文件（`firmware/M55_Hub6_P3/`） | 和第二阶段比 | 内容 |
+|---|---|---|
+| `store.h`、`store.c` | **新文件** | 把姿势表存进 Flash、上电读回、检查 |
+| `motion.h`、`motion.c` | 只加行 | 两条新命令（保存、忘掉），把表打包成一块字节、从一块字节读回 |
+| `hub_port.h` | 只加行 | 两个硬件函数：读 Flash 页、擦掉再写 Flash 页 |
+| `hub.h` | 版本号 3 → 4 | |
+| `hub.c` | 加 3 行 | 开机时调 `store_load()`；状态应答多 1 个字节 |
+| `main.c` | 只加行 | 用 BSP 的 `fmc.c` 实现那两个硬件函数 |
+| `../2_phase2_buttons/pc/m55_poses.py` | 同一个文件 | `download` 之后自动保存；新命令 `save`、`forget` |
+
+**没有动的**：M7C 的固件、orca_core、第一阶段和第二阶段的固件文件夹。
+
+## 1. 规则
+
+| 时刻 | M55 做什么 |
+|---|---|
+| 上电 | 从 Flash 读出那一块，过 4 道检查，全过才当作姿势表。**不给 M7C 发任何包** |
+| 电脑 `download` | 和第二阶段一样进内存；电脑端脚本接着发“保存”，M55 写 Flash、读回来逐字节比对 |
+| 按键 | 和第二阶段完全一样：读控制模式、读位置、整圈修正、范围检查，全过才动 |
+| 电脑 `forget` | 擦掉 Flash 里的表。内存里的表用到断电为止 |
+
+上电时的 4 道检查，任何一道不过 = 没有姿势表，按键无效，等电脑重新下载：
+
+1. 开头 4 个字节是 `M55T`，版本号是 1。
+2. 长度不为 0，也不超过一张表最大能有的长度。
+3. CRC-32 对得上（整块里任何一位变了都会对不上）。
+4. 表里每一行再走一遍和电脑下载时相同的检查：板号是开着的板、电流上限不为 0、低端低于高端、每个姿势的目标在标定范围附近。
+
+Flash 里那一块的格式：
+
+```
+'M' '5' '5' 'T'   标记
+1                 这一块的格式版本
+0                 没用
+长度（2 字节）     后面表的字节数
+表                和电脑下载时发的命令相同：[命令号][长度 2 字节][参数] 连着排
+CRC-32（4 字节）   前面所有字节的校验
+0xFF ...          补到 4 的倍数
+```
+
+位置：APROM 第一个区的最后一页（`0x001FE000`，8 KB）。程序从 `0x00100000` 开始，只有二十几 KB，离得很远。
+
+## 2. `store.h`（新文件）
+""")
+add(whole(FW3 + "store.h"))
+add("""
+## 3. `store.c`（新文件）
+""")
+add(whole(FW3 + "store.c"))
+add("""
+备注：
+
+- `read_block`：读出并检查 Flash 里的那一块（上面的检查 1–3）。
+- `store_load`：开机调一次。检查 4 在 `motion_import` 里。
+- `store_save`：打包 → 擦页 → 写 → 读回来和刚写的逐字节比对。比对不上就再擦一次，保证不留半截数据，并报错误 8。
+- 写 Flash 只发生在电脑发“保存”或“忘掉”命令的时候，动作进行中拒绝。
+
+## 4. `motion.h`
+""")
+add(diff(FW2 + "motion.h", FW3 + "motion.h"))
+add("""
+## 5. `motion.c`
+
+备注：
+
+- `motion_export`：把内存里的表写成“电脑下载时发的那几条命令”连在一起。
+- `motion_import`：把那一串命令一条一条交给 `set_motors`、`set_pose`，也就是电脑下载时走的同一段检查代码。有一条不过，整张表清空。它不给 M7C 发任何东西。
+""")
+add(diff(FW2 + "motion.c", FW3 + "motion.c"))
+add("""
+## 6. `hub_port.h`
+""")
+add(diff(FW2 + "hub_port.h", FW3 + "hub_port.h"))
+add("""
+## 7. `hub.h`、`hub.c`
+
+备注：状态应答的最后多 1 个字节：bit0 = Flash 里有一张好的表，bit1 = 这次上电时从 Flash 读出了表。
+""")
+add(diff(FW2 + "hub.h", FW3 + "hub.h"))
+add(diff(FW2 + "hub.c", FW3 + "hub.c"))
+add("""
+## 8. `main.c`
+
+备注：
+
+- 用的是 BSP 自带的 Flash 驱动 `Library\\StdDriver\\src\\fmc.c`，调用顺序和 BSP 例程 `SampleCode\\StdDriver\\FMC_RW` 相同：解锁 → `FMC_Open` → 允许改 APROM → 擦页 → 一个字一个字写 → 关掉 → 上锁。
+- 读用 `FMC_Read`，每个字都看 `g_FMC_i32ErrCode`，出错就当作没有表。
+""")
+add(diff(FW2 + "main.c", FW3 + "main.c"))
+add("""
+## 9. 放进 TxRx 工程：比第二阶段多加 `store.c` 和 BSP 的 `fmc.c`
+
+| 文件 | 从哪拿 | 在 Keil 里 |
+|---|---|---|
+| `main.c`、`hub.c`、`hub.h`、`hub_port.h`、`motion.c`、`motion.h` | `firmware/M55_Hub6_P3/` | 覆盖第二阶段的同名文件，不用再加 |
+| `store.c` | `firmware/M55_Hub6_P3/` | 右键 User 组 → Add Existing Files → `store.c` |
+| `store.h` | `firmware/M55_Hub6_P3/` | 复制过去即可 |
+| `fmc.c` | BSP 的 `Library\\StdDriver\\src\\` | 右键 Library 组 → Add Existing Files → `fmc.c` |
+
+忘了加的报错：`Undefined symbol store_load` = 没加 `store.c`；`Undefined symbol FMC_Erase` = 没加 `fmc.c`。
+
+## 10. PC 端 `m55_poses.py`（和第二阶段是同一个文件）
+""")
+add(cut("m55_hub/2_phase2_buttons/pc/m55_poses.py", "def save_table(", "    return 0"))
+add("""
+- 固件是第三阶段的（状态里有“已保存”那一位），`download` 之后自动保存；不想保存就加 `--no-save`。
+- 固件是第二阶段的，脚本打印一行说明这份固件只保存到断电，其它不变。
+""")
+
+out = os.path.join(ROOT, "m55_hub", "3_phase3_no_pc", "比第二阶段多改了哪里.md")
 with open(out, "w", encoding="utf-8", newline="\n") as handle:
     handle.write("\n\n".join(part.strip("\n") for part in DOC) + "\n")
 print("wrote", out)

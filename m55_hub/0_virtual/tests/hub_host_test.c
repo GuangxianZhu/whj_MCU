@@ -5,6 +5,8 @@
  *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I$F $F/hub.c hub_host_test.c -o hub_host_test
  * Phase 2 firmware (F = ../../2_phase2_buttons/firmware/M55_Hub6_P2):
  *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I$F $F/hub.c $F/motion.c hub_host_test.c -o hub_host_test
+ * Phase 3 firmware (F = ../../3_phase3_no_pc/firmware/M55_Hub6_P3):
+ *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I$F $F/hub.c $F/motion.c $F/store.c hub_host_test.c -o hub_host_test
  *   (the built-in checks use all 6 boards, so build them with mask 0x3F)
  *   ./hub_host_test            built-in checks, prints PASS/FAIL
  *   ./hub_host_test --script   reads commands on stdin (used by
@@ -17,6 +19,11 @@
  *   T <ms>        let time pass
  *   R             run the hub until its inputs are empty, then print what it sent
  *   S             print the counters
+ * Phase 3 only (the pretend flash page keeps its content until the program ends):
+ *   Z             power off and on again (the flash page stays as it is)
+ *   F <mode>      flash fault: 0 none, 1 writing fails, 2 one bit is written wrong, 3 reading fails
+ *   X <at> <xor>  flip bits of one byte of the flash page
+ *   D             print the flash page
  */
 #include "hub.h"
 #include "hub_port.h"
@@ -53,6 +60,37 @@ int      hub_port_bus_getc(uint8_t ch)                       { return q_get(&s_b
 void     hub_port_bus_write(uint8_t ch, const uint8_t *d, uint16_t n) { q_put(&s_bus_out[ch], d, n); }
 uint32_t hub_port_millis(void)                               { return s_now; }
 uint16_t hub_port_rx_lost(uint8_t stream)                    { (void)stream; return 0; }
+
+#if HUB_VERSION >= 4u
+/* The flash page of phase 3, pretended. */
+static uint8_t s_flash[HUB_PORT_STORE_SIZE];
+static int     s_flash_fault;       /* 0 none, 1 write fails, 2 one bit written wrong, 3 read fails */
+
+int hub_port_store_read(uint16_t offset, uint8_t *out, uint16_t n)
+{
+    if ((offset & 3u) || (n & 3u) || (uint32_t)offset + n > HUB_PORT_STORE_SIZE || s_flash_fault == 3) {
+        return 0;
+    }
+    memcpy(out, &s_flash[offset], n);
+    return 1;
+}
+
+int hub_port_store_write(const uint8_t *data, uint16_t n)
+{
+    if ((n & 3u) || n > HUB_PORT_STORE_SIZE) {
+        return 0;
+    }
+    memset(s_flash, 0xFF, sizeof s_flash);          /* erase */
+    if (s_flash_fault == 1) {
+        return 0;
+    }
+    memcpy(s_flash, data, n);
+    if (s_flash_fault == 2 && n > 10u) {
+        s_flash[10] ^= 0x04u;
+    }
+    return 1;
+}
+#endif
 
 static int inputs_pending(void)
 {
@@ -159,6 +197,28 @@ static int script(void)
             printf("\n");
             break;
         }
+#if HUB_VERSION >= 4u
+        case 'Z':
+            reset_all();
+            break;
+        case 'F':
+            s_flash_fault = atoi(line + 2);
+            break;
+        case 'X': {
+            int at_byte = 0, mask = 0;
+            if (sscanf(line + 2, "%d %d", &at_byte, &mask) == 2 &&
+                at_byte >= 0 && at_byte < (int)sizeof s_flash) {
+                s_flash[at_byte] ^= (uint8_t)mask;
+            }
+            break;
+        }
+        case 'D':
+            printf("f ");
+            for (n = 0; n < (int)sizeof s_flash; n++) printf("%02x", s_flash[n]);
+            printf("\n");
+            fflush(stdout);
+            break;
+#endif
         default:
             break;
         }
@@ -305,7 +365,11 @@ static int builtin(void)
       crc = hub_crc16(p, 8); p[8] = (uint8_t)crc; p[9] = (uint8_t)(crc >> 8);
       pc_frame(HUB_CH_SELF, p, sizeof p); }
     run();
-#if HUB_VERSION >= 3u   /* phase 2: + motion state (5) + pc_busy (2) */
+#if HUB_VERSION >= 4u   /* phase 3: + is a table saved in flash (1) */
+    CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 1 + 5 + 2 + 1 + 2);
+    CHECK(s_pc_out.d[q_len(&s_pc_out) - 11] == HUB_BUS_MASK);
+    CHECK(s_pc_out.d[q_len(&s_pc_out) - 3] == 0);       /* nothing saved */
+#elif HUB_VERSION >= 3u /* phase 2: + motion state (5) + pc_busy (2) */
     CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 1 + 5 + 2 + 2);
     CHECK(s_pc_out.d[q_len(&s_pc_out) - 10] == HUB_BUS_MASK);
 #else
@@ -344,6 +408,9 @@ static int builtin(void)
 
 int main(int argc, char **argv)
 {
+#if HUB_VERSION >= 4u
+    memset(s_flash, 0xFF, sizeof s_flash);              /* an erased page */
+#endif
     if (argc > 1 && strcmp(argv[1], "--script") == 0) {
         return script();
     }

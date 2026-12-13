@@ -17,9 +17,15 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py button 0                   # same as pressing BTN0 (0 = grasp/open, 1 = pinch/open)
     python m55_poses.py stop                       # stop stepping, servos hold
     python m55_poses.py torque-off                 # let the hand go limp
+    python m55_poses.py save                       # phase 3 firmware: keep the table over power-off
+    python m55_poses.py forget                     # phase 3 firmware: erase the kept table
 
-The M55M1 is found by itself; ``--port COM7`` names it instead. The table lives in the M55M1's RAM: after a reset or power cycle
-of the M55M1, run ``download --from-file`` again (it takes a second).
+The M55M1 is found by itself; ``--port COM7`` names it instead.
+
+Phase 2 firmware: the table lives in the M55M1's RAM. After a reset or power
+cycle of the M55M1, run ``download --from-file`` again (it takes a second).
+Phase 3 firmware: ``download`` also saves the table in the M55M1's flash
+(``--no-save`` to skip that), so after power-on the buttons work with no PC.
 
 All messages are plain ASCII on purpose.
 """
@@ -36,9 +42,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "1_phase1_pc_control", "pc"))   # m55hub.py
 
 import m55hub                                                    # noqa: E402
-from m55hub import (CMD_BUTTON, CMD_PLAY, CMD_SET_MOTORS, CMD_SET_POSE, CMD_STOP,  # noqa: E402
-                    CMD_TORQUE_OFF, MOTION_ERRORS, POSE_NUMBERS, HubLink, crc_ok,
-                    make_packet, unstuff)
+from m55hub import (CMD_BUTTON, CMD_FORGET, CMD_PLAY, CMD_SAVE, CMD_SET_MOTORS,    # noqa: E402
+                    CMD_SET_POSE, CMD_STOP, CMD_TORQUE_OFF, MOTION_ERRORS, POSE_NUMBERS,
+                    HubLink, crc_ok, make_packet, unstuff)
 
 SAVED = os.path.join(HERE, "m55_poses_saved.json")
 POS_SCALE = 2.0 * math.pi / 4096           # radians per raw position unit
@@ -266,7 +272,27 @@ def print_status(link: HubLink) -> bool:
           f"poses loaded: {[names.get(p, p) for p in motion['poses']]}; "
           f"hand is at: {names.get(motion['pose'], 'unknown')}; "
           f"last result: {motion['error_text']}")
+    if "saved" in st:               # phase 3 firmware
+        print("kept in the M55M1 over power-off: "
+              + ("yes" if st["saved"] else "no")
+              + ("; the table was read from flash at this power-on" if st["loaded_at_power_on"] else ""))
     return True
+
+
+def save_table(link: HubLink) -> int:
+    """Phase 3: tell the M55M1 to keep the table it has now. Returns 0 if saved,
+    1 if this firmware cannot save, 2 if saving failed."""
+    st = link.hub_status()
+    if st is None or "saved" not in st:
+        print("This M55M1 firmware keeps the table only until power-off "
+              "(the phase 3 firmware can save it).")
+        return 1
+    error = link.command(CMD_SAVE, timeout=3.0)
+    if error != 0:
+        print("STOP: not saved: " + explain(error))
+        return 2
+    print("Saved in the M55M1: the buttons work after power-on with no PC.")
+    return 0
 
 
 def wait_idle(link: HubLink, timeout: float = 10.0) -> dict:
@@ -288,7 +314,8 @@ def saved_device() -> str | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["download", "status", "play", "button", "stop", "torque-off"])
+    ap.add_argument("what", choices=["download", "status", "play", "button", "stop", "torque-off",
+                                     "save", "forget"])
     ap.add_argument("arg", nargs="?", help="config.yaml (download), pose name (play), 0 or 1 (button)")
     ap.add_argument("--port", help="COM port of the M55M1 (default: find it)")
     ap.add_argument("--from-file", action="store_true",
@@ -296,6 +323,8 @@ def main() -> int:
     ap.add_argument("--demo", action="store_true",
                     help="download: made-up poses for the simulator (needs --port socket://...)")
     ap.add_argument("--ms", type=int, default=1000, help="play: how long the move takes (default 1000)")
+    ap.add_argument("--no-save", action="store_true",
+                    help="download: phase 3 firmware: do not keep this table over power-off")
     args = ap.parse_args()
 
     table = None
@@ -343,6 +372,19 @@ def main() -> int:
                 print(f"  {board:5d}  {motor_id:5d}  {table['modes'][i]:4d}  {current:7d}  "
                       f"{low:7d}  {high:7d}   "
                       + "  ".join(f"{table['poses'][n][i]:7d}" for n in table["poses"]))
+            if not args.no_save and save_table(link) == 2:
+                return 1
+            return 0 if print_status(link) else 1
+        if args.what == "save":
+            if save_table(link) != 0:
+                return 1
+            return 0 if print_status(link) else 1
+        if args.what == "forget":
+            error = link.command(CMD_FORGET, timeout=3.0)
+            if error != 0:
+                return fail(explain(error) if error != 4 else
+                            "this M55M1 firmware has nothing to forget (not the phase 3 firmware)")
+            print("Erased the table kept in the M55M1. The table in use stays until power-off.")
             return 0 if print_status(link) else 1
         if args.what == "status":
             return 0 if print_status(link) else 1
