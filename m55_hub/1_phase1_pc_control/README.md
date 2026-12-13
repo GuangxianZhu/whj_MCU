@@ -162,7 +162,20 @@ python hub_test.py --port COM7 scan
 
 **硬件**：PC + M55M1 + USB 线 + 5 块 M7C（各带转接电路）+ 15 个舵机（整只手，手腕除外）+ 15 根线 + 舵机电源。
 
-1. 断电，按 C 的表把板 1–4 接上（每块 3 根线，GND 全部连在一起）。
+1. 断电，按 C 的表把板 1–4 接上。每块 3 根线：TX、RX、GND。
+
+   “GND 连在一起”的意思：M55 和每一块 M7C 的 GND（地，0 V）之间都要有线连通。UART 的高低电平是相对 GND 量的，地不通，信号就读不对。M55 排针上标 GND 的脚不够 5 个，用面包板边上那条蓝色（−）的长排当汇流条：
+
+   ```
+   M55 的 GND ────┐
+   M7C 0 的 GND ──┤
+   M7C 1 的 GND ──┤   都插在面包板同一条蓝色（−）长排上
+   M7C 2 的 GND ──┤
+   M7C 3 的 GND ──┤
+   M7C 4 的 GND ──┘
+   ```
+
+   检查：断电状态下，万用表打到蜂鸣档，一支表笔碰 M55 的 GND，另一支依次碰每块 M7C 的 GND，都响才算接好。
 2. `python hub_test.py --port COM7 scan`：应该是 5 行、共 15 个舵机，每块板上的 ID 和最上面的图一致。出现 `[WARN] IDs ... answer on more than one board` = 两条 DATA 线在电源板上连在一起了。
 3. `python hub_test.py --port COM7 stress`：通过标准是 `failed reads 0`。把 `median` 那个毫秒数发给我。
 4. 最后打印的表里，`junk`、`bad_crc`、`lost` 三列应该都是 0。不是 0 就是那一路有干扰或丢字节。
