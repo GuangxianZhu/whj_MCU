@@ -15,8 +15,8 @@ flowchart LR
 
 | 这个文件夹里 | 内容 |
 |---|---|
-| `firmware/replace_TxRx_main/main.c` | **周一用这个**：单文件版固件，直接替换 TxRx 工程里的 `main.c` |
-| `firmware/M55_Hub6/` | 同样的固件分成几个文件：`main.c`（时钟、引脚、中断）、`hub.c`（分发），带独立的 Keil 工程（备用） |
+| `firmware/M55_Hub6/` | **周一用这个**：`main.c`（时钟、引脚、中断）、`hub.c`（分发）、`hub.h`、`hub_port.h`，复制进 TxRx 工程；里面的 `Keil/` 是独立工程，不建议用 |
+| `firmware/replace_TxRx_main/main.c` | 备用：同样的代码拼成一个文件，只替换 TxRx 工程的 `main.c` |
 | `pc/hub_test.py` | 测试脚本：status / loopback / scan / stress |
 | `pc/m55hub.py` | PC 端：把 M55 后面的每块板变成一个“虚拟串口”，板号自动加 |
 | `pc/buses_m55.yaml` | orca_core 用的表：哪些舵机 ID 在哪块板 |
@@ -68,25 +68,30 @@ cd m55_hub\1_phase1_pc_control\pc
 
 **硬件**：PC（装了 Keil 和 M55M1 BSP）+ M55M1，USB 线插在板载调试器那个口。排针上什么都不接，M7C 和舵机不需要。
 
-用你已经能编译、能下载的那个 TxRx 工程，只换 `main.c`，工程设置不动、不加文件：
+用你已经能编译、能下载的那个 TxRx 工程，不新建工程。`main.c` 只放硬件部分（时钟、引脚、中断、主循环），分发逻辑在 `hub.c`。
 
-1. 打开那个工程所在的文件夹（BSP 里是 `SampleCode\StdDriver\UART_TxRxFunction\`），把里面的 `main.c` 改名留底，比如 `main_周五.c`。改了名的文件不在工程里，不影响编译。
-2. 把这里的 `firmware\replace_TxRx_main\main.c` 复制进去，名字还是 `main.c`。
-3. 用 Keil 打开原来那个工程，Rebuild，Download（F8）。
-4. 板上的绿灯每秒闪一次 = 程序在跑。
+**做法 1（推荐）：把分开的文件加进 TxRx 工程**
 
-想换回周五的程序：把两个文件的名字换回来，重新编译下载。
+1. 打开 TxRx 工程所在的文件夹（BSP 里是 `SampleCode\StdDriver\UART_TxRxFunction\`），把里面的 `main.c` 改名留底，比如 `main_周五.c`。改了名的文件不在工程里，不影响编译。
+2. 把这里 `firmware\M55_Hub6\` 里的 4 个文件复制进去：`main.c`、`hub.c`、`hub.h`、`hub_port.h`。
+3. 用 Keil 打开原来那个工程。左边 Project 窗口里，在 **User** 组上点右键 → **Add Existing Files to Group 'User'...** → 选 `hub.c` → Add → Close。`.h` 文件不用加。
+4. Rebuild，Download（F8）。
+5. 板上的绿灯每秒闪一次 = 程序在跑。
 
-这个 `main.c` 是单文件版：分发逻辑（`hub.c`）和硬件部分都在这一个文件里，内容和 `firmware\M55_Hub6\` 里分开的几个文件相同。要改的设置在文件里用 `/* SETTING */` 标着：`HUB_BUS_MASK`、`PC_BAUD`、`BUS_BAUD`。
+| 编译时看到 | 原因 |
+|---|---|
+| `Undefined symbol hub_init`（或 `hub_poll`） | 第 3 步没做，`hub.c` 没加进工程 |
+| `'hub.h' file not found` | `hub.h`、`hub_port.h` 没和 `main.c` 放在同一个文件夹 |
 
-另一种做法（分开的 `.c`、`.h` 加进 TxRx 工程，内容和单文件版相同，二选一）：
+想换回周五的程序：把 `main.c` 的名字换回来，重新编译下载（`hub.c` 留在工程里不碍事）。
 
-1. 把 `firmware\M55_Hub6\` 里的 `main.c`、`hub.c`、`hub.h`、`hub_port.h` 这 4 个文件复制到 TxRx 工程的文件夹里，和原来的 `main.c` 放在一起（原来的 `main.c` 先改名留底）。
-2. Keil 左边的 Project 窗口里，在 **User** 这个组上点右键 → **Add Existing Files to Group 'User'...** → 选 `hub.c` → Add → Close。
-3. `.h` 文件不用加，和 `main.c` 在同一个文件夹里编译器自己找得到。
-4. Rebuild，Download。
+**做法 2（备用）：单文件版，只换 `main.c`**
 
-备用做法（独立工程）：把 `firmware\M55_Hub6` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，和 `UART_TxRxFunction` 并排，用 Keil 打开 `M55_Hub6\Keil\M55_Hub6.uvprojx`。这个工程没有在 Keil 里打开过，优先用上面的替换做法。
+做法 1 加文件以后编译或下载出问题时用。把 `firmware\replace_TxRx_main\main.c` 复制过去当 `main.c`，工程里什么都不加（之前加过 `hub.c` 的话，在 Project 窗口里对它点右键 → Remove）。这个文件是把上面 4 个文件拼成一个，代码相同，要改的设置用 `/* SETTING */` 标着。
+
+**做法 3（不建议）：独立工程**
+
+把 `firmware\M55_Hub6` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，打开 `M55_Hub6\Keil\M55_Hub6.uvprojx`。这个工程没有在 Keil 里打开过。
 
 ### B. 只插 USB：M55 活着吗
 
@@ -187,7 +192,7 @@ orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，�
 
 ## 以后启用手腕那一路（板 5）
 
-1. 你用的那个 `main.c` 里（标着 `/* SETTING */`）`HUB_BUS_MASK` 从 `0x1Fu` 改成 `0x3Fu`，重新编译烧录。
+1. `hub.h` 里 `HUB_BUS_MASK` 从 `0x1Fu` 改成 `0x3Fu`（单文件版在 `main.c` 里，标着 `/* SETTING */`），重新编译烧录。
 2. `buses.yaml` 里去掉 `wrist_cmc` 那一行开头的 `#`。
 3. 接线：UART6，D4（RX）、D5（TX）。
 
