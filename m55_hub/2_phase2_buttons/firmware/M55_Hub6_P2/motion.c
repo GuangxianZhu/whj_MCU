@@ -74,7 +74,7 @@ static uint16_t build_packet(uint8_t *out, uint8_t id, const uint8_t *body, uint
 }
 
 /* Remove byte stuffing in place; returns the new length. */
-static uint16_t unstuff(uint8_t *data, uint16_t n)
+static uint16_t motion_unstuff(uint8_t *data, uint16_t n)
 {
     uint16_t in, out = 0;
 
@@ -302,7 +302,7 @@ int motion_on_bus_packet(uint8_t ch, const uint8_t *pkt, uint16_t total)
         return 1;
     }
     memcpy(body, &pkt[7], n);
-    n = unstuff(body, n);
+    n = motion_unstuff(body, n);
     if (n != 6u || body[0] != INST_STATUS) {    /* 0x55, error, 4 bytes of position */
         return 1;
     }
