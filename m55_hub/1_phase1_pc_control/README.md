@@ -57,6 +57,28 @@ PC ──USB──→ M55 ──UART──→ M7C ──→ 舵机
 
 ## 周一联调清单
 
+### 每一步需要的硬件
+
+```
+A B   PC ──USB── M55                                        （排针上什么都不接）
+C     PC ──USB── M55 ⟲ 5 根杜邦线把 5 路的 TX、RX 各自短接     （不接 M7C）
+D     PC ──USB── M55 ──3 根线── M7C × 1 ── 3 个舵机           （舵机电源开）
+E F   PC ──USB── M55 ──15 根线── M7C × 5 ── 15 个舵机（整只手） （舵机电源开）
+```
+
+| 步骤 | PC | M55M1 + USB 线 | 杜邦线 | M7C（含转接电路） | 舵机 | 舵机电源 | PC 上的软件 |
+|---|---|---|---|---|---|---|---|
+| A 烧固件 | ✔ | ✔ | — | — | — | — | Keil、M55M1 BSP |
+| B status | ✔ | ✔ | — | — | — | — | Python + pyserial |
+| C loopback | ✔ | ✔ | 5 根（短接用） | — | — | — | 同上 |
+| D 接 1 块 | ✔ | ✔ | 3 根 | 1 块（周五已通的那块） | 它后面的 3 个 | ✔ | 同上 |
+| E 接 5 块 | ✔ | ✔ | 15 根 | 5 块 | 15 个（整只手，手腕除外） | ✔ | 同上 |
+| F orca_core | ✔ | ✔ | 15 根 | 5 块 | 15 个 | ✔ | orca_core 环境 + `config.yaml`、标定文件 |
+
+要带齐的东西：PC、NuMaker-M55M1、USB 线 1 根、杜邦线 15 根以上、M7C 5 块（各带转接电路）、手（15 个舵机）、舵机电源。手腕那块 M7C 和 1、10 号舵机这一阶段用不到。
+
+M7C 和舵机怎么供电，照周五那一路的接法，每块都一样。
+
 每一步通过再做下一步。命令都在 `m55_hub\1_phase1_pc_control\pc` 里敲，`COM7` 换成 M55 的 COM 号。
 
 ```bat
@@ -65,6 +87,8 @@ cd m55_hub\1_phase1_pc_control\pc
 
 ### A. 烧固件
 
+**硬件**：PC（装了 Keil 和 M55M1 BSP）+ M55M1，USB 线插在板载调试器那个口。排针上什么都不接，M7C 和舵机不需要。
+
 1. 把 `firmware\M55_Hub6` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，变成 `M55M1BSP\SampleCode\StdDriver\M55_Hub6\`，和 `UART_TxRxFunction` 并排。
 2. 用 Keil 打开 `M55_Hub6\Keil\M55_Hub6.uvprojx`，Build（F7），Download（F8）。
 3. 板上的绿灯每秒闪一次 = 程序在跑。
@@ -72,6 +96,8 @@ cd m55_hub\1_phase1_pc_control\pc
 不过时：工程打不开或编译报错，就复制一份 BSP 自带的 `SampleCode\StdDriver\UART_TxRxFunction`，把 `main.c` 换成这里的，把 `hub.c`、`hub.h`、`hub_port.h` 放到 `main.c` 旁边，在 Keil 左边 User 组上右键 → Add Existing Files → 选 `hub.c`。
 
 ### B. 只插 USB：M55 活着吗
+
+**硬件**：和 A 相同，只有 PC + M55M1 + USB 线。排针上什么都不接。
 
 1. 板上 VCOM 拨码开关 1、2 拨到 ON。关掉占着这个 COM 口的串口助手。
 2. 运行：
@@ -91,6 +117,8 @@ python hub_test.py --port COM7 --baud 115200 status
 115200 能通就先用它往下做，并告诉我。
 
 ### C. 杜邦线回环：5 路 UART 的引脚对不对（不接 M7C）
+
+**硬件**：PC + M55M1 + USB 线 + 5 根杜邦线。M7C 和舵机不接，舵机电源不用开。
 
 在 Arduino 排针上把每一路的 TX 和 RX 用杜邦线短接：
 
@@ -115,6 +143,8 @@ python hub_test.py --port COM7 loopback
 
 ### D. 接 1 块 M7C（板 0）
 
+**硬件**：PC + M55M1 + USB 线 + 1 块 M7C（周五已通的那块，带转接电路和它后面的 3 个舵机）+ 3 根线 + 舵机电源。其余 4 路空着。
+
 1. 断电。拔掉 D0 ↔ D1 的短接线。
 2. 接 3 根线，和你已经跑通的那一路接法相同：M55 的 D1（TX）→ M7C 的 RX，M55 的 D0（RX）← M7C 的 TX，GND ↔ GND。
 3. 给舵机上电，运行：
@@ -129,12 +159,16 @@ python hub_test.py --port COM7 scan
 
 ### E. 接到 5 块
 
+**硬件**：PC + M55M1 + USB 线 + 5 块 M7C（各带转接电路）+ 15 个舵机（整只手，手腕除外）+ 15 根线 + 舵机电源。
+
 1. 断电，按 C 的表把板 1–4 接上（每块 3 根线，GND 全部连在一起）。
 2. `python hub_test.py --port COM7 scan`：应该是 5 行、共 15 个舵机，每块板上的 ID 和最上面的图一致。出现 `[WARN] IDs ... answer on more than one board` = 两条 DATA 线在电源板上连在一起了。
 3. `python hub_test.py --port COM7 stress`：通过标准是 `failed reads 0`。把 `median` 那个毫秒数发给我。
 4. 最后打印的表里，`junk`、`bad_crc`、`lost` 三列应该都是 0。不是 0 就是那一路有干扰或丢字节。
 
 ### F. orca_core 经 M55 控制手
+
+**硬件**：和 E 相同，接线不用动。PC 上多需要 orca_core 的运行环境、`config.yaml` 和标定文件。这一步手会动，手边不要放东西。
 
 在公司电脑的 orca_core 里只动 2 个文件和 1 个设置：
 

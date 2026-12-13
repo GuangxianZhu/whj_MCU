@@ -49,7 +49,27 @@
 
 ## 步骤
 
+### 每一步需要的硬件
+
+三步的接线都和第一阶段的 E、F 相同，不用改线：
+
+```
+PC ──USB── M55 ──15 根线── M7C × 5 ── 15 个舵机（整只手）    舵机电源开
+            └ 板上的 BTN0、BTN1（C 步用）
+```
+
+| 步骤 | PC | M55M1 + USB 线 | M7C × 5 + 手（15 个舵机）+ 舵机电源 | PC 上的软件 |
+|---|---|---|---|---|
+| A 烧固件 | ✔ | ✔ | 烧录本身不需要；烧完用 `scan` 确认时需要 | Keil、M55M1 BSP、Python + pyserial |
+| B 下载姿势表 | ✔ | ✔ | ✔（手会上力，不移动） | orca_core 环境 + `config.yaml`、标定文件 |
+| C 命令行播放、按按键 | ✔ | ✔ | ✔（手会动） | Python + pyserial |
+| 之后只按按键 | 不用开任何程序 | ✔（M55 要一直有电，断电后姿势表要重新下载） | ✔ | — |
+
+没有新增硬件：按键用的是 M55M1 板上自带的 BTN0、BTN1。
+
 ### A. 烧第二阶段的固件
+
+**硬件**：PC（Keil + BSP）+ M55M1 + USB 线。第 3 步之后的 `scan` 需要 5 块 M7C、整只手和舵机电源都接着（第一阶段 E 的状态）。
 
 1. 把 `firmware\M55_Hub6_P2` 整个文件夹复制到 BSP 的 `SampleCode\StdDriver\` 下面，和 `M55_Hub6` 并排。
 2. 用 Keil 打开 `M55_Hub6_P2\Keil\M55_Hub6_P2.uvprojx`，Build（F7），Download（F8）。
@@ -65,6 +85,8 @@ python hub_test.py --port COM7 status
 第一阶段如果把 `PC_BAUD` 改成了 115200，这里的 `main.c` 也要改，并在运行下面的命令前执行 `set M55HUB_BAUD=115200`。
 
 ### B. 下载姿势表（在 orca_core 的环境里运行）
+
+**硬件**：PC + M55M1 + 5 块 M7C + 整只手 + 舵机电源（第一阶段 F 的状态）。PC 上要有 orca_core 环境和这只手的标定文件。
 
 ```bat
 cd m55_hub\2_phase2_buttons\pc
@@ -82,6 +104,8 @@ python m55_poses.py download C:\你的路径\config.yaml
 手没有标定文件时脚本直接停下（`STOP: this hand has no complete calibration`），它不会自己去标定。
 
 ### C. 先用命令行试，再按按键
+
+**硬件**：和 B 相同。按键是 M55M1 板上的 BTN0、BTN1。
 
 第一次让手动，手边不要放东西，准备好随时断电。
 
