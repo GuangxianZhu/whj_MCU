@@ -84,6 +84,15 @@ cd m55_hub\1_phase1_pc_control\pc
 | `Undefined symbol hub_init`（或 `hub_poll`） | 第 3 步没做，`hub.c` 没加进工程 |
 | `'hub.h' file not found` | `hub.h`、`hub_port.h` 没和 `main.c` 放在同一个文件夹 |
 
+**编辑器里 `HUB_NUM_BUS` 这类名字下面有红色波浪线**：那是 Keil 编辑器边打字边做的检查，不是编译结果，它经常找不到同文件夹里的 `.h` 而误报。以 Rebuild 之后下面 Build Output 窗口的最后一行为准：
+
+| Build Output 最后一行 | 意思 |
+|---|---|
+| `0 Error(s)` | 编译通过，波浪线不用管，直接 Download |
+| 有 Error | 看第一条 error。`'hub.h' file not found` 或 `use of undeclared identifier 'HUB_NUM_BUS'` = `hub.h` 没在 `main.c` 旁边，回到第 2 步把 4 个文件重新复制一遍 |
+
+`HUB_NUM_BUS` 写在 `hub.h` 第 24 行（`#define HUB_NUM_BUS 6u`，意思是一共 6 路）。
+
 想换回周五的程序：把 `main.c` 的名字换回来，重新编译下载（`hub.c` 留在工程里不碍事）。
 
 **做法 2（备用）：单文件版，只换 `main.c`**
