@@ -2,15 +2,17 @@
  * main.c - 6-way hub on the NuMaker-M55M1 (NuMicro M55M1, BSP StdDriver).
  *
  *   PC  <-- USB (Nu-Link2 virtual COM port) -->  UART0   PB12 = RX, PB13 = TX
- *   board 0 (KM1M7C)  <-->  UART1   D0  = PB2  RX   D1  = PB3  TX
- *   board 1           <-->  UART2   A4  = PB0  RX   A5  = PB1  TX
- *   board 2           <-->  UART3   D2  = PC9  RX   D3  = PC10 TX
- *   board 3           <-->  UART4   D13 = PA2  RX   D10 = PA3  TX
- *   board 4           <-->  UART5   D6  = PB4  RX   D7  = PB5  TX
- *   board 5           <-->  UART6   D4  = PC11 RX   D5  = PC12 TX   (OFF for now)
- *   (Dx / Ax = the Arduino UNO header of the NuMaker-M55M1.)
+ *   board 0 (KM1M7C)  <-->  UART1   A0   = PB6  RX   D1   = PB3  TX
+ *   board 1           <-->  UART7   J7.8 = PE2  RX   J7.7 = PE3  TX
+ *   board 2           <-->  UART3   D2   = PC9  RX   D3   = PC10 TX
+ *   board 3           <-->  UART4   D8   = PI13 RX   D9   = PI12 TX
+ *   board 4           <-->  UART5   D6   = PB4  RX   D7   = PB5  TX
+ *   board 5           <-->  UART6   D4   = PC11 RX   D5   = PC12 TX   (OFF for now)
+ *   (Dx / Ax = the Arduino UNO headers NU2 / NU3 / NU4 of the NuMaker-M55M1,
+ *    J7.x = pin x of the header J7.)
  *
- *   Rule to remember: board number n  =  UART(n + 1).
+ *   Board 1 uses UART7: on the pins J7.7 / J7.8 the chip offers UART7 only.
+ *   The UART of each board is this table (s_bus_uart[] below), nothing else.
  *
  *   Board 5 (wrist) is developed separately and is switched off: HUB_BUS_MASK
  *   in hub.h is 0x1F. To switch it on later, change that one line to 0x3F.
@@ -56,7 +58,7 @@ typedef struct {
 } ring_t;
 
 static ring_t s_ring[NUM_STREAMS];              /* 0..5 = bus, 6 = PC */
-static UART_T *const s_bus_uart[HUB_NUM_BUS] = { UART1, UART2, UART3, UART4, UART5, UART6 };
+static UART_T *const s_bus_uart[HUB_NUM_BUS] = { UART1, UART7, UART3, UART4, UART5, UART6 };
 static volatile uint32_t s_ms;
 
 /* ---- interrupts --------------------------------------------------------- */
@@ -92,7 +94,7 @@ static void uart_rx_isr(UART_T *uart, ring_t *ring)
 
 void UART0_IRQHandler(void) { uart_rx_isr(UART0, &s_ring[HUB_STREAM_PC]); }
 void UART1_IRQHandler(void) { uart_rx_isr(UART1, &s_ring[0]); }
-void UART2_IRQHandler(void) { uart_rx_isr(UART2, &s_ring[1]); }
+void UART7_IRQHandler(void) { uart_rx_isr(UART7, &s_ring[1]); }
 void UART3_IRQHandler(void) { uart_rx_isr(UART3, &s_ring[2]); }
 void UART4_IRQHandler(void) { uart_rx_isr(UART4, &s_ring[3]); }
 void UART5_IRQHandler(void) { uart_rx_isr(UART5, &s_ring[4]); }
@@ -160,7 +162,7 @@ static void SYS_Init(void)
      * for the boards; 115200 for the PC link comes out 0.16 % fast, well within tolerance. */
     CLK_SetModuleClock(UART0_MODULE, CLK_UARTSEL0_UART0SEL_HXT, CLK_UARTDIV0_UART0DIV(1));
     CLK_SetModuleClock(UART1_MODULE, CLK_UARTSEL0_UART1SEL_HXT, CLK_UARTDIV0_UART1DIV(1));
-    CLK_SetModuleClock(UART2_MODULE, CLK_UARTSEL0_UART2SEL_HXT, CLK_UARTDIV0_UART2DIV(1));
+    CLK_SetModuleClock(UART7_MODULE, CLK_UARTSEL0_UART7SEL_HXT, CLK_UARTDIV0_UART7DIV(1));
     CLK_SetModuleClock(UART3_MODULE, CLK_UARTSEL0_UART3SEL_HXT, CLK_UARTDIV0_UART3DIV(1));
     CLK_SetModuleClock(UART4_MODULE, CLK_UARTSEL0_UART4SEL_HXT, CLK_UARTDIV0_UART4DIV(1));
     CLK_SetModuleClock(UART5_MODULE, CLK_UARTSEL0_UART5SEL_HXT, CLK_UARTDIV0_UART5DIV(1));
@@ -170,36 +172,38 @@ static void SYS_Init(void)
 #endif
     CLK_EnableModuleClock(UART0_MODULE);
     CLK_EnableModuleClock(UART1_MODULE);
-    CLK_EnableModuleClock(UART2_MODULE);
+    CLK_EnableModuleClock(UART7_MODULE);
     CLK_EnableModuleClock(UART3_MODULE);
     CLK_EnableModuleClock(UART4_MODULE);
     CLK_EnableModuleClock(UART5_MODULE);
-    CLK_EnableModuleClock(GPIOA_MODULE);
     CLK_EnableModuleClock(GPIOB_MODULE);
     CLK_EnableModuleClock(GPIOC_MODULE);
     CLK_EnableModuleClock(GPIOD_MODULE);
+    CLK_EnableModuleClock(GPIOE_MODULE);
+    CLK_EnableModuleClock(GPIOI_MODULE);
 
     /* Pins. To move a UART to other pins, change the two lines of that UART
      * (the available SET_UARTn_..._Pxx() names are listed in sys.h). */
     SET_UART0_RXD_PB12();   SET_UART0_TXD_PB13();   /* PC, through the Nu-Link2 VCOM */
-    SET_UART1_RXD_PB2();    SET_UART1_TXD_PB3();    /* board 0: D0 / D1   */
-    SET_UART2_RXD_PB0();    SET_UART2_TXD_PB1();    /* board 1: A4 / A5   */
-    SET_UART3_RXD_PC9();    SET_UART3_TXD_PC10();   /* board 2: D2 / D3   */
-    SET_UART4_RXD_PA2();    SET_UART4_TXD_PA3();    /* board 3: D13 / D10 */
-    SET_UART5_RXD_PB4();    SET_UART5_TXD_PB5();    /* board 4: D6 / D7   */
+    SET_UART1_RXD_PB6();    SET_UART1_TXD_PB3();    /* board 0: A0 / D1     */
+    SET_UART7_RXD_PE2();    SET_UART7_TXD_PE3();    /* board 1: J7.8 / J7.7 */
+    SET_UART3_RXD_PC9();    SET_UART3_TXD_PC10();   /* board 2: D2 / D3     */
+    SET_UART4_RXD_PI13();   SET_UART4_TXD_PI12();   /* board 3: D8 / D9     */
+    SET_UART5_RXD_PB4();    SET_UART5_TXD_PB5();    /* board 4: D6 / D7     */
 #if (HUB_BUS_MASK & 0x20u)
-    SET_UART6_RXD_PC11();   SET_UART6_TXD_PC12();   /* board 5: D4 / D5   */
+    SET_UART6_RXD_PC11();   SET_UART6_TXD_PC12();   /* board 5: D4 / D5     */
     GPIO_SetPullCtl(PC, BIT11, GPIO_PUSEL_PULL_UP);
 #endif
 
-    /* PB0, PB1, PB4, PB5 are analog-capable pins: make sure the digital input is on. */
-    GPIO_ENABLE_DIGITAL_PATH(PB, BIT0 | BIT1 | BIT2 | BIT3 | BIT4 | BIT5);
+    /* The PB pins are analog-capable: make sure the digital input is on. */
+    GPIO_ENABLE_DIGITAL_PATH(PB, BIT3 | BIT4 | BIT5 | BIT6);
 
     /* A UART line idles high. An RX pin with nothing connected would float
      * and deliver random bytes, so pull every RX pin up. */
-    GPIO_SetPullCtl(PB, BIT2 | BIT0 | BIT4, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PB, BIT6 | BIT4, GPIO_PUSEL_PULL_UP);
     GPIO_SetPullCtl(PC, BIT9, GPIO_PUSEL_PULL_UP);
-    GPIO_SetPullCtl(PA, BIT2, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PE, BIT2, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PI, BIT13, GPIO_PUSEL_PULL_UP);
 }
 
 static void uart_start(UART_T *uart, IRQn_Type irq, uint32_t baud)
@@ -231,7 +235,7 @@ int main(void)
     hub_init();
     uart_start(UART0, UART0_IRQn, PC_BAUD);
     uart_start(UART1, UART1_IRQn, BUS_BAUD);
-    uart_start(UART2, UART2_IRQn, BUS_BAUD);
+    uart_start(UART7, UART7_IRQn, BUS_BAUD);
     uart_start(UART3, UART3_IRQn, BUS_BAUD);
     uart_start(UART4, UART4_IRQn, BUS_BAUD);
     uart_start(UART5, UART5_IRQn, BUS_BAUD);
