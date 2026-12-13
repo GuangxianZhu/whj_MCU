@@ -330,17 +330,18 @@ class SimHub:
         return self.feed(b"")
 
     def hand_text(self) -> str:
-        """One line: torque and present position of every servo that is switched on."""
-        parts = []
+        """One short line: torque (ON / off / mix), then the present position of every servo
+        that is switched on, board by board (servo IDs in rising order)."""
+        parts, torque = [], set()
         for ch, board in enumerate(self.boards):
             if not (self.core.mask >> ch) & 1:
                 continue
-            servos = " ".join(
-                f"{m}={int.from_bytes(s.table[132:136], 'little', signed=True)}"
-                + ("" if s.table[64] else "(off)")
-                for m, s in sorted(board.servos.items()))
-            parts.append(f"b{ch}: {servos}")
-        return " | ".join(parts)
+            servos = [s for _, s in sorted(board.servos.items())]
+            torque.update(bool(s.table[64]) for s in servos)
+            parts.append(f"b{ch} " + " ".join(
+                str(int.from_bytes(s.table[132:136], "little", signed=True)) for s in servos))
+        state = "ON " if torque == {True} else "off" if torque == {False} else "mix"
+        return state + " | " + " | ".join(parts)
 
 
 def serve(host: str, port: int, hub: SimHub, delay_ms: float = 0.0,
@@ -425,6 +426,14 @@ def main() -> None:
                     help="do not print the servo positions when they change")
     args = ap.parse_args()
 
+    title = os.environ.get("M55SIM_TITLE")
+    if title and os.name == "nt":       # window title, when started by virtual_menu.py
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetConsoleTitleW(title)
+        except Exception:
+            pass
+
     hub = SimHub(mask=0x3F if args.all_boards else DEFAULT_MASK, phase=args.phase)
     for board in hub.boards:
         board.loopback = args.loopback
@@ -443,7 +452,8 @@ def main() -> None:
         print(time.strftime("[%H:%M:%S] ") + text, flush=True)
 
     if not args.quiet:
-        print("Servo positions (raw, 2048 = middle; '(off)' = torque off) are printed when they change:")
+        print("Servo positions are printed when they change (raw units, 2048 = middle),")
+        print("board by board, servo IDs in the order listed above. First column: torque ON / off.")
         show(hub.hand_text())
     try:
         serve(args.host, args.tcp, hub, args.delay_ms, show=None if args.quiet else show)

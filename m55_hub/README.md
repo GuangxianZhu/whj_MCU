@@ -15,7 +15,7 @@ PC ──USB──→ │ M55M1 ──UART×5──→ M7C × 5 ──→ 15 个
 
 | 文件夹 | 什么时候用 | 需要什么 | 做完得到什么 |
 |---|---|---|---|
-| [`0_virtual/`](0_virtual/README.md) | 现在，在家 | 只要一台电脑 | 把周一要敲的命令、要看的输出先练一遍 |
+| [`0_virtual/`](0_virtual/README.md) | 现在，在家 | 只要一台电脑 | 双击 `Start-Virtual.bat`，把周一要敲的命令、要看的输出先练一遍 |
 | [`1_phase1_pc_control/`](1_phase1_pc_control/README.md) | 周一、周二 | M55M1、M7C、杜邦线、手 | 第一阶段：电脑（orca_core）经 M55 控制手 |
 | [`2_phase2_buttons/`](2_phase2_buttons/README.md) | 第一阶段通过以后 | 同上 | 第二阶段：按 M55 板上的按键，手自己做动作 |
 
@@ -41,6 +41,8 @@ PC ──USB──→ │ M55M1 ──UART×5──→ M7C × 5 ──→ 15 个
 m55_hub/
 ├─ 0_virtual/                    假的 M55 + 假的 M7C + 假的舵机
 │   ├─ README.md                 在家照着做
+│   ├─ Start-Virtual.bat         双击：出菜单，选数字，不用敲命令
+│   ├─ virtual_menu.py           菜单本体（bat 启动的就是它）
 │   ├─ sim_hub.py                启动它 = 桌上多了一块“M55”
 │   ├─ dxl_sim.py                假 M7C、假舵机
 │   └─ tests/                    自动测试（固件的 C 代码和模拟器逐字节对比）
