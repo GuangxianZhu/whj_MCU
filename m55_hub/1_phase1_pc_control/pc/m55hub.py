@@ -18,6 +18,7 @@ What is in this file:
                      Any other port name behaves exactly as before.
 
 Port name:  ``m55:<board>@<device>``   e.g.  ``m55:0@COM7``
+            ``m55:0@auto``   find the M55M1 by itself (see ``find_hub``)
             ``m55:2@socket://127.0.0.1:7655``  (the simulator, sim_hub.py)
 
 Speed of the PC <-> M55M1 link: 115200 unless the environment variable
@@ -160,10 +161,72 @@ def _open_device(device: str, baud: int):
                               bytesize=serial.EIGHTBITS, timeout=0)
 
 
+AUTO = "auto"
+NUVOTON_USB_VID = 0x0416        # the Nu-Link debugger on the NuMaker board
+_found: Optional[str] = None    # what "auto" turned out to be, for this program run
+
+
+def _usb_serial_ports() -> list:
+    """Serial ports worth asking, most likely first. Only USB ones (a
+    Bluetooth port can hang for seconds when opened), Nuvoton ones first."""
+    from serial.tools import list_ports
+    ports = [p for p in list_ports.comports() if getattr(p, "vid", None) is not None]
+    ports.sort(key=lambda p: (p.vid != NUVOTON_USB_VID, str(p.device)))
+    return ports
+
+
+def _answers_as_hub(device: str, baud: int) -> bool:
+    try:
+        link = HubLink(device, baud)
+    except Exception:           # port busy, gone, not openable
+        return False
+    try:
+        time.sleep(0.05)
+        link.pump()
+        return link.hub_status(timeout=0.3) is not None
+    except Exception:
+        return False
+    finally:
+        link.close()
+
+
+def find_hub(baud: Optional[int] = None) -> str:
+    """The port the M55M1 hub is on.
+
+    Asks every USB serial port of this PC "are you the hub?" (one 11-byte
+    status request to board 0xF0, which only the hub firmware answers) and
+    returns the first that says yes. The environment variable ``M55HUB_PORT``
+    skips the search. The answer is remembered until the program ends.
+    """
+    global _found
+    forced = os.environ.get("M55HUB_PORT", "").strip()
+    if forced:
+        return forced
+    if _found:
+        return _found
+    asked = []
+    for port in _usb_serial_ports():
+        asked.append(str(port.device))
+        if _answers_as_hub(port.device, baud or hub_baud()):
+            _found = port.device
+            return _found
+    raise serial.SerialException(
+        "no M55M1 hub found. Asked: " + (", ".join(asked) or "no USB serial port on this PC")
+        + ". Check: USB cable in, firmware flashed, VCOM switches 1 and 2 ON, no other "
+          "program using the port, PC_BAUD in main.c = " + str(baud or hub_baud())
+        + ". Or name the port yourself, for example COM7.")
+
+
+def resolve_device(device: str, baud: Optional[int] = None) -> str:
+    """``"auto"`` -> the port found by ``find_hub``; anything else unchanged."""
+    return find_hub(baud) if device.strip().lower() == AUTO else device
+
+
 class HubLink:
     """The serial port to the M55M1 and the sorting of what comes back."""
 
     def __init__(self, device: str, baud: Optional[int] = None):
+        device = resolve_device(device, baud)
         self.device = device
         self.ser = _open_device(device, baud or hub_baud())
         self.lock = threading.RLock()
@@ -175,6 +238,7 @@ class HubLink:
     # -- sharing ---------------------------------------------------------------
     @classmethod
     def acquire(cls, device: str) -> "HubLink":
+        device = resolve_device(device)
         key = device.upper()
         with _links_lock:
             link = _links.get(key)

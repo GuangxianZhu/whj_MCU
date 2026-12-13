@@ -665,3 +665,118 @@ def test_single_file_firmware_is_up_to_date():
         assert f"#define HUB_VERSION        {phase + 1}u" in text
         assert text.count("int main(void)") == 1
         assert ("motion_poll" in text) == (phase == 2)
+
+
+# ------------------------------------------------------------------------------
+# 5. "auto": finding the port of the M55M1
+# ------------------------------------------------------------------------------
+
+class _FakePort:
+    def __init__(self, device, vid):
+        self.device, self.vid = device, vid
+
+
+def _free_tcp_port():
+    import socket
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
+
+
+def test_auto_finds_the_hub_among_other_ports(sim, monkeypatch):
+    from serial.tools import list_ports
+    hub, device = sim
+    silent = f"socket://127.0.0.1:{_free_tcp_port()}"            # nobody there
+    ports = [_FakePort("BLUETOOTH", None),                       # not USB: must not be opened
+             _FakePort(silent, 0x0403), _FakePort(device, 0x0416)]
+    monkeypatch.setattr(list_ports, "comports", lambda: ports)
+    monkeypatch.setattr(m55hub, "_found", None)
+    monkeypatch.delenv("M55HUB_PORT", raising=False)
+    assert [p.device for p in m55hub._usb_serial_ports()] == [device, silent]   # Nuvoton first
+    assert m55hub.find_hub() == device
+    assert m55hub.parse_port("m55:2@auto") == (2, "auto")
+    link = m55hub.HubLink("auto")
+    try:
+        assert link.device == device and link.hub_status()["version"] == 3
+        got = link.transact(0, make_packet(7, 1))
+        assert got and got[0][4] == 7
+    finally:
+        link.close()
+    channel = m55hub.HubChannel("m55:1@auto", 1000000)           # what DynamixelSDK opens
+    try:
+        channel.write(make_packet(6, 1))
+        import time
+        time.sleep(0.2)
+        assert channel.read(100)[4:5] == b"\x06"
+    finally:
+        channel.close()
+
+
+def test_auto_says_what_it_asked_when_nothing_answers(monkeypatch):
+    from serial.tools import list_ports
+    silent = f"socket://127.0.0.1:{_free_tcp_port()}"
+    monkeypatch.setattr(list_ports, "comports", lambda: [_FakePort(silent, 0x0403)])
+    monkeypatch.setattr(m55hub, "_found", None)
+    monkeypatch.delenv("M55HUB_PORT", raising=False)
+    with pytest.raises(Exception) as error:
+        m55hub.HubLink("auto")
+    assert "no M55M1 hub found" in str(error.value) and silent in str(error.value)
+    monkeypatch.setenv("M55HUB_PORT", "COM99")                   # the environment variable wins
+    assert m55hub.find_hub() == "COM99"
+
+
+def test_buses_file_ships_with_auto_ports():
+    text = open(os.path.join(ROOT, "1_phase1_pc_control", "pc", "buses_m55.yaml"),
+                encoding="utf-8").read()
+    live = [line for line in text.split("\n") if "port:" in line and not line.lstrip().startswith("#")]
+    assert len(live) == 5 and all(f'"m55:{n}@auto"' in line for n, line in enumerate(live))
+
+
+def test_tools_find_the_hub_without_a_port_argument(sim, monkeypatch):
+    hub, device = sim
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    env = dict(os.environ, M55HUB_PORT=device)
+    tool = os.path.join(ROOT, "1_phase1_pc_control", "pc", "hub_test.py")
+    out = subprocess.run([sys.executable, tool, "scan"], capture_output=True, text=True,
+                         timeout=60, env=env)
+    assert out.returncode == 0 and f"M55M1 found on {device}" in out.stdout
+    assert "[ OK ] scan: 15 servos found" in out.stdout
+    poses = os.path.join(ROOT, "2_phase2_buttons", "pc", "m55_poses.py")
+    out = subprocess.run([sys.executable, poses, "status"], capture_output=True, text=True,
+                         timeout=60, env=env)
+    assert out.returncode == 0 and "motion: idle" in out.stdout
+
+
+def test_setup_orca_switches_and_undoes_with_backups(tmp_path):
+    """setup_orca.py against a pretend orca_core that has the November files."""
+    package = tmp_path / "site" / "orca_core"
+    (package / "hardware").mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "hardware" / "multibus_client.py").write_text("# november version\n", encoding="utf-8")
+    hand = tmp_path / "hand"
+    hand.mkdir()
+    (hand / "config.yaml").write_text("port: multibus\n", encoding="utf-8")
+    (hand / "buses.yaml").write_text('buses:\n  index: {ids: [7, 8, 9], port: "COM5"}\n', encoding="utf-8")
+    tool = os.path.join(ROOT, "1_phase1_pc_control", "pc", "setup_orca.py")
+    env = dict(os.environ, PYTHONPATH=str(tmp_path / "site"))
+
+    def run(*args):
+        return subprocess.run([sys.executable, tool, str(hand / "config.yaml"), *args],
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    for _ in range(2):                                      # the second run changes nothing
+        out = run()
+        assert out.returncode == 0 and "[ OK ] done." in out.stdout, out.stdout + out.stderr
+        assert (package / "hardware" / "multibus_client.py.bak").read_text() == "# november version\n"
+        assert "m55hub begin" in (package / "hardware" / "multibus_client.py").read_text(encoding="utf-8")
+        assert (package / "hardware" / "m55hub.py").read_bytes() == \
+            open(os.path.join(ROOT, "1_phase1_pc_control", "pc", "m55hub.py"), "rb").read()
+        assert '"COM5"' in (hand / "buses_6com.yaml").read_text(encoding="utf-8")
+        assert "m55:0@auto" in (hand / "buses.yaml").read_text(encoding="utf-8")
+    out = run("--undo")
+    assert out.returncode == 0 and '"COM5"' in (hand / "buses.yaml").read_text(encoding="utf-8")
+    out = subprocess.run([sys.executable, tool, str(hand / "nope.yaml")], capture_output=True,
+                         text=True, env=env)
+    assert out.returncode == 1 and "STOP" in out.stdout

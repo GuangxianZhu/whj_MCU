@@ -18,8 +18,7 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py stop                       # stop stepping, servos hold
     python m55_poses.py torque-off                 # let the hand go limp
 
-``--port COM7`` names the M55M1; ``download <config.yaml>`` takes it from
-buses.yaml. The table lives in the M55M1's RAM: after a reset or power cycle
+The M55M1 is found by itself; ``--port COM7`` names it instead. The table lives in the M55M1's RAM: after a reset or power cycle
 of the M55M1, run ``download --from-file`` again (it takes a second).
 
 All messages are plain ASCII on purpose.
@@ -228,7 +227,7 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["download", "status", "play", "button", "stop", "torque-off"])
     ap.add_argument("arg", nargs="?", help="config.yaml (download), pose name (play), 0 or 1 (button)")
-    ap.add_argument("--port", help="COM port of the M55M1 (default: the one saved by download)")
+    ap.add_argument("--port", help="COM port of the M55M1 (default: find it)")
     ap.add_argument("--from-file", action="store_true",
                     help="download: send the table saved last time, without orca_core")
     ap.add_argument("--demo", action="store_true",
@@ -255,9 +254,7 @@ def main() -> int:
                 json.dump(table, handle, indent=1)
             print(f"Saved the table to {SAVED}")
 
-    device = args.port or (table or {}).get("device") or saved_device()
-    if not device:
-        return fail("which port is the M55M1 on? Add --port COM7")
+    device = args.port or (table or {}).get("device") or saved_device() or "auto"
     try:
         link = HubLink(device)
     except Exception as exc:
