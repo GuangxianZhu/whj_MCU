@@ -53,11 +53,19 @@ class Motion:
     STEP_MS, DEFAULT_MS, QUIET_MS, WAIT_PC_MS, READ_MS = 20, 1000, 20, 500, 50
     IDLE, WAIT_QUIET, READING, MOVING = 0, 1, 2, 3
     OK, ERR_NO_TABLE, ERR_PC_BUSY, ERR_NO_REPLY, ERR_BAD_CMD, ERR_BUSY = 0, 1, 2, 3, 4, 5
+    ERR_RANGE, ERR_MODE = 6, 7
+    TURN, WRAP_MARGIN = 4096, 512
     POSE_OPEN, POSE_GRASP, POSE_PINCH, POSE_NONE = 0, 1, 2, 0xFF
 
     def __init__(self, mask: int, send: Callable[[int, bytes], None]):
         self.mask, self.send = mask, send
         self.motors: List[tuple] = []           # (board, id, current)
+        self.modes: List[int] = []              # operating mode every servo must be in
+        self.limits: List[tuple] = []           # (low end, high end) of every motor
+        self.mode_read: List[int] = []
+        self.read_step = 0                      # 0 = reading modes, 1 = reading positions
+        self.torque = 0                         # value for the next torque write
+        self.shift: List[int] = []              # 0 or one turn up/down, worked out per move
         self.poses = {}                         # pose -> [positions]
         self.state, self.error = self.IDLE, self.OK
         self.current_pose = self.target_pose = self.POSE_NONE
@@ -77,8 +85,10 @@ class Motion:
         if addr == 102:
             return self.motors[i][2]
         if addr == 64:
-            return 0 if self.step < 0 else 1
-        start, target = self.start[i], self.poses[self.target_pose][i]
+            return self.torque
+        if self.step <= 0:
+            return self.start[i] & 0xFFFFFFFF   # stay where you are
+        start, target = self.start[i], self.poses[self.target_pose][i] + self.shift[i]
         num = (target - start) * self.step
         quotient = abs(num) // self.steps       # C division rounds toward zero
         return (start + (quotient if num >= 0 else -quotient)) & 0xFFFFFFFF
@@ -88,7 +98,7 @@ class Motion:
             params = addr.to_bytes(2, "little") + size.to_bytes(2, "little")
             found = False
             for i, (board, motor_id, current) in enumerate(self.motors):
-                if board != ch or (inst == 0x83 and addr == 102 and current == 0):
+                if board != ch:
                     continue
                 params += bytes([motor_id])
                 if inst == 0x83:
@@ -120,12 +130,18 @@ class Motion:
         if inst == 0xA0:
             if busy:
                 return self.ERR_BUSY
-            if n < 1 or p[0] > self.MAX_MOTORS or n != 1 + p[0] * 4:
+            if n < 1 or p[0] > self.MAX_MOTORS or n != 1 + p[0] * 13:
                 return self.ERR_BAD_CMD
-            rows = [(p[1 + i * 4], p[2 + i * 4], p[3 + i * 4] | (p[4 + i * 4] << 8))
-                    for i in range(p[0])]
-            if any(b >= NUM_BUS or not (self.mask >> b) & 1 for b, _, _ in rows):
-                return self.ERR_BAD_CMD
+            raw = [p[1 + i * 13:14 + i * 13] for i in range(p[0])]
+            rows = [(r[0], r[1], r[2] | (r[3] << 8)) for r in raw]
+            limits = [(int.from_bytes(r[5:9], "little", signed=True),
+                       int.from_bytes(r[9:13], "little", signed=True)) for r in raw]
+            for (board, _, current), (low, high) in zip(rows, limits):
+                if board >= NUM_BUS or not (self.mask >> board) & 1:
+                    return self.ERR_BAD_CMD     # that board is switched off
+                if current == 0 or low >= high:
+                    return self.ERR_BAD_CMD     # no force limit, or the ends are the wrong way round
+            self.modes, self.limits = [r[4] for r in raw], limits
             self.motors, self.poses, self.current_pose = rows, {}, self.POSE_NONE
             return self.OK
         if inst == 0xA1:
@@ -134,8 +150,12 @@ class Motion:
             count = len(self.motors)
             if n < 2 or p[0] >= self.MAX_POSES or count == 0 or p[1] != count or n != 2 + count * 4:
                 return self.ERR_BAD_CMD
-            self.poses[p[0]] = [int.from_bytes(p[2 + i * 4:6 + i * 4], "little", signed=True)
-                                for i in range(count)]
+            targets = [int.from_bytes(p[2 + i * 4:6 + i * 4], "little", signed=True)
+                       for i in range(count)]
+            if any(t < low - self.WRAP_MARGIN or t > high + self.WRAP_MARGIN
+                   for t, (low, high) in zip(targets, self.limits)):
+                return self.ERR_BAD_CMD         # far outside the calibrated range: a wrong table
+            self.poses[p[0]] = targets
             return self.OK
         if inst == 0xA2:
             if n != 3:
@@ -145,7 +165,7 @@ class Motion:
             self.state, self.current_pose = self.IDLE, self.POSE_NONE
             return self.OK
         if inst == 0xA4:
-            self.state, self.current_pose, self.step = self.IDLE, self.POSE_NONE, -1
+            self.state, self.current_pose, self.torque = self.IDLE, self.POSE_NONE, 0
             self._send_to_boards(0x83, 64, 1)
             return self.OK
         if inst == 0xA5:
@@ -160,12 +180,29 @@ class Motion:
         if self.state != self.READING or not crc_ok(packet) or len(packet) - 9 > 16:
             return True
         body = unstuff(packet[7:-2])
-        if len(body) != 6 or body[0] != 0x55:
+        if not body or body[0] != 0x55 or len(body) != (3 if self.read_step == 0 else 6):
             return True
         for i, (board, motor_id, _) in enumerate(self.motors):
             if board == ch and motor_id == packet[4]:
-                self.start[i] = int.from_bytes(body[2:6], "little", signed=True)
+                if self.read_step == 0:
+                    self.mode_read[i] = body[2]
+                else:
+                    self.start[i] = int.from_bytes(body[2:6], "little", signed=True)
                 self.got[i] = True
+        return True
+
+    def _work_out_shifts(self) -> bool:
+        """Whole-turn shift of every motor (orca_core's rule); False = out of range."""
+        self.shift = [0] * len(self.motors)
+        for i, (low, high) in enumerate(self.limits):
+            pos, shift = self.start[i], 0
+            if pos < low - self.WRAP_MARGIN:
+                shift = -self.TURN
+            elif pos > high + self.WRAP_MARGIN:
+                shift = self.TURN
+            if pos < low + shift - self.WRAP_MARGIN or pos > high + shift + self.WRAP_MARGIN:
+                return False
+            self.shift[i] = shift
         return True
 
     def poll(self, now: int) -> None:
@@ -173,13 +210,25 @@ class Motion:
             if not self.pc_seen or now - self.t_pc >= self.QUIET_MS:
                 self.got = [False] * len(self.motors)
                 self.start = self.start[:len(self.motors)] + [0] * (len(self.motors) - len(self.start))
-                self._send_to_boards(0x82, 132, 4)
+                self.mode_read = [0] * len(self.motors)
+                self.read_step = 0
+                self._send_to_boards(0x82, 11, 1)
                 self.state, self.t_state = self.READING, now
             elif now - self.t_state >= self.WAIT_PC_MS:
                 self.state, self.error = self.IDLE, self.ERR_PC_BUSY
         elif self.state == self.READING:
-            if all(self.got):
-                self.state, self.step, self.t_step = self.MOVING, -1, now
+            if all(self.got) and self.read_step == 0:
+                if self.mode_read != self.modes:
+                    self.state, self.error = self.IDLE, self.ERR_MODE
+                else:
+                    self.got = [False] * len(self.motors)
+                    self.read_step = 1
+                    self._send_to_boards(0x82, 132, 4)
+                    self.t_state = now
+            elif all(self.got) and not self._work_out_shifts():
+                self.state, self.error = self.IDLE, self.ERR_RANGE
+            elif all(self.got):
+                self.state, self.step, self.t_step = self.MOVING, -2, now
                 self._send_to_boards(0x83, 102, 2)
             elif now - self.t_state >= self.READ_MS:
                 self.state, self.error = self.IDLE, self.ERR_NO_REPLY
@@ -189,6 +238,7 @@ class Motion:
             self.t_step = now
             self.step += 1
             if self.step == 0:
+                self.torque = 1
                 self._send_to_boards(0x83, 64, 1)
             else:
                 self._send_to_boards(0x83, 116, 4)

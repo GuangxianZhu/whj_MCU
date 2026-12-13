@@ -212,3 +212,101 @@ def test_phase2_poses_worked_out_by_orca_core_are_played_by_the_hub(bench, tmp_p
         assert int.from_bytes(table_bytes[132:136], "little", signed=True) == want
         assert table_bytes[ADDR_TORQUE] == 1
     assert hub.boards[5].packets == 0
+
+
+def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench, tmp_path, monkeypatch):
+    """The safety case for running without a PC.
+
+    A servo forgets its turn count when it loses power, so the same shaft
+    angle can read 4096 higher or lower afterwards. orca_core notices that
+    each time it connects. Here the table is made once, the servos are then
+    "power cycled" into other turns, and a fresh orca_core session is asked
+    where it would send every motor for the grasp. A button press on the hub,
+    with the old table and no PC involved, must end in the same place with
+    the same force limit.
+    """
+    import time
+
+    import m55_poses
+    import m55hub as tools_m55hub
+
+    hub, make_config = bench
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    config = make_config(boards=5)
+    ids = [m for board in SIX_BOARDS for m in board]
+    with open(tmp_path / "calibration.yaml", "w", encoding="utf-8") as handle:
+        handle.write("calibrated: true\nmotor_limits:\n")
+        handle.writelines(f"  {m}: [2.0, 4.5]\n" for m in sorted(ids))
+        handle.write("joint_to_motor_ratios:\n")
+        handle.writelines(f"  {m}: 0.02\n" for m in sorted(ids))
+    monkeypatch.setattr(m55_poses, "SAVED", str(tmp_path / "saved.json"))
+
+    table = m55_poses.compute_table(config)             # made once, before the power cycle
+    link = tools_m55hub.HubLink(table["device"])
+    try:
+        assert m55_poses.send_table(link, table) == 0
+    finally:
+        link.close()
+
+    # Power cycle: torque off, force limit back to the servo's default, and
+    # some servos wake up one turn lower or higher than before.
+    turned = {7: -4096, 17: +4096, 4: -4096, 16: +4096, 12: -4096}
+    for board, motor_id, _ in table["motors"]:
+        servo = hub.boards[board].servos[motor_id].table
+        here = 2048 + turned.get(motor_id, 0)
+        servo[132:136] = servo[116:120] = here.to_bytes(4, "little", signed=True)
+        servo[ADDR_TORQUE] = 0
+        servo[102:104] = (1750).to_bytes(2, "little")
+
+    # What orca_core itself would do now.
+    hand = OrcaHand(config_path=config)
+    ok, message = hand.connect(interactive=False)
+    assert ok, message
+    try:
+        hand.init_joints(move_to_neutral=False)
+        joints = hand.pose_from_fractions(m55_poses.FRACTIONS["grasp"]).as_dict()
+        radians = hand._joint_to_motor_pos(joints)
+        orca_goal = {m: r / m55_poses.POS_SCALE for m, r in zip(hand.config.motor_ids, radians)
+                     if r is not None}
+        orca_turns = {m: round(off / m55_poses.POS_SCALE)
+                      for m, off in hand._wrap_offsets_dict.items()}
+    finally:
+        hand.disconnect()
+    on_boards = {m for _, m, _ in table["motors"]}
+    assert {m: t for m, t in orca_turns.items() if t and m in on_boards} == turned   # it saw the same turns
+    orca_current = {m: int.from_bytes(hub.boards[b].servos[m].table[102:104], "little")
+                    for b, m, _ in table["motors"]}
+
+    # Power cycle again, into the same turns; this time only the hub is there.
+    for board, motor_id, _ in table["motors"]:
+        servo = hub.boards[board].servos[motor_id].table
+        here = 2048 + turned.get(motor_id, 0)
+        servo[132:136] = servo[116:120] = here.to_bytes(4, "little", signed=True)
+        servo[ADDR_TORQUE] = 0
+        servo[102:104] = (1750).to_bytes(2, "little")
+    travelled = {}
+    link = tools_m55hub.HubLink(table["device"])
+    try:
+        assert link.command(tools_m55hub.CMD_BUTTON, bytes([0])) == 0
+        deadline = time.time() + 5
+        while time.time() < deadline and link.hub_status()["motion"]["state"] != "idle":
+            for board, motor_id, _ in table["motors"]:
+                servo = hub.boards[board].servos[motor_id].table
+                travelled.setdefault(motor_id, set()).add(
+                    int.from_bytes(servo[132:136], "little", signed=True))
+            time.sleep(0.01)
+        status = link.hub_status()["motion"]
+        assert status["error"] == 0 and status["pose"] == 1
+    finally:
+        link.close()
+
+    for board, motor_id, _ in table["motors"]:
+        servo = hub.boards[board].servos[motor_id].table
+        now = int.from_bytes(servo[132:136], "little", signed=True)
+        assert abs(now - orca_goal[motor_id]) <= 1, motor_id            # same place as orca_core
+        assert int.from_bytes(servo[102:104], "little") == orca_current[motor_id]   # same force limit
+        assert servo[ADDR_TORQUE] == 1
+        start = 2048 + turned.get(motor_id, 0)
+        low, high = min(start, now), max(start, now)
+        assert all(low <= p <= high for p in travelled[motor_id]), motor_id   # straight there, no detour
+    assert hub.boards[5].packets == 0

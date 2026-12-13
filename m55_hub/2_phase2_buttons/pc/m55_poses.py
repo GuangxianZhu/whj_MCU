@@ -42,6 +42,8 @@ from m55hub import (CMD_BUTTON, CMD_PLAY, CMD_SET_MOTORS, CMD_SET_POSE, CMD_STOP
 
 SAVED = os.path.join(HERE, "m55_poses_saved.json")
 POS_SCALE = 2.0 * math.pi / 4096           # radians per raw position unit
+WRAP_MARGIN = 512                          # 1/8 turn, same as MOTION_WRAP_MARGIN in motion.h
+ADDR_OPERATING_MODE = 11
 ADDR_GOAL_CURRENT = 102
 
 # Fraction of each joint's range, 0 = one end, 1 = the other. Same numbers as
@@ -70,6 +72,8 @@ FRACTIONS = {
 DEMO_BOARDS = [[7, 8, 9], [6, 17, 2], [5, 4, 3], [14, 15, 16], [13, 12, 11]]
 DEMO_TABLE = {
     "motors": [[board, motor_id, 300] for board, ids in enumerate(DEMO_BOARDS) for motor_id in ids],
+    "modes": [3] * 15,                      # what the pretend servos power up in
+    "limits": [[1900, 3200]] * 15,
     "poses": {"open": [2048] * 15, "grasp": [3000] * 15,
               "pinch": [2600] * 3 + [2048] * 9 + [2600] * 3, "neutral": [2200] * 15},
 }
@@ -85,10 +89,17 @@ def fail(message: str) -> int:
 # ------------------------------------------------------------------------------
 
 def compute_table(config_path: str) -> dict:
-    """Connect with orca_core, return ``{"device", "motors", "poses"}``.
+    """Connect with orca_core, return ``{"device", "motors", "modes", "limits", "poses"}``.
 
     ``motors`` is a list of ``[board, motor_id, goal_current_raw]``;
+    ``modes`` is the operating mode orca_core put every servo in;
+    ``limits`` is the calibrated ``[low end, high end]`` of every motor;
     ``poses`` maps pose name to raw goal positions in the same order.
+
+    Positions are the calibrated ones, without the whole-turn correction
+    orca_core works out each time it connects (a servo counts turns only
+    while it has power). The M55M1 works that correction out itself before
+    every move, from ``limits``, so the table stays right after a power cycle.
     """
     from orca_core import OrcaHand
     from orca_core.hardware import multibus_client as mb
@@ -129,12 +140,22 @@ def compute_table(config_path: str) -> dict:
             # angles (clamped to the joint range) -> motor angles.
             joints = hand.pose_from_fractions(fractions).as_dict()
             radians = hand._joint_to_motor_pos(joints)
-            raw[name] = [None if r is None else int(round(float(r) / POS_SCALE)) for r in radians]
+            # Take this connection's whole-turn correction out again.
+            turns = [float(hand._wrap_offsets_dict.get(motor_id, 0.0)) for motor_id in motor_ids]
+            raw[name] = [None if r is None else int(round((float(r) - turn) / POS_SCALE))
+                         for r, turn in zip(radians, turns)]
+        ends = []
+        for motor_id in motor_ids:
+            pair = hand.motor_limits_dict.get(motor_id)
+            ends.append(None if pair is None or pair[0] is None or pair[1] is None
+                        else [int(round(float(pair[0]) / POS_SCALE)),
+                              int(round(float(pair[1]) / POS_SCALE))])
     finally:
         hand.disconnect()
 
     keep = [i for i, motor_id in enumerate(motor_ids)
             if motor_id in board_of and motor_id not in absent
+            and ends[i] is not None
             and all(raw[name][i] is not None for name in raw)]
     left_out = [motor_ids[i] for i in range(len(motor_ids)) if i not in keep]
     if left_out:
@@ -143,26 +164,66 @@ def compute_table(config_path: str) -> dict:
     if not keep:
         raise SystemExit("STOP: no motor is usable.")
 
-    # Read back the Goal Current orca_core just wrote, so the M55M1 uses the same limit.
+    # Read back the Goal Current and the operating mode orca_core just wrote,
+    # so the M55M1 uses the same force limit and can check the mode before a move.
     device = devices.pop()
     link = HubLink(device)
-    motors = []
+    motors, modes = [], []
     try:
         time.sleep(0.2)
         for i in keep:
             motor_id, board = motor_ids[i], board_of[motor_ids[i]]
-            params = ADDR_GOAL_CURRENT.to_bytes(2, "little") + (2).to_bytes(2, "little")
-            got = link.transact(board, make_packet(motor_id, 0x02, params), timeout=0.1)
-            current = 0
-            if got and crc_ok(got[0]):
-                body = unstuff(got[0][7:-2])
-                if len(body) == 4:
-                    current = body[2] | (body[3] << 8)
+            current = read_register(link, board, motor_id, ADDR_GOAL_CURRENT, 2)
+            mode = read_register(link, board, motor_id, ADDR_OPERATING_MODE, 1)
+            if current is None or mode is None:
+                raise SystemExit(f"STOP: motor {motor_id} on board {board} did not answer when its "
+                                 f"force limit and control mode were read back. Nothing was downloaded.")
+            if current == 0:
+                raise SystemExit(f"STOP: motor {motor_id} has a force limit (Goal Current) of 0. "
+                                 f"Nothing was downloaded.")
             motors.append([board, motor_id, current])
+            modes.append(mode)
     finally:
         link.close()
-    return {"device": device, "motors": motors,
-            "poses": {name: [raw[name][i] for i in keep] for name in raw}}
+    table = {"device": device, "motors": motors, "modes": modes,
+             "limits": [ends[i] for i in keep],
+             "poses": {name: [raw[name][i] for i in keep] for name in raw}}
+    problem = check_table(table)
+    if problem:
+        raise SystemExit("STOP: " + problem + " Nothing was downloaded.")
+    return table
+
+
+def read_register(link: HubLink, board: int, motor_id: int, address: int, size: int):
+    """One Dynamixel read through the hub; None if the servo did not answer properly."""
+    params = address.to_bytes(2, "little") + size.to_bytes(2, "little")
+    for _ in range(3):
+        got = link.transact(board, make_packet(motor_id, 0x02, params), timeout=0.1)
+        if got and crc_ok(got[0]):
+            body = unstuff(got[0][7:-2])
+            if len(body) == 2 + size and body[0] == 0x55:
+                return int.from_bytes(body[2:], "little")
+    return None
+
+
+def check_table(table: dict) -> str:
+    """Empty string if the table makes sense, otherwise what is wrong with it.
+    The M55M1 refuses the same things; here the reason can be spelled out."""
+    count = len(table["motors"])
+    if not (len(table["modes"]) == len(table["limits"]) == count
+            and all(len(p) == count for p in table["poses"].values())):
+        return "the table is not complete (different number of motors in its parts)."
+    for i, ((board, motor_id, current), (low, high)) in enumerate(zip(table["motors"], table["limits"])):
+        if current <= 0:
+            return f"motor {motor_id} has no force limit."
+        if low >= high:
+            return (f"motor {motor_id}: calibrated low end {low} is not below its high end {high}. "
+                    f"Calibrate this hand again.")
+        for name, positions in table["poses"].items():
+            if not low - WRAP_MARGIN <= positions[i] <= high + WRAP_MARGIN:
+                return (f"motor {motor_id}: pose '{name}' wants position {positions[i]}, far outside "
+                        f"its calibrated range {low} .. {high}.")
+    return ""
 
 
 # ------------------------------------------------------------------------------
@@ -172,8 +233,10 @@ def compute_table(config_path: str) -> dict:
 def send_table(link: HubLink, table: dict) -> int:
     motors = table["motors"]
     params = bytes([len(motors)]) + b"".join(
-        bytes([board, motor_id]) + int(current).to_bytes(2, "little")
-        for board, motor_id, current in motors)
+        bytes([board, motor_id]) + int(current).to_bytes(2, "little") + bytes([mode])
+        + int(low).to_bytes(4, "little", signed=True) + int(high).to_bytes(4, "little", signed=True)
+        for (board, motor_id, current), mode, (low, high)
+        in zip(motors, table["modes"], table["limits"]))
     error = link.command(CMD_SET_MOTORS, params)
     if error != 0:
         return error
@@ -246,6 +309,12 @@ def main() -> int:
                 return fail(f"no saved table yet ({SAVED}). Run: download <config.yaml>")
             with open(SAVED, encoding="utf-8") as handle:
                 table = json.load(handle)
+            if "limits" not in table or "modes" not in table:
+                return fail(f"{SAVED} was saved by an older version of this script. "
+                            f"Run: download <config.yaml>")
+            problem = check_table(table)
+            if problem:
+                return fail(problem)
         else:
             if not args.arg:
                 return fail("give the path of your config.yaml: download <config.yaml>")
@@ -267,9 +336,12 @@ def main() -> int:
             if error != 0:
                 return fail("download refused: " + explain(error))
             print(f"Downloaded {len(table['motors'])} motors x {len(table['poses'])} poses.")
-            print("  board  motor  current   " + "  ".join(f"{n:>7}" for n in table["poses"]))
+            print("  board  motor  mode  current      low     high   "
+                  + "  ".join(f"{n:>7}" for n in table["poses"]))
             for i, (board, motor_id, current) in enumerate(table["motors"]):
-                print(f"  {board:5d}  {motor_id:5d}  {current:7d}   "
+                low, high = table["limits"][i]
+                print(f"  {board:5d}  {motor_id:5d}  {table['modes'][i]:4d}  {current:7d}  "
+                      f"{low:7d}  {high:7d}   "
                       + "  ".join(f"{table['poses'][n][i]:7d}" for n in table["poses"]))
             return 0 if print_status(link) else 1
         if args.what == "status":

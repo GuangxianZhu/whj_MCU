@@ -221,30 +221,6 @@ static void uart_start(UART_T *uart, IRQn_Type irq, uint32_t baud)
     NVIC_EnableIRQ(irq);
 }
 
-/* Call every loop. Returns 1 once per press of button n (0 = BTN0, 1 = BTN1).
- * A press counts when the pin has read low (pressed) 3 times in a row, 10 ms
- * apart; that filters out the bouncing of the contact. */
-static int button_pressed(uint8_t n, uint32_t now)
-{
-    static uint32_t t_sample[2];
-    static uint8_t  low_count[2];
-    uint32_t level;
-
-    if ((uint32_t)(now - t_sample[n]) < 10u) {
-        return 0;
-    }
-    t_sample[n] = now;
-    level = (n == 0u) ? PI11 : PH1;            /* 0 = pressed */
-    if (level != 0u) {
-        low_count[n] = 0;
-        return 0;
-    }
-    if (low_count[n] < 4u) {
-        low_count[n]++;
-    }
-    return low_count[n] == 3u;                  /* true exactly once per press */
-}
-
 int main(void)
 {
     uint32_t t_blink = 0, t_traffic = 0, seen = 0;
@@ -284,10 +260,12 @@ int main(void)
         hub_poll();
 
         now = s_ms;
-        if (button_pressed(0, now)) {
+        /* pressed = pin low. motion_button_sample() filters the bouncing and
+         * ignores a pin that is low from power-on. */
+        if (motion_button_sample(0, (uint8_t)(PI11 == 0u), now)) {
             (void)motion_button(0, now);
         }
-        if (button_pressed(1, now)) {
+        if (motion_button_sample(1, (uint8_t)(PH1 == 0u), now)) {
             (void)motion_button(1, now);
         }
 

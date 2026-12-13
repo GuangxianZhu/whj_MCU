@@ -51,7 +51,9 @@ MOTION_ERRORS = {0: "ok",
                  2: "the PC kept talking to the boards",
                  3: "a servo did not answer the position read; nothing was moved",
                  4: "bad command",
-                 5: "busy: a move is already running"}
+                 5: "busy: a move is already running",
+                 6: "a motor is outside its calibrated range; nothing was moved",
+                 7: "a servo is not in the control mode of the table; nothing was moved"}
 CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
 CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
 POSE_NUMBERS = {"open": 0, "grasp": 1, "pinch": 2, "neutral": 3}

@@ -1,9 +1,9 @@
 diff --git a/orca_core/hardware/m55hub.py b/orca_core/hardware/m55hub.py
 new file mode 100644
-index 0000000..d1fead6
+index 0000000..dc08ab0
 --- /dev/null
 +++ b/orca_core/hardware/m55hub.py
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,441 @@
 +"""PC side of the M55M1 6-way hub ("PC -> M55M1 -> 6 x KM1M7C -> servos").
 +
 +Frame format on the PC <-> M55M1 link, the same in both directions::
@@ -57,7 +57,9 @@ index 0000000..d1fead6
 +                 2: "the PC kept talking to the boards",
 +                 3: "a servo did not answer the position read; nothing was moved",
 +                 4: "bad command",
-+                 5: "busy: a move is already running"}
++                 5: "busy: a move is already running",
++                 6: "a motor is outside its calibrated range; nothing was moved",
++                 7: "a servo is not in the control mode of the table; nothing was moved"}
 +CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
 +CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
 +POSE_NUMBERS = {"open": 0, "grasp": 1, "pinch": 2, "neutral": 3}
