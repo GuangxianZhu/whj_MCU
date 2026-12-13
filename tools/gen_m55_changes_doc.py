@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Generate docs/新架构_M55M1/改了哪里_文件说明.md from the real source files.
+
+    python tools/gen_m55_changes_doc.py .
+
+Every "现在" code block is cut out of the file in this repository at run
+time, so the document cannot drift from the code. The "原文" blocks are
+short excerpts of the BSP sample SampleCode/StdDriver/UART_TxRxFunction/main.c
+(OpenNuvoton/M55M1BSP, Apache-2.0).
+"""
+import os
+import sys
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+FW = "firmware/m55_hub/M55_Hub6/"
+PC = "tools/m55hub/"
+
+
+def cut(path, start, end=None, lang=None, through=None):
+    """Lines of ``path`` from the first one containing ``start`` to the next
+    one containing ``end`` (both included), as a fenced code block. Without
+    ``end`` the block runs to the closing brace of the function."""
+    lines = open(os.path.join(ROOT, path), encoding="utf-8").read().split("\n")
+    a = next(i for i, line in enumerate(lines) if start in line)
+    if end is None:
+        # ``through``: keep going to the closing brace of that later function
+        c = a if through is None else next(i for i in range(a, len(lines)) if through in lines[i])
+        b = next(i for i in range(c, len(lines)) if lines[i] == "}")
+    else:
+        b = next(i for i in range(a, len(lines)) if end in lines[i])
+    lang = lang or ("c" if path.endswith((".c", ".h")) else "python")
+    return f"```{lang}\n" + "\n".join(lines[a:b + 1]) + "\n```"
+
+
+def orig(text):
+    return "```c\n" + text.strip("\n") + "\n```"
+
+
+DOC = []
+add = DOC.append
+
+add("""# 改了哪里：文件说明（原文 + 备注）
+
+日期：2026-12-13。这份文档由 `tools/gen_m55_changes_doc.py` 从仓库里的源文件直接截取生成，“现在”的代码和文件里的一字不差。
+
+## 0. 先看全貌
+
+```
+PC                                   M55M1                          M7C × 5（不改）
+┌───────────────────────┐   USB    ┌──────────────────────┐  UART  ┌──────────┐
+│ orca_core             │  虚拟串口 │ main.c  管硬件：      │ ─────→ │ 透传固件  │→ 舵机
+│  └ multibus_client.py │ ───────→ │   时钟 引脚 中断 LED  │ ←───── │（原样）   │
+│      （加了 10 行）    │ ←─────── │ hub.c   管分发：      │        └──────────┘
+│  └ m55hub.py（新）     │          │   看板号 转发 加板号   │
+└───────────────────────┘          └──────────────────────┘
+```
+
+| 文件 | 新增还是改动 | 对照的原文 | 在哪运行 |
+|---|---|---|---|
+| `firmware/m55_hub/M55_Hub6/main.c` | **改写** | BSP 例程 `SampleCode\\StdDriver\\UART_TxRxFunction\\main.c`（你那一路透传也是从它改的） | M55 |
+| `firmware/m55_hub/M55_Hub6/hub.c`、`hub.h`、`hub_port.h` | 新增 | 无 | M55 |
+| `firmware/m55_hub/M55_Hub6/Keil/` | 复制例程的工程，改 2 处 | 例程的 `Keil\\UART_TxRxFunction.uvprojx` | Keil |
+| `tools/orca/multibus/multibus_client.py` | **改动：加 10 行** | 11 月的版本 | PC |
+| `tools/m55hub/m55hub.py` | 新增 | 无 | PC |
+| `tools/m55hub/buses_m55.yaml` | 新增 | 11 月的 `buses.yaml` | PC |
+| `tools/m55hub/sim_hub.py`、`dxl_sim.py`、`hub_test.py` | 新增（只用于测试） | 无 | PC |
+
+**没有动的**：M7C 的固件、舵机的任何设置、orca_core 的其它文件（`hardware_hand.py` 还是 11 月加的那 3 处）、标定文件。
+
+## 1. 不用 bat，直接敲命令
+
+只需要 Python 和 pyserial。命令都在仓库的 `tools\\m55hub` 文件夹里运行。
+
+```bat
+pip install pyserial
+cd tools\\m55hub
+```
+
+**在家，没有硬件**：开两个命令行窗口。
+
+```bat
+rem 窗口 1：启动假的 M55（带假 M7C、假舵机），一直开着
+python sim_hub.py
+
+rem 窗口 2：对着它测试
+python hub_test.py --port socket://127.0.0.1:7655 all
+```
+
+回环测试：窗口 1 按 Ctrl+C 停掉，改成 `python sim_hub.py --loopback`，窗口 2 运行 `python hub_test.py --port socket://127.0.0.1:7655 loopback`。
+
+**周一，真板**（把 `COM7` 换成 M55 的 COM 号）：
+
+```bat
+python hub_test.py --port COM7 status
+python hub_test.py --port COM7 loopback
+python hub_test.py --port COM7 scan
+python hub_test.py --port COM7 stress
+```
+
+| 命令最后一个词 | 做什么 |
+|---|---|
+| `status` | 问 M55：你活着吗，转发了多少包 |
+| `loopback` | 每路 UART 的 TX、RX 用杜邦线短接，发出去的包应该原样回来 |
+| `scan` | 每块 M7C 后面有哪些舵机 ID 在回答 |
+| `stress` | 把所有舵机读 1000 轮，数失败次数 |
+| `all` | status + scan + stress |
+
+每条命令最后一行是 `RESULT: PASS` 或 `RESULT: FAIL`。
+
+## 2. M55 的 `main.c`：对照原例程逐段看
+
+原例程做的事：UART0 收到一个字符，在中断里打印出来，再发回去。
+现在做的事：UART0 接 PC，UART1–5 接 5 块 M7C，中断只负责把收到的字节存起来，分发交给 `hub.c`。
+
+### 2.1 时钟
+""")
+
+add("原文：\n\n" + orig("""
+    /* Switch SCLK clock source to APLL0 and Enable APLL0 220MHz clock */
+    CLK_SetBusClock(CLK_SCLKSEL_SCLKSEL_APLL0, CLK_APLLCTL_APLLSRC_HXT, FREQ_220MHZ);
+
+    /* Update System Core Clock */
+    SystemCoreClockUpdate();
+
+    /* Debug UART clock setting */
+    SetDebugUartCLK();
+"""))
+add("现在：\n\n" + cut(FW + "main.c", "The 24 MHz crystal (HXT) clocks", "CLK_EnableModuleClock(GPIOD_MODULE);"))
+add("""备注：
+- 系统时钟那一行和原文相同（220 MHz）。
+- 原文只给 UART0 一个串口开时钟（`SetDebugUartCLK()`）。现在每个用到的 UART 都要两行：`CLK_SetModuleClock` 选时钟来源，`CLK_EnableModuleClock` 打开时钟。外设不开时钟就不工作。
+- 时钟来源选 HXT（板上的 24 MHz 晶振）。24 MHz ÷ 24 正好是 1 Mbps，没有误差。
+- UART6 那两行包在 `#if (HUB_BUS_MASK & 0x20u)` 里：手腕关着的时候这两行不参加编译。
+- GPIOA–D 的时钟是给引脚和 LED 用的。
+
+### 2.2 引脚
+""")
+add("原文：\n\n" + orig("""
+    /* Set PB multi-function pins for Debug UART RXD and TXD */
+    SetDebugUartMFP();
+"""))
+add("现在：\n\n" + cut(FW + "main.c", "/* Pins. To move a UART", "GPIO_SetPullCtl(PA, BIT2, GPIO_PUSEL_PULL_UP);"))
+add("""备注：
+- 一个引脚可以当普通 IO，也可以当 UART、SPI 等，这叫“多功能引脚”。`SET_UART1_RXD_PB2()` 的意思是：把 PB2 这个脚设成 UART1 的接收脚。
+- 原文的 `SetDebugUartMFP()` 里面做的就是 `SET_UART0_RXD_PB12()` 和 `SET_UART0_TXD_PB13()`，现在直接写出来。
+- 要换脚，只改对应那一路的两行。能用的名字在 BSP 的 `Library\\StdDriver\\inc\\sys.h` 里。
+- 最后几行给每个 RX 脚加上拉。串口线空闲时是高电平；RX 脚什么都不接会悬空，随机跳变会被当成数据。加了上拉，没接线的那一路就安静。
+
+### 2.3 打开 UART、开中断
+""")
+add("原文：\n\n" + orig("""
+    /* Init Debug UART for printf */
+    InitDebugUart();                 /* 里面是 UART_Open(DEBUG_PORT, 115200); */
+    ...
+    /* Enable UART RDA and THRE interrupt */
+    NVIC_EnableIRQ(DEBUG_PORT_IRQn);
+    UART_EnableInt(DEBUG_PORT, (UART_INTEN_RDAIEN_Msk | UART_INTEN_THREIEN_Msk));
+"""))
+add("现在：\n\n" + cut(FW + "main.c", "static void uart_start(") + "\n\n调用它的地方：\n\n"
+    + cut(FW + "main.c", "    hub_init();", "#endif"))
+add("""备注：
+- 原文只开一个串口，现在把“打开一个串口”写成函数 `uart_start`，调用 6 次（手腕开了就是 7 次）。
+- 波特率由 `main.c` 开头的两个数决定：`PC_BAUD`（PC 这一段）和 `BUS_BAUD`（M7C 这一段），都是 1000000。
+- 原文开了两种中断：RDA（收到数据）和 THRE（可以发下一个字节）。现在：
+  - 保留 RDA，但改成硬件缓冲里攒够 8 个字节才中断一次（`RFITL_8BYTES`）。1 Mbps 时每个字节只有 10 微秒，每字节中断一次太频繁。
+  - 新加 RXTO（接收超时）：不满 8 个字节但线上已经安静了 40 个位的时间，也中断一次。这样一包的最后几个字节不会卡在缓冲里。
+  - 去掉 THRE：发送改成在主循环里直接写（`UART_Write`），不用中断。
+
+### 2.4 中断函数
+""")
+add("原文：\n\n" + orig("""
+NVT_ITCM void DEBUG_PORT_IRQHandler(void)
+{
+    UART_TEST_HANDLE();
+}
+
+void UART_TEST_HANDLE()
+{
+    uint8_t u8InChar = 0xFF;
+
+    if (UART_GET_INT_FLAG(DEBUG_PORT, UART_INTSTS_RDAINT_Msk))
+    {
+        printf("\\nInput:");
+        while (UART_IS_RX_READY(DEBUG_PORT))
+        {
+            u8InChar = UART_READ(DEBUG_PORT);
+            printf("%c ", u8InChar);
+            ...
+            if (g_u32comRbytes < RXBUFSIZE)
+            {
+                g_u8RecData[g_u32comRtail] = u8InChar;
+                g_u32comRtail = (g_u32comRtail == (RXBUFSIZE - 1)) ? 0 : (g_u32comRtail + 1);
+                g_u32comRbytes++;
+            }
+        }
+    }
+    ...
+}
+"""))
+add("现在：\n\n" + cut(FW + "main.c", "static void uart_rx_isr(", "#endif"))
+add("""备注：
+- 思路和原文一样：中断里把硬件缓冲读空，放进一个环形缓冲（数组 + 头尾两个下标，写到末尾绕回开头）。
+- 原文在中断里 `printf`，现在去掉了。原因有两个：`printf` 很慢，1 Mbps 下会丢字节；`printf` 输出走的就是 UART0，而 UART0 现在是 PC 通信口，打印的字会混进数据里。**这个程序里任何地方都不能用 `printf`。**
+- 原文 1 个串口 1 个缓冲。现在 7 个缓冲（`s_ring[0..5]` = 板 0–5，`s_ring[6]` = PC），7 个中断函数都调用同一个 `uart_rx_isr`，只是传进去的串口和缓冲不同。
+- 缓冲满了或硬件报溢出时，`lost` 加 1。这个数会在 `status` 里显示（`lost` 那一列），不是 0 就说明丢过字节。
+- 函数名 `UART1_IRQHandler` 这些是固定的：BSP 的启动文件里规定了“UART1 的中断来了就跳到叫这个名字的函数”。
+
+### 2.5 主循环
+""")
+add("原文：\n\n" + orig("""
+    while (g_bWait);          /* 什么都不做，等中断里收到字符 '0' */
+"""))
+add("现在：\n\n" + cut(FW + "main.c", "    while (1) {"))
+add("""备注：
+- 核心只有一行 `hub_poll();`：让 `hub.c` 把各个缓冲里的字节取出来处理。它不等待，没有数据就立刻返回，所以要放在 `while (1)` 里不停地调用。
+- 其余是两个灯：绿灯每 500 ms 翻转一次，表示程序在跑；有包经过时黄灯亮。灯是低电平点亮，所以 `PD6 = 0` 是亮。
+
+### 2.6 `hub.c` 向 `main.c` 要的 6 个函数
+
+`hub.c` 里没有任何硬件相关的代码。它需要收发字节时，调用下面这几个函数，由 `main.c` 提供：
+""")
+add(cut(FW + "main.c", "static int ring_get(", through="uint16_t hub_port_rx_lost("))
+add("""备注：
+- `..._getc` = 从环形缓冲取一个字节，没有就返回 -1。
+- `..._write` = 发送，直接用 BSP 的 `UART_Write`。
+- 这样分开的好处：`hub.c` 可以原封不动地在电脑上编译运行（`firmware/m55_hub/test/hub_host_test.c` 提供了一套假的这 6 个函数），所以分发逻辑在没有板子的情况下已经测过。
+
+## 3. `hub.c`：分发逻辑（全新）
+
+### 3.1 一帧长什么样
+
+```
+[板号] [FF FF FD 00] [ID] [长度低] [长度高] [……长度个字节，最后 2 个是 CRC……]
+  1       4 字节       1      1        1
+```
+
+板号后面就是一个原样的 Dynamixel 包。CRC 是校验码，用来发现传输中出错的字节。
+
+### 3.2 怎么从一串字节里切出一帧
+""")
+add(cut(FW + "hub.c", "/* Can the bytes held so far still be the start of a frame? */"))
+add("""备注：每来一个字节就问一次“到目前为止还像不像一帧的开头”。
+- PC 这一路（`has_ch` = 1）：第 1 个字节必须是合法板号（0–5 或 `F0`）。
+- 接着 4 个字节必须是 `FF FF FD 00`。
+- 收到长度字段后，长度必须在合理范围内。
+""")
+add(cut(FW + "hub.c", "static uint16_t parser_feed("))
+add("""备注：
+- 不像一帧开头时，丢掉最前面 1 个字节，再判断，直到像为止。丢掉的字节数记在 `junk` 里。所以中间插了噪声，或者只收到半包，M55 会自己找到下一包的开头。
+- 收够“帧头 + 长度字段说的字节数”就返回这一包的大小，表示一包齐了。
+
+### 3.3 PC 来的包怎么处理
+""")
+add(cut(FW + "hub.c", "uint8_t ch = s_pc.buf[0];", "            s_pc.n = 0;"))
+add("""备注：一包齐了以后，按顺序判断：
+1. CRC 不对：不转发，`pc_bad_crc` 加 1。
+2. 板号是 `F0`：这是问 M55 自己的，回答版本号和计数（`answer_self`）。
+3. 板号对应的板是开着的：**去掉板号，把包原样从那一路 UART 发出去**。这一句 `hub_port_bus_write(ch, pkt, total);` 就是“分发”。
+4. 板关着（手腕）：丢掉。
+
+### 3.4 M7C 回来的包怎么处理
+""")
+add(cut(FW + "hub.c", "            uint8_t head = ch;", "            p->n = 0;"))
+add("""备注：从第 `ch` 路 UART 收齐一包，**先发 1 个字节的板号，再发这一包**给 PC。这就是“回包带板号”。CRC 不对的包也照样转给 PC（让 PC 的 SDK 自己判断），只是 `bad_crc` 加 1。
+
+### 3.5 半包超时
+""")
+add(cut(FW + "hub.c", "/* Drop a half-received packet when the sender has gone quiet. */"))
+add("""备注：收了半包以后 5 ms 没有新字节，就把这半包丢掉。否则下一包的开头会被接在这半包后面。
+
+### 3.6 总循环
+""")
+add(cut(FW + "hub.c", "void hub_poll(void)"))
+add("""备注：先处理 PC 来的，再依次处理开着的每一路。`(HUB_BUS_MASK >> ch) & 1u` 的意思是：取掩码的第 `ch` 位，1 = 这块板开着。
+
+## 4. `hub.h` 里的开关
+""")
+add(cut(FW + "hub.h", "#define HUB_VERSION", "#define HUB_GAP_MS"))
+add("""备注：
+- `HUB_BUS_MASK` 是一个 6 位的二进制数，每一位管一块板。`0x1F` = 二进制 `011111` = 板 0–4 开、板 5 关。`0x3F` = `111111` = 全开。
+- 以后启用手腕：这里改成 `0x3F`，重新编译烧录；`buses.yaml` 里去掉 `wrist_cmc` 那行的 `#`。
+
+## 5. Keil 工程改了什么
+
+`M55_Hub6.uvprojx` 是例程的 `UART_TxRxFunction.uvprojx` 复制过来的，只改了 2 处：
+
+1. 文件里所有的 `UART_TxRxFunction` 换成 `M55_Hub6`（工程名、输出文件名）。
+2. User 组里在 `main.c` 后面加了一个文件：
+
+```xml
+            <File>
+              <FileName>hub.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\\hub.c</FilePath>
+            </File>
+```
+
+芯片型号、编译选项、库文件（`clk.c`、`sys.c`、`gpio.c`、`uart.c`、`retarget.c`）、烧录设置都和例程一样。工程里的库路径是 `..\\..\\..\\..\\Library\\...`，所以 `M55_Hub6` 文件夹必须和 `UART_TxRxFunction` 并排放在 `SampleCode\\StdDriver\\` 下面。
+
+## 6. PC 端 `multibus_client.py`：唯一被改的旧文件
+
+在开头的 `logger = logging.getLogger(__name__)` 后面加了这 10 行，别的地方没有动：
+""")
+add(cut("tools/orca/multibus/multibus_client.py", "# --- m55hub begin ---", "# --- m55hub end ---"))
+add("""备注：
+- 意思是：如果旁边有 `m55hub.py`，就导入它并调用 `install()`；没有就什么也不做。
+- 所以不放 `m55hub.py` 时，行为和 11 月的版本完全一样，原来 6 个 COM 口的用法不受影响。
+
+## 7. PC 端 `m55hub.py`：把一块板变成一个“虚拟串口”
+
+官方的 DynamixelSDK 只会对着一个串口收发。现在 5 块板共用一个 COM 口，所以在中间加一层：SDK 以为自己打开了 5 个串口，实际上都走同一个 COM，发的时候加板号，收的时候按板号分开。
+
+端口名的写法：
+""")
+add(cut(PC + "m55hub.py", "def parse_port(", "    return ch, device.strip()"))
+add("""备注：`m55:3@COM7` = M55 在 COM7 上，要找的是板 3。
+
+发和收：
+""")
+add(cut(PC + "m55hub.py", "    def write(self, data) -> int:", "        return self._link.available(self.channel)"))
+add("""备注：
+- `write`：SDK 写进来的字节先切成完整的包，每包前面加上这块板的板号，再从真正的串口发出去（`self._link.send`）。
+- `read` / `in_waiting`：只给出属于这块板的应答。
+
+按板号分开的地方：
+""")
+add(cut(PC + "m55hub.py", "    def pump(self) -> None:", "                    self._rx[ch] += packet"))
+add("""备注：从真正的串口读出所有字节，用和 `hub.c` 相同的规则切成帧，按帧头的板号放进各自的缓冲 `self._rx[ch]`。
+
+接到 SDK 上的地方：
+""")
+add(cut(PC + "m55hub.py", "def install() -> None:", "    serial.Serial = Serial"))
+add("""备注：SDK 打开串口时调用的是 `serial.Serial(端口名)`。`install()` 之后，端口名以 `m55:` 开头的走上面的虚拟串口，其它端口名（`COM5` 这种）走原来的真串口，完全不受影响。
+
+## 8. 关掉手腕涉及的 4 处
+
+| 文件 | 位置 | 内容 |
+|---|---|---|
+| `hub.h` | `HUB_BUS_MASK` | `0x1F`，板 5 关 |
+| `hub.c` | `poll_pc`、`hub_poll` | 发给板 5 的包丢掉；不读板 5 的 UART |
+| `main.c` | 4 处 `#if (HUB_BUS_MASK & 0x20u)` | 手腕关着时不开 UART6 的时钟、引脚、中断 |
+| `buses_m55.yaml` | `wrist_cmc` 那一行 | 用 `#` 注释掉 |
+
+`buses_m55.yaml` 现在的内容：
+""")
+add(cut(PC + "buses_m55.yaml", "buses:", "# wrist_cmc:", lang="yaml"))
+add("""
+orca_core 启动时会提示 1 号（手腕）和 10 号（拇指根部，和手腕在同一块板上）电机没有应答，并把它们排除，其余 15 个正常工作。
+""")
+
+out = os.path.join(ROOT, "docs", "新架构_M55M1", "改了哪里_文件说明.md")
+with open(out, "w", encoding="utf-8", newline="\n") as handle:
+    handle.write("\n\n".join(part.strip("\n") for part in DOC) + "\n")
+print("wrote", out)
