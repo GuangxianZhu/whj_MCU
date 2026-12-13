@@ -135,7 +135,7 @@ def main() -> int:
     ap.add_argument("--port", required=True,
                     help="COM port of the M55M1, or socket://127.0.0.1:7655 for the simulator")
     ap.add_argument("--baud", type=int, default=None,
-                    help="speed of the PC link (default 1000000, must equal PC_BAUD in main.c)")
+                    help="speed of the PC link (default 115200, must equal PC_BAUD in main.c)")
     ap.add_argument("--rounds", type=int, default=None)
     ap.add_argument("--max-id", type=int, default=17)
     ap.add_argument("what", choices=["status", "loopback", "scan", "stress", "all"])

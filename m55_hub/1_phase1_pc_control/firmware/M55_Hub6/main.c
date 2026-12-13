@@ -31,7 +31,7 @@
 #include "hub_port.h"
 
 /* ---- settings you may need to change ----------------------------------- */
-#define PC_BAUD     1000000u    /* PC link. Same as M55HUB_BAUD on the PC (default 1000000). */
+#define PC_BAUD     115200u     /* PC link. Same as M55HUB_BAUD on the PC (default 115200).  */
 #define BUS_BAUD    1000000u    /* M55M1 <-> KM1M7C. Same as the KM1M7C PC-side UART.        */
 /* ------------------------------------------------------------------------ */
 
@@ -147,7 +147,8 @@ static void SYS_Init(void)
     CLK_SetBusClock(CLK_SCLKSEL_SCLKSEL_APLL0, CLK_APLLCTL_APLLSRC_HXT, FREQ_220MHZ);
     SystemCoreClockUpdate();
 
-    /* All 7 UARTs run from the 24 MHz crystal: 24 MHz / 24 = exactly 1 Mbps. */
+    /* All 7 UARTs run from the 24 MHz crystal: 24 MHz / 24 = exactly 1 Mbps
+     * for the boards; 115200 for the PC link comes out 0.16 % fast, well within tolerance. */
     CLK_SetModuleClock(UART0_MODULE, CLK_UARTSEL0_UART0SEL_HXT, CLK_UARTDIV0_UART0DIV(1));
     CLK_SetModuleClock(UART1_MODULE, CLK_UARTSEL0_UART1SEL_HXT, CLK_UARTDIV0_UART1DIV(1));
     CLK_SetModuleClock(UART2_MODULE, CLK_UARTSEL0_UART2SEL_HXT, CLK_UARTDIV0_UART2DIV(1));

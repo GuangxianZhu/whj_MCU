@@ -1,9 +1,9 @@
 diff --git a/orca_core/hardware/m55hub.py b/orca_core/hardware/m55hub.py
 new file mode 100644
-index 0000000..8ea4095
+index 0000000..2102ba3
 --- /dev/null
 +++ b/orca_core/hardware/m55hub.py
-@@ -0,0 +1,374 @@
+@@ -0,0 +1,375 @@
 +"""PC side of the M55M1 6-way hub ("PC -> M55M1 -> 6 x KM1M7C -> servos").
 +
 +Frame format on the PC <-> M55M1 link, the same in both directions::
@@ -26,8 +26,9 @@ index 0000000..8ea4095
 +Port name:  ``m55:<board>@<device>``   e.g.  ``m55:0@COM7``
 +            ``m55:2@socket://127.0.0.1:7655``  (the simulator, sim_hub.py)
 +
-+Speed of the PC <-> M55M1 link: 1000000 unless the environment variable
++Speed of the PC <-> M55M1 link: 115200 unless the environment variable
 +``M55HUB_BAUD`` says otherwise. It must match ``PC_BAUD`` in the firmware.
++(The servo side, M55M1 <-> KM1M7C <-> servos, is 1 Mbps and is not set here.)
 +
 +Only needs pyserial. All messages are plain ASCII on purpose.
 +"""
@@ -46,7 +47,7 @@ index 0000000..8ea4095
 +HDR_LEN = 7
 +MAGIC = b"\xff\xff\xfd\x00"
 +PORT_PREFIX = "m55:"
-+DEFAULT_BAUD = 1000000
++DEFAULT_BAUD = 115200
 +
 +
 +MOTION_STATES = {0: "idle", 1: "waiting for the PC to go quiet", 2: "reading positions", 3: "moving"}

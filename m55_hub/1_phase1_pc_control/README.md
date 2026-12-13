@@ -57,28 +57,6 @@ PC ──USB──→ M55 ──UART──→ M7C ──→ 舵机
 
 ## 周一联调清单
 
-### 每一步需要的硬件
-
-```
-A B   PC ──USB── M55                                        （排针上什么都不接）
-C     PC ──USB── M55 ⟲ 5 根杜邦线把 5 路的 TX、RX 各自短接     （不接 M7C）
-D     PC ──USB── M55 ──3 根线── M7C × 1 ── 3 个舵机           （舵机电源开）
-E F   PC ──USB── M55 ──15 根线── M7C × 5 ── 15 个舵机（整只手） （舵机电源开）
-```
-
-| 步骤 | PC | M55M1 + USB 线 | 杜邦线 | M7C（含转接电路） | 舵机 | 舵机电源 | PC 上的软件 |
-|---|---|---|---|---|---|---|---|
-| A 烧固件 | ✔ | ✔ | — | — | — | — | Keil、M55M1 BSP |
-| B status | ✔ | ✔ | — | — | — | — | Python + pyserial |
-| C loopback | ✔ | ✔ | 5 根（短接用） | — | — | — | 同上 |
-| D 接 1 块 | ✔ | ✔ | 3 根 | 1 块（周五已通的那块） | 它后面的 3 个 | ✔ | 同上 |
-| E 接 5 块 | ✔ | ✔ | 15 根 | 5 块 | 15 个（整只手，手腕除外） | ✔ | 同上 |
-| F orca_core | ✔ | ✔ | 15 根 | 5 块 | 15 个 | ✔ | orca_core 环境 + `config.yaml`、标定文件 |
-
-要带齐的东西：PC、NuMaker-M55M1、USB 线 1 根、杜邦线 15 根以上、M7C 5 块（各带转接电路）、手（15 个舵机）、舵机电源。手腕那块 M7C 和 1、10 号舵机这一阶段用不到。
-
-M7C 和舵机怎么供电，照周五那一路的接法，每块都一样。
-
 每一步通过再做下一步。命令都在 `m55_hub\1_phase1_pc_control\pc` 里敲，`COM7` 换成 M55 的 COM 号。
 
 ```bat
@@ -108,13 +86,16 @@ python hub_test.py --port COM7 status
 
 通过：`[ OK ] status: hub firmware version 2, boards switched on: [0, 1, 2, 3, 4]`。
 
-不过时：最可能是调试器的虚拟串口不支持 1 Mbps。把 `main.c` 里的 `PC_BAUD` 改成 `115200` 重新烧，以后每条 `hub_test.py` 命令都加 `--baud 115200`：
+不过时：COM 号对不对；VCOM 拨码开关；有没有别的程序占着这个口。
 
-```bat
-python hub_test.py --port COM7 --baud 115200 status
-```
+两段的速度：
 
-115200 能通就先用它往下做，并告诉我。
+| 哪一段 | 速度 | 在哪设 |
+|---|---|---|
+| PC ↔ M55（调试器的虚拟串口） | 115200 | `main.c` 的 `PC_BAUD`；PC 端默认也是 115200 |
+| M55 ↔ M7C ↔ 舵机 | 1 Mbps | `main.c` 的 `BUS_BAUD`；`buses.yaml` 的 `baudrate` |
+
+115200 下，5 块板 15 个舵机读一轮加写一轮大约 50 ms（每秒 20 次左右），张开闭合够用。想更快，见本页后面的“PC 这一段提速到 1 Mbps”。
 
 ### C. 杜邦线回环：5 路 UART 的引脚对不对（不接 M7C）
 
@@ -179,7 +160,15 @@ python hub_test.py --port COM7 scan
 
 orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，这是预期的（手腕那块板关着）。
 
-B 里如果改用了 115200，运行 orca 命令前先执行 `set M55HUB_BAUD=115200`。
+`buses.yaml` 里的 `baudrate: 1000000` 是舵机那一段的速度，不要改。PC ↔ M55 这一段的 115200 不用在 orca_core 里设。
+
+## PC 这一段提速到 1 Mbps（可选，第一阶段通过以后再试）
+
+1. `main.c` 里 `PC_BAUD` 改成 `1000000u`，重新编译烧录。
+2. `python hub_test.py --port COM7 --baud 1000000 status`。通过就说明调试器的虚拟串口支持 1 Mbps；再跑一次 `stress`，`failed reads 0` 才算能用。
+3. 之后运行 orca_core 或 `m55_poses.py` 之前先执行 `set M55HUB_BAUD=1000000`，`hub_test.py` 每次加 `--baud 1000000`。
+
+不通就把 `PC_BAUD` 改回 `115200u`。
 
 ## 以后启用手腕那一路（板 5）
 
