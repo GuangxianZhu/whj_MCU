@@ -609,3 +609,34 @@ def test_real_board_test_tool_passes_on_both_phases():
             stop.set()
             thread.join(5)
         assert out.returncode == 0 and "RESULT: PASS" in out.stdout, out.stdout
+
+
+def test_virtual_menu_runs_both_phases_and_cleans_up():
+    """Start-Virtual.bat only sets Python up and starts this menu."""
+    import socket
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    menu = os.path.join(ROOT, "0_virtual", "virtual_menu.py")
+    out = subprocess.run([sys.executable, menu, "--tcp", str(port)],
+                         input="2\n6\n5\n6\n7\nA\n2\nC\n8\nN\n4\nx\nQ\n",
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stdout + out.stderr
+    text = out.stdout
+    assert "[ OK ] scan: 15 servos found" in text
+    assert "STOP: no table" in text                       # BTN0 before the download
+    assert "Downloaded 15 motors x 4 poses." in text
+    assert "hand is at: grasp" in text and "hand is at: pinch" in text
+    assert "board 3 (UART4): nothing answers" in text     # A
+    assert "firmware has no motion player" in text        # C
+    assert "[ OK ] loopback, 5 boards at the same time" in text
+    assert "Type one of" in text
+    with pytest.raises(OSError):                          # the simulator is gone again
+        socket.create_connection(("127.0.0.1", port), timeout=0.5)
+
+
+def test_start_virtual_bat_is_plain_ascii_with_crlf():
+    data = open(os.path.join(ROOT, "0_virtual", "Start-Virtual.bat"), "rb").read()
+    data.decode("ascii")
+    assert b"\n" not in data.replace(b"\r\n", b"") and b"virtual_menu.py" in data
