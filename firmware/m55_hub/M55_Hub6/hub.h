@@ -20,8 +20,16 @@
 
 #include <stdint.h>
 
-#define HUB_VERSION        1u
+#define HUB_VERSION        2u
 #define HUB_NUM_BUS        6u      /* boards 0..5                               */
+
+/* Which boards are in use: bit n = board n. A packet for a board that is
+ * switched off is dropped, and nothing is read from that board's UART.
+ *   0x1F = boards 0..4 (board 5 = wrist is developed separately, off for now)
+ *   0x3F = all six                                                         */
+#ifndef HUB_BUS_MASK
+#define HUB_BUS_MASK       0x1Fu
+#endif
 #define HUB_CH_SELF        0xF0u   /* board number that means "the hub itself" */
 #define HUB_MAX_PACKET     320u    /* longest Dynamixel packet, header to CRC  */
 #define HUB_GAP_MS         5u      /* a half-received packet older than this is dropped */

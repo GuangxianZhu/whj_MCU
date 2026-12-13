@@ -15,32 +15,37 @@ import argparse
 import sys
 import time
 
-from m55hub import NUM_BUS, HubLink, crc_ok, hub_baud, make_packet, unstuff
+from m55hub import HubLink, crc_ok, hub_baud, make_packet, unstuff
 
 PING, SYNC_READ = 0x01, 0x82
 ADDR_PRESENT_POS = 132
 
 
-def do_status(link: HubLink) -> bool:
+def do_status(link: HubLink):
+    """Prints the status; returns the list of boards switched on, or None."""
     st = link.hub_status()
     if st is None:
         print("[FAIL] status: the M55M1 did not answer.")
         print("       Check: right COM port? firmware flashed? PC_BAUD in main.c ="
               f" {hub_baud()}? VCOM switches 1 and 2 ON? other program using the port?")
-        return False
-    print(f"[ OK ] status: hub firmware version {st['version']}, {st['boards']} boards")
+        return None
+    print(f"[ OK ] status: hub firmware version {st['version']}, "
+          f"boards switched on: {st['enabled']}")
     print(f"       from PC: junk bytes {st['pc_junk']}, bad CRC {st['pc_bad_crc']}")
     print("       board  to_board  to_PC  junk  bad_crc  lost")
     for ch, b in enumerate(st["bus"]):
+        if ch not in st["enabled"]:
+            print(f"         {ch}    (switched off in the firmware, HUB_BUS_MASK in hub.h)")
+            continue
         print(f"         {ch}    {b['to_bus']:7d} {b['to_pc']:6d} {b['junk']:5d} "
               f"{b['bad_crc']:8d} {b['lost']:5d}")
-    return True
+    return st["enabled"]
 
 
-def do_loopback(link: HubLink, rounds: int) -> bool:
+def do_loopback(link: HubLink, boards, rounds: int) -> bool:
     """TX wired to RX on each UART: what goes out must come back unchanged."""
     all_ok = True
-    for ch in range(NUM_BUS):
+    for ch in boards:
         bad = 0
         packets = [make_packet(ch + 1, PING),
                    make_packet(0xFE, 0x83, bytes(range(200)))]      # a long one
@@ -56,25 +61,25 @@ def do_loopback(link: HubLink, rounds: int) -> bool:
         if bad == rounds:
             print(f"       Nothing came back: is UART{ch + 1} TX wired to UART{ch + 1} RX?")
     # all six at once: answers must not get mixed up
-    for ch in range(NUM_BUS):
+    for ch in boards:
         link.clear(ch)
-    for ch in range(NUM_BUS):
+    for ch in boards:
         link.send(ch, make_packet(ch + 10, PING))
     time.sleep(0.1)
-    mixed = [ch for ch in range(NUM_BUS)
+    mixed = [ch for ch in boards
              if link.take(ch, 4096) != make_packet(ch + 10, PING)]
     ok = not mixed
     all_ok &= ok
-    print(f"[{' OK ' if ok else 'FAIL'}] loopback, 6 boards at the same time"
+    print(f"[{' OK ' if ok else 'FAIL'}] loopback, {len(boards)} boards at the same time"
           + ("" if ok else f": wrong on boards {mixed}"))
     return all_ok
 
 
-def do_scan(link: HubLink, max_id: int):
+def do_scan(link: HubLink, boards, max_id: int):
     """Ping every ID on every board; returns {board: [ids]}."""
     found = {}
     print("scan: asking every board for servo IDs 0..%d" % max_id)
-    for ch in range(NUM_BUS):
+    for ch in boards:
         ids = []
         for motor_id in range(max_id + 1):
             got = link.transact(ch, make_packet(motor_id, PING), timeout=0.02)
@@ -145,16 +150,16 @@ def main() -> int:
     link.pump()
     ok = True
     try:
-        if args.what in ("status", "all"):
-            ok &= do_status(link)
-        if args.what == "loopback":
-            ok &= do_status(link) and do_loopback(link, args.rounds or 100)
-        if args.what in ("scan", "stress", "all") and ok:
-            found = do_scan(link, args.max_id)
+        boards = do_status(link)
+        ok = boards is not None
+        if ok and args.what == "loopback":
+            ok &= do_loopback(link, boards, args.rounds or 100)
+        if ok and args.what in ("scan", "stress", "all"):
+            found = do_scan(link, boards, args.max_id)
             ok &= any(found.values())
             if args.what in ("stress", "all") and ok:
                 ok &= do_stress(link, found, args.rounds or 1000)
-        if args.what != "status":
+        if ok and args.what != "status":
             do_status(link)
     finally:
         link.close()

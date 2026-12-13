@@ -250,6 +250,10 @@ class HubLink:
             status["bus"].append({"to_bus": u16(at), "to_pc": u16(at + 2),
                                   "junk": u16(at + 4), "bad_crc": u16(at + 6),
                                   "lost": u16(at + 8)})
+        at = 6 + p[1] * 10
+        # version 2 and later: which boards are switched on in the firmware
+        status["mask"] = p[at] if len(p) > at else (1 << p[1]) - 1
+        status["enabled"] = [ch for ch in range(p[1]) if (status["mask"] >> ch) & 1]
         return status
 
 

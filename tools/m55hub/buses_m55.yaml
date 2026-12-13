@@ -1,4 +1,4 @@
-# 6 块 M7C 接在一块 M55M1 后面时的路由表。
+# M7C 接在一块 M55M1 后面时的路由表。现在 5 块，手腕那块（板 5）先关着。
 # 用法：复制到你用的 config.yaml 的同一个文件夹，改名为 buses.yaml，
 #       把下面 6 处 COM7 换成 M55M1 的 COM 号。config.yaml 里写 port: multibus。
 #
@@ -17,6 +17,8 @@ buses:
   ring:      {ids: [5, 4, 3],    port: "m55:2@COM7"}   # 无名指    UART3
   pinky:     {ids: [14, 15, 16], port: "m55:3@COM7"}   # 小指      UART4
   thumb:     {ids: [13, 12, 11], port: "m55:4@COM7"}   # 拇指 3 个 UART5
-  wrist_cmc: {ids: [1, 10],      port: "m55:5@COM7"}   # 手腕 + 拇指 CMC  UART6
+  # 手腕那块板另外开发，先注释掉。启用时：去掉下一行开头的 #，
+  # 并把固件 hub.h 里的 HUB_BUS_MASK 从 0x1F 改成 0x3F 重新烧。
+  # wrist_cmc: {ids: [1, 10],      port: "m55:5@COM7"}   # 手腕 + 拇指 CMC  UART6
 
 # 在家用模拟器试（Start-M55Hub-Test.bat 选 3 以后）：把 COM7 换成 socket://127.0.0.1:7655

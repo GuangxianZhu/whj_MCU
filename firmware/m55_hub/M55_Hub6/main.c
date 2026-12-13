@@ -7,10 +7,14 @@
  *   board 2           <-->  UART3   D2  = PC9  RX   D3  = PC10 TX
  *   board 3           <-->  UART4   D13 = PA2  RX   D10 = PA3  TX
  *   board 4           <-->  UART5   D6  = PB4  RX   D7  = PB5  TX
- *   board 5           <-->  UART6   D4  = PC11 RX   D5  = PC12 TX
+ *   board 5           <-->  UART6   D4  = PC11 RX   D5  = PC12 TX   (OFF for now)
  *   (Dx / Ax = the Arduino UNO header of the NuMaker-M55M1.)
  *
  *   Rule to remember: board number n  =  UART(n + 1).
+ *
+ *   Board 5 (wrist) is developed separately and is switched off: HUB_BUS_MASK
+ *   in hub.h is 0x1F. To switch it on later, change that one line to 0x3F.
+ *   While it is off this program does not touch UART6 or the pins D4 / D5.
  *   Wire M55 TX -> KM1M7C RX, M55 RX <- KM1M7C TX, and GND to GND.
  *
  * The packet logic is in hub.c (no hardware in it). This file only moves
@@ -83,7 +87,9 @@ void UART2_IRQHandler(void) { uart_rx_isr(UART2, &s_ring[1]); }
 void UART3_IRQHandler(void) { uart_rx_isr(UART3, &s_ring[2]); }
 void UART4_IRQHandler(void) { uart_rx_isr(UART4, &s_ring[3]); }
 void UART5_IRQHandler(void) { uart_rx_isr(UART5, &s_ring[4]); }
+#if (HUB_BUS_MASK & 0x20u)
 void UART6_IRQHandler(void) { uart_rx_isr(UART6, &s_ring[5]); }
+#endif
 
 /* ---- the functions hub.c asks for (hub_port.h) --------------------------- */
 
@@ -148,14 +154,16 @@ static void SYS_Init(void)
     CLK_SetModuleClock(UART3_MODULE, CLK_UARTSEL0_UART3SEL_HXT, CLK_UARTDIV0_UART3DIV(1));
     CLK_SetModuleClock(UART4_MODULE, CLK_UARTSEL0_UART4SEL_HXT, CLK_UARTDIV0_UART4DIV(1));
     CLK_SetModuleClock(UART5_MODULE, CLK_UARTSEL0_UART5SEL_HXT, CLK_UARTDIV0_UART5DIV(1));
+#if (HUB_BUS_MASK & 0x20u)
     CLK_SetModuleClock(UART6_MODULE, CLK_UARTSEL0_UART6SEL_HXT, CLK_UARTDIV0_UART6DIV(1));
+    CLK_EnableModuleClock(UART6_MODULE);
+#endif
     CLK_EnableModuleClock(UART0_MODULE);
     CLK_EnableModuleClock(UART1_MODULE);
     CLK_EnableModuleClock(UART2_MODULE);
     CLK_EnableModuleClock(UART3_MODULE);
     CLK_EnableModuleClock(UART4_MODULE);
     CLK_EnableModuleClock(UART5_MODULE);
-    CLK_EnableModuleClock(UART6_MODULE);
     CLK_EnableModuleClock(GPIOA_MODULE);
     CLK_EnableModuleClock(GPIOB_MODULE);
     CLK_EnableModuleClock(GPIOC_MODULE);
@@ -169,7 +177,10 @@ static void SYS_Init(void)
     SET_UART3_RXD_PC9();    SET_UART3_TXD_PC10();   /* board 2: D2 / D3   */
     SET_UART4_RXD_PA2();    SET_UART4_TXD_PA3();    /* board 3: D13 / D10 */
     SET_UART5_RXD_PB4();    SET_UART5_TXD_PB5();    /* board 4: D6 / D7   */
+#if (HUB_BUS_MASK & 0x20u)
     SET_UART6_RXD_PC11();   SET_UART6_TXD_PC12();   /* board 5: D4 / D5   */
+    GPIO_SetPullCtl(PC, BIT11, GPIO_PUSEL_PULL_UP);
+#endif
 
     /* PB0, PB1, PB4, PB5 are analog-capable pins: make sure the digital input is on. */
     GPIO_ENABLE_DIGITAL_PATH(PB, BIT0 | BIT1 | BIT2 | BIT3 | BIT4 | BIT5);
@@ -177,7 +188,7 @@ static void SYS_Init(void)
     /* A UART line idles high. An RX pin with nothing connected would float
      * and deliver random bytes, so pull every RX pin up. */
     GPIO_SetPullCtl(PB, BIT2 | BIT0 | BIT4, GPIO_PUSEL_PULL_UP);
-    GPIO_SetPullCtl(PC, BIT9 | BIT11, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PC, BIT9, GPIO_PUSEL_PULL_UP);
     GPIO_SetPullCtl(PA, BIT2, GPIO_PUSEL_PULL_UP);
 }
 
@@ -214,7 +225,9 @@ int main(void)
     uart_start(UART3, UART3_IRQn, BUS_BAUD);
     uart_start(UART4, UART4_IRQn, BUS_BAUD);
     uart_start(UART5, UART5_IRQn, BUS_BAUD);
+#if (HUB_BUS_MASK & 0x20u)
     uart_start(UART6, UART6_IRQn, BUS_BAUD);
+#endif
 
     while (1) {
         uint32_t now, total = 0;
