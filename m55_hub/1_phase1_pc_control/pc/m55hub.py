@@ -53,9 +53,11 @@ MOTION_ERRORS = {0: "ok",
                  4: "bad command",
                  5: "busy: a move is already running",
                  6: "a motor is outside its calibrated range; nothing was moved",
-                 7: "a servo is not in the control mode of the table; nothing was moved"}
+                 7: "a servo is not in the control mode of the table; nothing was moved",
+                 8: "the flash of the M55M1 could not be written; nothing is saved"}
 CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
 CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
+CMD_SAVE, CMD_FORGET = 0xA6, 0xA7           # phase 3 firmware only
 POSE_NUMBERS = {"open": 0, "grasp": 1, "pinch": 2, "neutral": 3}
 
 
@@ -341,6 +343,9 @@ class HubLink:
                                 "motors": p[at + 4],
                                 "pose": None if p[at + 5] == 0xFF else p[at + 5]}
             status["pc_busy"] = u16(at + 6)
+        if len(p) >= at + 9:        # version 4 and later: the table kept in flash
+            status["saved"] = bool(p[at + 8] & 1)
+            status["loaded_at_power_on"] = bool(p[at + 8] & 2)
         return status
 
     def command(self, inst: int, params: bytes = b"", timeout: float = 0.3) -> int:

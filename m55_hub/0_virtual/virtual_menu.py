@@ -30,6 +30,7 @@ MODES = {                       # name -> (extra simulator options, what it pret
     "loopback": (["--loopback"], "TX wired to RX on every UART"),
     "dead3":    (["--dead", "3"], "board 3 has no power"),
     "phase1":   (["--phase", "1"], "phase 1 firmware (no motion player)"),
+    "phase3":   (["--phase", "3"], "phase 3 firmware (pose table kept over power-off)"),
 }
 
 MENU = """
@@ -49,6 +50,11 @@ MENU = """
    7  BTN1       press button 1: pinch, press again: open
    8  motion status
    9  torque off (the hand goes limp)
+
+ Phase 3 - the pose table stays in the M55M1 over power-off (no PC needed)
+   D  phase 3 firmware in the M55M1    (then 5: download now also saves)
+   P  power off and on                 (then 6: works without 5)
+   F  forget the saved table           (then P and 6: the table is gone)
 
  Break it on purpose, then try the numbers above again
    A  board 3 loses power              (try 2, then 5 and 6)
@@ -165,13 +171,23 @@ def choose(bench: Bench, choice: str) -> bool:
         bench.poses("status")
     elif c == "9":
         bench.poses("torque-off")
+    elif c == "D":
+        if bench.start("phase3"):
+            print("[ OK ] simulator restarted: " + MODES["phase3"][1])
+    elif c == "P":
+        if bench.start(bench.mode):
+            print("[ OK ] power off and on: " + MODES[bench.mode][1]
+                  + (". Look at 8: was a table read from flash?" if bench.mode == "phase3"
+                     else ". This firmware keeps the pose table only until power-off."))
+    elif c == "F":
+        bench.poses("forget")
     elif c in ("A", "B", "C", "N"):
         mode = {"A": "dead3", "B": "normal", "C": "phase1", "N": "normal"}[c]
         if bench.start(mode):
             print("[ OK ] simulator restarted: " + MODES[mode][1]
                   + (". The pose table is gone." if c == "B" else ""))
     elif c:
-        print("Type one of: 1-9, A, B, C, N, Q")
+        print("Type one of: 1-9, A, B, C, D, F, N, P, Q")
     return True
 
 

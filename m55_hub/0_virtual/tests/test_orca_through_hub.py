@@ -35,7 +35,7 @@ from orca_core import OrcaHand                                   # noqa: E402
 from orca_core.hardware.dynamixel_client import DynamixelClient  # noqa: E402
 
 from dxl_sim import SIX_BOARDS                                   # noqa: E402
-from sim_hub import SimHub, serve                                # noqa: E402
+from sim_hub import HubCore, SimHub, serve                       # noqa: E402
 
 NAMES = ["index", "middle", "ring", "pinky", "thumb", "wrist_cmc"]
 LEFT_CONFIG = os.path.join(os.path.dirname(os.path.abspath(orca_core.__file__)),
@@ -214,8 +214,12 @@ def test_phase2_poses_worked_out_by_orca_core_are_played_by_the_hub(bench, tmp_p
     assert hub.boards[5].packets == 0
 
 
-def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench, tmp_path, monkeypatch):
+@pytest.mark.parametrize("phase", [2, 3])
+def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench, tmp_path, monkeypatch, phase):
     """The safety case for running without a PC.
+
+    phase 2: only the servos lose power (the M55M1 keeps the table in RAM).
+    phase 3: the M55M1 loses power too and reads the table back from its flash.
 
     A servo forgets its turn count when it loses power, so the same shaft
     angle can read 4096 higher or lower afterwards. orca_core notices that
@@ -231,7 +235,7 @@ def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench
     import m55hub as tools_m55hub
 
     hub, make_config = bench
-    hub.core.mask = hub.core.motion.mask = 0x1F
+    hub.core = HubCore(0x1F, phase)
     config = make_config(boards=5)
     ids = [m for board in SIX_BOARDS for m in board]
     with open(tmp_path / "calibration.yaml", "w", encoding="utf-8") as handle:
@@ -245,6 +249,8 @@ def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench
     link = tools_m55hub.HubLink(table["device"])
     try:
         assert m55_poses.send_table(link, table) == 0
+        if phase == 3:
+            assert m55_poses.save_table(link) == 0
     finally:
         link.close()
 
@@ -278,6 +284,11 @@ def test_after_a_power_cycle_the_hub_goes_exactly_where_orca_core_would_go(bench
                     for b, m, _ in table["motors"]}
 
     # Power cycle again, into the same turns; this time only the hub is there.
+    if phase == 3:
+        before = sum(board.packets for board in hub.boards)
+        hub.power_cycle(servos_too=False)       # the servos are done by hand just below
+        assert hub.core.motion.store.state == 3 and len(hub.core.motion.motors) == 15
+        assert sum(board.packets for board in hub.boards) == before     # power-on sent nothing
     for board, motor_id, _ in table["motors"]:
         servo = hub.boards[board].servos[motor_id].table
         here = 2048 + turned.get(motor_id, 0)

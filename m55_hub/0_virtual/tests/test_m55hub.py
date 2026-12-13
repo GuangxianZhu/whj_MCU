@@ -29,10 +29,11 @@ sys.path.insert(0, os.path.join(ROOT, "1_phase1_pc_control", "pc"))
 import m55hub                                   # noqa: E402
 from dxl_sim import SIX_BOARDS, status         # noqa: E402
 from m55hub import CH_SELF, make_packet         # noqa: E402
-from sim_hub import HubCore, SimHub, serve      # noqa: E402
+from sim_hub import Flash, HubCore, SimHub, serve   # noqa: E402
 
 FIRMWARE = {1: os.path.join(ROOT, "1_phase1_pc_control", "firmware", "M55_Hub6"),
-            2: os.path.join(ROOT, "2_phase2_buttons", "firmware", "M55_Hub6_P2")}
+            2: os.path.join(ROOT, "2_phase2_buttons", "firmware", "M55_Hub6_P2"),
+            3: os.path.join(ROOT, "3_phase3_no_pc", "firmware", "M55_Hub6_P3")}
 HOST_TEST = os.path.join(HERE, "hub_host_test.c")
 
 
@@ -46,8 +47,10 @@ def _build(tmp_path_factory, phase, mask):
         pytest.skip("no C compiler")
     folder = FIRMWARE[phase]
     sources = [os.path.join(folder, "hub.c")]
-    if phase == 2:
+    if phase >= 2:
         sources.append(os.path.join(folder, "motion.c"))
+    if phase >= 3:
+        sources.append(os.path.join(folder, "store.c"))
     exe = str(tmp_path_factory.mktemp("hub") / "hub_host_test")
     subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", f"-DHUB_BUS_MASK={mask}",
                     "-I", folder, *sources, HOST_TEST, "-o", exe], check=True)
@@ -55,8 +58,9 @@ def _build(tmp_path_factory, phase, mask):
 
 
 @pytest.fixture(scope="module",
-                params=[(1, 0x3F), (1, 0x1F), (2, 0x3F), (2, 0x1F)],
-                ids=["phase1-6boards", "phase1-5boards", "phase2-6boards", "phase2-5boards"])
+                params=[(1, 0x3F), (1, 0x1F), (2, 0x3F), (2, 0x1F), (3, 0x3F), (3, 0x1F)],
+                ids=["phase1-6boards", "phase1-5boards", "phase2-6boards", "phase2-5boards",
+                     "phase3-6boards", "phase3-5boards"])
 def c_hub(request, tmp_path_factory):
     """The firmware core built for the PC; yields (exe, mask, phase).
     Mask 0x1F is what hub.h ships with."""
@@ -64,13 +68,22 @@ def c_hub(request, tmp_path_factory):
     return _build(tmp_path_factory, phase, mask), mask, phase
 
 
-@pytest.fixture(scope="module", params=[0x3F, 0x1F], ids=["6boards", "5boards"])
+@pytest.fixture(scope="module",
+                params=[(2, 0x3F), (2, 0x1F), (3, 0x3F), (3, 0x1F)],
+                ids=["phase2-6boards", "phase2-5boards", "phase3-6boards", "phase3-5boards"])
 def c_hub2(request, tmp_path_factory):
-    """Phase 2 firmware core built for the PC; yields (exe, mask)."""
-    return _build(tmp_path_factory, 2, request.param), request.param
+    """Firmware core with the motion player, built for the PC; yields (exe, mask, phase)."""
+    phase, mask = request.param
+    return _build(tmp_path_factory, phase, mask), mask, phase
 
 
-@pytest.mark.parametrize("phase", [1, 2])
+@pytest.fixture(scope="module", params=[0x3F, 0x1F], ids=["6boards", "5boards"])
+def c_hub3(request, tmp_path_factory):
+    """Phase 3 firmware core built for the PC; yields (exe, mask)."""
+    return _build(tmp_path_factory, 3, request.param), request.param
+
+
+@pytest.mark.parametrize("phase", [1, 2, 3])
 def test_hub_h_ships_with_the_wrist_board_off(phase):
     text = open(os.path.join(FIRMWARE[phase], "hub.h"), encoding="utf-8").read()
     assert "#define HUB_BUS_MASK       0x1Fu" in text
@@ -85,6 +98,21 @@ def test_phase2_firmware_is_phase1_plus_motion():
         assert one == two, name
 
 
+def test_phase3_firmware_is_phase2_plus_the_flash_store():
+    """Everything that decides whether and how the hand moves must be the same
+    code in phase 2 and phase 3: phase 3 only adds lines, it changes none."""
+    import difflib
+    for name in ["motion.c", "motion.h", "hub.c", "hub.h", "hub_port.h", "main.c"]:
+        two = open(os.path.join(FIRMWARE[2], name), encoding="ascii").read().split("\n")
+        three = open(os.path.join(FIRMWARE[3], name), encoding="ascii").read().split("\n")
+        removed = [line[2:] for line in difflib.ndiff(two, three) if line.startswith("- ")]
+        # the only lines of phase 2 that phase 3 words differently
+        allowed = ("#define HUB_VERSION", "* and the motion commands 0xA0..0xA5", "uint8_t  out[1u + HDR_LEN",
+                   "*   2. Copy this main.c", "*      into that folder.",
+                   "*      'User'... -> hub.c and motion.c.", "*   4. Rebuild, download.")
+        assert all(line.strip().startswith(allowed) for line in removed), (name, removed)
+
+
 def test_c_builtin_checks_pass(c_hub):
     exe, mask, _ = c_hub
     if mask != 0x3F:
@@ -96,7 +124,7 @@ def test_c_builtin_checks_pass(c_hub):
 def _random_chunk(rng, with_ch):
     kind = rng.random()
     packet = make_packet(rng.randrange(0, 253),
-                         rng.choice([1, 2, 3, 0x55, 0x82, 0x83, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5]),
+                         rng.choice([1, 2, 3, 0x55, 0x82, 0x83, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7]),
                          bytes(rng.randrange(256) for _ in range(rng.choice([0, 0, 3, 8, 40, 250]))))
     head = bytes([rng.choice([0, 1, 2, 3, 4, 5, 5, CH_SELF])]) if with_ch else b""
     if kind < 0.55:
@@ -622,7 +650,7 @@ def _closed_loop_transcript(step, mask):
 
 
 def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
-    exe, mask = c_hub2
+    exe, mask, phase = c_hub2
     proc = subprocess.Popen([exe, "--script"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             text=True, bufsize=1)
 
@@ -636,7 +664,7 @@ def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
             if line == ".":
                 return out
 
-    core = HubCore(mask)
+    core = HubCore(mask, phase)
 
     def py_step(lines):
         for line in lines:
@@ -657,6 +685,250 @@ def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
     assert c_out == py_out
     assert sum(1 for out in py_out for line in out if line.startswith("b ")) > 200
     assert core.motion.current_pose == core.motion.POSE_NONE     # after stop + torque off
+
+
+# ------------------------------------------------------------------------------
+# 3b. Phase 3: the pose table kept in flash (store.c / sim_hub.Store)
+# ------------------------------------------------------------------------------
+
+def _hub3(flash=None, mask=0x1F):
+    clock = Clock()
+    return SimHub(clock=clock, phase=3, flash=flash, mask=mask), clock
+
+
+def _saved_hub():
+    hub, clock = _hub3()
+    assert hub.feed(_table_frames()).count(b"\x55\x00") == 4
+    assert hub.feed(_frame(0xA6))[9] == 0
+    return hub, clock
+
+
+def _packets_to_boards(hub):
+    return sum(board.packets for board in hub.boards)
+
+
+def test_saved_table_is_there_after_power_off_and_the_button_works_with_no_pc():
+    hub, clock = _saved_hub()
+    store = hub.core.motion.store
+    assert store.state == store.SAVED
+    hub.power_cycle()
+    motion, store = hub.core.motion, hub.core.motion.store
+    assert store.state == store.SAVED | store.LOADED
+    assert len(motion.motors) == 15 and sorted(motion.poses) == [0, 1, 2]
+    assert motion.modes == [3] * 15 and motion.limits == list(LIMITS)
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0          # as if BTN0 was pressed
+    _run(hub, clock, 1200)
+    assert motion.error == motion.OK and motion.current_pose == 1
+    assert _positions(hub) == POSES[1]
+
+
+def test_power_on_with_a_saved_table_sends_nothing_to_the_boards():
+    """Reading the table back must not move anything, however long nobody presses a button."""
+    hub, clock = _saved_hub()
+    before = _packets_to_boards(hub)
+    for _ in range(3):
+        hub.power_cycle()
+        _run(hub, clock, 5000)
+        assert hub.core.motion.store.state & hub.core.motion.store.LOADED
+        assert hub.core.motion.state == hub.core.motion.IDLE
+    assert _packets_to_boards(hub) == before == 0
+    assert all(s.table[64] == 0 for board in hub.boards for s in board.servos.values())
+
+
+def test_power_on_with_nothing_saved_has_no_table():
+    hub, clock = _hub3()
+    assert hub.core.motion.store.state == 0 and hub.core.motion.motors == []
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 1          # no table
+    assert hub.feed(_frame(0xA6))[9] == 1                      # nothing to save either
+    _run(hub, clock, 200)
+    assert _packets_to_boards(hub) == 0
+
+
+def test_any_damaged_byte_in_the_flash_means_no_table_at_power_on():
+    """Flip one bit of every byte of the saved block in turn: never accepted."""
+    hub, _ = _saved_hub()
+    good = bytes(hub.core.flash.data)
+    used = len(good.rstrip(b"\xff"))
+    assert used > 300
+    for at in range(used):
+        flash = Flash()
+        flash.data[:] = good
+        flash.data[at] ^= 1 << (at % 8)
+        core = HubCore(0x1F, 3, flash)
+        assert core.motion.store.state == 0 and core.motion.motors == [] and core.motion.poses == {}, at
+    flash = Flash()
+    flash.data[:] = good
+    assert HubCore(0x1F, 3, flash).motion.store.state == 3     # the undamaged one is accepted
+
+
+def test_a_table_whose_crc_is_right_but_whose_content_is_wrong_is_still_refused():
+    """The block is checked twice: CRC first, then every row like a download from the PC."""
+    import zlib
+    hub, _ = _saved_hub()
+    block = bytes(hub.core.flash.data)
+    length = block[6] | (block[7] << 8)
+
+    def with_table(table):
+        out = b"M55T" + bytes([1, 0]) + len(table).to_bytes(2, "little") + table
+        out += zlib.crc32(out).to_bytes(4, "little")
+        flash = Flash()
+        flash.data[:len(out)] = out
+        return HubCore(0x1F, 3, flash).motion
+
+    table = bytearray(block[8:8 + length])
+    assert with_table(bytes(table)).motors                     # the real one
+    no_force = bytearray(table); no_force[4 + 2:4 + 4] = b"\x00\x00"
+    assert with_table(bytes(no_force)).motors == []            # a motor without force limit
+    board_off = bytearray(table); board_off[4] = 5
+    assert with_table(bytes(board_off)).motors == []           # a motor on the board that is off
+    ends = bytearray(table); ends[4 + 5:4 + 13] = ends[4 + 9:4 + 13] + ends[4 + 5:4 + 9]
+    assert with_table(bytes(ends)).motors == []                # low end above high end
+    cut = bytes(table[:-3])
+    assert with_table(cut).motors == []                        # last pose cut short
+    assert with_table(bytes(table) + b"\xa2\x00\x00").motors == []   # a command that is not table data
+    assert with_table(bytes([0xA1]) + table[1:]).motors == []  # poses before motors
+
+
+def test_a_table_saved_for_six_boards_is_refused_by_firmware_built_for_five():
+    hub, _ = _hub3(mask=0x3F)
+    motors = MOTORS + [(5, 1, 300)]
+    frame = _frame(0xA0, bytes([len(motors)]) + b"".join(
+        bytes([b, m]) + c.to_bytes(2, "little") + bytes([3])
+        + (1400).to_bytes(4, "little") + (3100).to_bytes(4, "little") for b, m, c in motors))
+    frame += _frame(0xA1, bytes([0, len(motors)]) + b"".join((2048).to_bytes(4, "little") for _ in motors))
+    assert hub.feed(frame).count(b"\x55\x00") == 2 and hub.feed(_frame(0xA6))[9] == 0
+    assert HubCore(0x3F, 3, hub.core.flash).motion.store.state == 3
+    assert HubCore(0x1F, 3, hub.core.flash).motion.motors == []
+
+
+@pytest.mark.parametrize("fault", [1, 2])
+def test_a_flash_that_does_not_take_the_table_is_reported_and_leaves_nothing_behind(fault):
+    hub, clock = _hub3()
+    hub.feed(_table_frames())
+    hub.core.flash.fault = fault                # 1: writing fails, 2: one bit comes out wrong
+    assert hub.feed(_frame(0xA6))[9] == 8
+    assert hub.core.motion.store.state == 0
+    hub.core.flash.fault = 0
+    assert bytes(hub.core.flash.data) == b"\xff" * Flash.SIZE
+    assert len(hub.core.motion.motors) == 15    # the table in use is untouched
+    hub.power_cycle()
+    assert hub.core.motion.motors == []
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 1
+
+
+def test_a_flash_that_cannot_be_read_means_no_table():
+    hub, _ = _saved_hub()
+    hub.core.flash.fault = 3
+    hub.power_cycle()
+    assert hub.core.motion.store.state == 0 and hub.core.motion.motors == []
+
+
+def test_forget_erases_the_saved_table_but_keeps_the_one_in_use_until_power_off():
+    hub, clock = _saved_hub()
+    assert hub.feed(_frame(0xA7))[9] == 0
+    assert hub.core.motion.store.state == 0 and len(hub.core.motion.motors) == 15
+    assert bytes(hub.core.flash.data) == b"\xff" * Flash.SIZE
+    hub.power_cycle()
+    assert hub.core.motion.motors == []
+
+
+def test_save_and_forget_are_refused_while_a_move_is_running():
+    hub, clock = _saved_hub()
+    hub.feed(_frame(0xA5, bytes([0])))
+    _run(hub, clock, 100)
+    assert hub.feed(_frame(0xA6))[9] == 5 and hub.feed(_frame(0xA7))[9] == 5
+    assert hub.feed(_frame(0xA6, b"\x00"))[9] == 4             # takes no parameters
+    _run(hub, clock, 1200)
+    assert hub.feed(_frame(0xA6))[9] == 0
+
+
+def test_a_newer_download_replaces_the_saved_table_only_when_saved_again():
+    hub, clock = _saved_hub()
+    other = {0: [2100] * 15, 1: [2900] * 15}
+    frames = _table_frames().split(bytes([CH_SELF]) + b"\xff\xff\xfd")[1]
+    frames = bytes([CH_SELF]) + b"\xff\xff\xfd" + frames         # SET_MOTORS again
+    for pose, positions in other.items():
+        frames += _frame(0xA1, bytes([pose, 15]) + b"".join(p.to_bytes(4, "little") for p in positions))
+    assert hub.feed(frames).count(b"\x55\x00") == 3
+    hub.power_cycle()
+    assert hub.core.motion.poses[1] == POSES[1]                 # still the saved one
+    assert hub.feed(frames).count(b"\x55\x00") == 3 and hub.feed(_frame(0xA6))[9] == 0
+    hub.power_cycle()
+    assert hub.core.motion.poses == other
+
+
+def test_after_power_off_a_servo_that_woke_up_one_turn_off_still_goes_to_the_same_place():
+    """Phase 3 and the whole-turn correction together: the no-PC case."""
+    hub, clock = _saved_hub()
+    hub.power_cycle()
+    _set_position(hub, 8, 2048 - 4096)
+    _set_position(hub, 12, 2048 + 4096)
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0
+    _run(hub, clock, 1200)
+    motion = hub.core.motion
+    assert motion.error == motion.OK and motion.current_pose == 1
+    want = list(POSES[1])
+    want[[m for _, m, _ in MOTORS].index(8)] -= 4096
+    want[[m for _, m, _ in MOTORS].index(12)] += 4096
+    assert _signed_positions(hub) == want
+    for b, m, _ in MOTORS:
+        assert int.from_bytes(hub.boards[b].servos[m].table[102:104], "little") == 300
+
+
+def test_store_c_and_python_model_agree_including_the_flash_page(c_hub3):
+    """Same script into store.c + motion.c + hub.c and into the Python model:
+    same bytes out, same flash page, across power cycles, damage and faults."""
+    exe, mask = c_hub3
+    core = [HubCore(mask, 3)]
+    script, expected = [], []
+
+    def both(line):
+        script.append(line)
+        c = core[0]
+        if line[0] == "P":
+            c.pc_in += bytes.fromhex(line[2:])
+        elif line[0] == "T":
+            c.now_ms += int(line[2:])
+        elif line[0] == "R":
+            expected.extend(_run_python(c))
+        elif line[0] == "Z":
+            core[0] = HubCore(mask, 3, c.flash)
+        elif line[0] == "F":
+            c.flash.fault = int(line[2:])
+        elif line[0] == "X":
+            at, xor = map(int, line[2:].split())
+            c.flash.data[at] ^= xor
+        elif line[0] == "D":
+            expected.append("f " + bytes(c.flash.data).hex())
+
+    def ask(inst, params=b""):
+        both("P " + _frame(inst, params).hex())
+        both("R")
+
+    ask(0xA6)                                   # nothing to save
+    both("P " + _table_frames().hex()); both("R")
+    ask(0xA6); both("D"); ask(0x01)             # saved
+    both("Z"); ask(0x01); both("D")             # power cycle: loaded
+    ask(0xA5, bytes([0]))                       # a button press starts the two reads
+    for _ in range(5):
+        both("T 30"); both("R")
+    ask(0xA6); ask(0xA7)                        # busy
+    both("T 60"); both("R")                     # the reads time out (no boards here)
+    ask(0x01)
+    both("X 40 16"); both("Z"); ask(0x01); ask(0xA5, bytes([1]))    # damaged: no table
+    both("P " + _table_frames().hex()); both("R")
+    both("F 1"); ask(0xA6); both("D"); both("Z"); ask(0x01)         # writing fails
+    both("F 0"); both("P " + _table_frames().hex()); both("R")
+    both("F 2"); ask(0xA6); both("D")                               # a bit written wrong
+    both("F 0"); ask(0xA6); both("D"); ask(0xA7); both("D"); ask(0x01)
+    ask(0xA6); both("F 3"); both("Z"); ask(0x01)                    # cannot be read
+    both("F 0"); both("Z"); ask(0x01); both("D")
+
+    out = subprocess.run([exe, "--script"], input="\n".join(script) + "\n",
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.split("\n")[:-1] == expected
+    assert sum(1 for line in expected if line.startswith("f ")) == 7
+    assert len({line for line in expected if line.startswith("f ")}) >= 2
 
 
 # ------------------------------------------------------------------------------
@@ -713,10 +985,68 @@ def test_poses_tool_from_the_command_line(sim):
     assert out.returncode == 1 and "STOP" in out.stdout
 
 
+@pytest.fixture
+def sim3():
+    """A simulator with the phase 3 firmware (5 boards); yields (SimHub, device string)."""
+    import socket
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    hub = SimHub(phase=3, mask=0x1F)
+    ready, stop = threading.Event(), threading.Event()
+    thread = threading.Thread(target=serve, args=("127.0.0.1", port, hub),
+                              kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
+    thread.start()
+    assert ready.wait(5)
+    yield hub, f"socket://127.0.0.1:{port}"
+    stop.set()
+    thread.join(5)
+
+
+def test_poses_tool_keeps_the_table_over_power_off_with_the_phase3_firmware(sim3):
+    hub, device = sim3
+    out = _poses_cli("download", "--demo", "--port", device)
+    assert out.returncode == 0 and "Saved in the M55M1" in out.stdout, out.stdout
+    assert "kept in the M55M1 over power-off: yes" in out.stdout
+    hub.power_cycle()
+    out = _poses_cli("status", "--port", device)
+    assert "motors in table: 15" in out.stdout
+    assert "kept in the M55M1 over power-off: yes; the table was read from flash at this power-on" in out.stdout
+    out = _poses_cli("button", "0", "--port", device)           # no download since power-on
+    assert out.returncode == 0 and "hand is at: grasp" in out.stdout
+    assert {int.from_bytes(s.table[132:136], "little")
+            for board in hub.boards[:5] for s in board.servos.values()} == {3000}
+    out = _poses_cli("forget", "--port", device)
+    assert out.returncode == 0 and "kept in the M55M1 over power-off: no" in out.stdout
+    hub.power_cycle()
+    out = _poses_cli("button", "0", "--port", device)
+    assert out.returncode == 1 and "no table" in out.stdout
+    out = _poses_cli("download", "--demo", "--no-save", "--port", device)
+    assert out.returncode == 0 and "kept in the M55M1 over power-off: no" in out.stdout
+    out = _poses_cli("save", "--port", device)
+    assert out.returncode == 0 and "kept in the M55M1 over power-off: yes" in out.stdout
+    hub.core.flash.fault = 1
+    out = _poses_cli("save", "--port", device)
+    assert out.returncode == 1 and "could not be written" in out.stdout
+
+
+def test_poses_tool_says_so_when_the_firmware_cannot_save(sim):
+    hub, device = sim
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    out = _poses_cli("download", "--demo", "--port", device)
+    assert out.returncode == 0 and "only until power-off" in out.stdout
+    assert "kept in the M55M1" not in out.stdout
+    out = _poses_cli("save", "--port", device)
+    assert out.returncode == 1 and "only until power-off" in out.stdout
+    out = _poses_cli("forget", "--port", device)
+    assert out.returncode == 1 and "nothing to forget" in out.stdout
+
+
 def test_real_board_test_tool_passes_on_both_phases():
     import socket
     tool = os.path.join(ROOT, "1_phase1_pc_control", "pc", "hub_test.py")
-    for phase in (1, 2):
+    for phase in (1, 2, 3):
         probe = socket.socket()
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -736,7 +1066,7 @@ def test_real_board_test_tool_passes_on_both_phases():
         assert out.returncode == 0 and "RESULT: PASS" in out.stdout, out.stdout
 
 
-def test_virtual_menu_runs_both_phases_and_cleans_up():
+def test_virtual_menu_runs_all_phases_and_cleans_up(tmp_path):
     """Start-Virtual.bat only sets Python up and starts this menu."""
     import socket
     probe = socket.socket()
@@ -745,8 +1075,10 @@ def test_virtual_menu_runs_both_phases_and_cleans_up():
     probe.close()
     menu = os.path.join(ROOT, "0_virtual", "virtual_menu.py")
     out = subprocess.run([sys.executable, menu, "--tcp", str(port)],
-                         input="2\n6\n5\n6\n7\nA\n2\nC\n8\nN\n4\nx\nQ\n",
-                         capture_output=True, text=True, timeout=120)
+                         input="2\n6\n5\n6\n7\nA\n2\nC\n8\nN\n4\nx\n"
+                               "D\n5\nP\n8\n6\nF\nP\n6\nQ\n",        # phase 3
+                         env=dict(os.environ, M55SIM_FLASH=str(tmp_path / "flash.bin")),
+                         capture_output=True, text=True, timeout=180)
     assert out.returncode == 0, out.stdout + out.stderr
     text = out.stdout
     assert "[ OK ] scan: 15 servos found" in text
@@ -757,6 +1089,13 @@ def test_virtual_menu_runs_both_phases_and_cleans_up():
     assert "firmware has no motion player" in text        # C
     assert "[ OK ] loopback, 5 boards at the same time" in text
     assert "Type one of" in text
+    phase3 = text[text.index("phase 3 firmware (pose table kept over power-off)"):]
+    assert "Saved in the M55M1: the buttons work after power-on with no PC." in phase3     # D, 5
+    after_power = phase3[phase3.index("[ OK ] power off and on"):]
+    assert "the table was read from flash at this power-on" in after_power               # P, 8
+    assert "Downloaded" not in after_power and "hand is at: grasp" in after_power        # 6 with no 5
+    assert "Erased the table kept in the M55M1" in after_power                            # F
+    assert after_power.rstrip().count("STOP: no table") == 1                              # P, 6
     with pytest.raises(OSError):                          # the simulator is gone again
         socket.create_connection(("127.0.0.1", port), timeout=0.5)
 
