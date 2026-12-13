@@ -20,6 +20,9 @@
  */
 #include "hub.h"
 #include "hub_port.h"
+#if HUB_VERSION >= 3u
+#include "motion.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -182,6 +185,58 @@ static void pc_frame(uint8_t ch, const uint8_t *pkt, int n)
     q_put(&s_pc_in, pkt, n);
 }
 
+#if HUB_VERSION >= 3u
+/* Look at button n for `ms` milliseconds at one level; returns the presses reported. */
+static int hold(uint8_t n, uint8_t pressed, uint32_t ms)
+{
+    int presses = 0;
+    uint32_t end = s_now + ms;
+
+    while (s_now < end) {
+        presses += motion_button_sample(n, pressed, s_now);
+        s_now++;
+    }
+    return presses;
+}
+
+static void button_checks(void)
+{
+    /* Low from power-on (held, stuck, wired differently): never a press. */
+    motion_init();
+    s_now = 0;
+    CHECK(hold(0, 1, 60000) == 0);
+    /* Let go, press again: now it is a press, exactly one. */
+    CHECK(hold(0, 0, 150) == 0);
+    CHECK(hold(0, 1, 500) == 1);
+    CHECK(hold(0, 0, 50) == 0);
+    CHECK(hold(0, 1, 500) == 1);
+
+    /* The first second after power-on is ignored even for a clean press. */
+    motion_init();
+    s_now = 0;
+    CHECK(hold(1, 0, 200) == 0);
+    CHECK(hold(1, 1, 300) == 0);
+    CHECK(hold(1, 0, 600) == 0);
+    CHECK(hold(1, 1, 100) == 1);
+
+    /* Shorter than 3 looks in a row is noise, not a press. */
+    motion_init();
+    s_now = 0;
+    CHECK(hold(0, 0, 1200) == 0);
+    CHECK(hold(0, 1, 15) == 0);
+    CHECK(hold(0, 0, 15) == 0);
+    CHECK(hold(0, 1, 15) == 0);
+    CHECK(hold(0, 0, 15) == 0);
+    CHECK(hold(0, 1, 35) == 1);
+    /* The two buttons do not share anything. */
+    CHECK(hold(1, 1, 100) == 0);        /* button 1 was never seen released */
+    CHECK(motion_button_sample(2, 1, s_now) == 0);
+
+    motion_init();
+    s_now = 0;
+}
+#endif
+
 static int builtin(void)
 {
     uint8_t reply[sizeof REPLY1];
@@ -280,6 +335,9 @@ static int builtin(void)
         CHECK(q_len(&s_bus_out[ch]) == 0 && q_len(&s_pc_out) == 0);
     }
 
+#if HUB_VERSION >= 3u
+    button_checks();
+#endif
     printf(s_fail ? "RESULT: FAIL (%d)\n" : "RESULT: PASS\n", s_fail);
     return s_fail ? 1 : 0;
 }

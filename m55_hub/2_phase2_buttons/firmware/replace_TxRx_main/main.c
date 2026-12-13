@@ -130,6 +130,23 @@ uint16_t hub_port_rx_lost(uint8_t stream);
  * reads where the motors are, then walks them to the pose in small steps
  * (one Sync Write per board every MOTION_STEP_MS).
  *
+ * Nothing moves unless a move was asked for (button or command), and before
+ * a move writes anything it checks, like orca_core does when it connects:
+ *   - every servo of the table answers;
+ *   - every servo is in the control mode it had when the table was made;
+ *   - every servo is inside its calibrated range (after the whole-turn
+ *     correction below).
+ * If one check fails the move is dropped and nothing is written.
+ *
+ * Whole-turn correction: a servo counts turns only while it has power. After
+ * a power cycle its position can read exactly one turn (4096) higher or lower
+ * than when the hand was calibrated. The table therefore carries, for every
+ * motor, the two calibrated end positions. Before each move the M55M1
+ * compares the position it just read with those ends, by the same rule
+ * orca_core uses when it connects, and shifts that motor's targets by one
+ * turn if needed. A motor that is still outside its range after that stops
+ * the move before anything is written.
+ *
  * No hardware in this file. It sends through hub_port_bus_write().
  */
 #ifndef MOTION_H
@@ -143,6 +160,14 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 #define MOTION_QUIET_MS     20u     /* PC must be silent this long before a move */
 #define MOTION_WAIT_PC_MS   500u    /* give up if the PC never goes silent       */
 #define MOTION_READ_MS      50u     /* give up if a servo does not answer        */
+#define MOTION_BTN_SAMPLE_MS    10u   /* a button is looked at this often            */
+#define MOTION_BTN_PRESS_COUNT  3u    /* pressed this many looks in a row = a press  */
+#define MOTION_BTN_IDLE_COUNT   10u   /* must be seen released this many looks in a  */
+                                      /* row before its first press counts           */
+#define MOTION_BTN_BOOT_MS      1000u /* buttons are ignored this long after power-on */
+#define MOTION_TURN         4096    /* position units in one turn of the motor   */
+#define MOTION_WRAP_MARGIN  512     /* 1/8 turn: how far outside the calibrated  */
+                                    /* range still counts as "inside"            */
 
 /* Pose numbers. The buttons use the first three. */
 #define MOTION_POSE_OPEN    0u
@@ -152,7 +177,8 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 #define MOTION_POSE_NONE    0xFFu
 
 /* Commands from the PC: Dynamixel-style packets sent to board 0xF0. */
-#define MOTION_CMD_SET_MOTORS  0xA0u  /* n, then n x [board, id, current_lo, current_hi] */
+#define MOTION_CMD_SET_MOTORS  0xA0u  /* n, then n x [board, id, current (2 bytes), mode, */
+                                      /*   low end int32, high end int32] = 13 bytes     */
 #define MOTION_CMD_SET_POSE    0xA1u  /* pose, n, then n x int32 position (motor order)  */
 #define MOTION_CMD_PLAY        0xA2u  /* pose, duration_lo, duration_hi (ms)             */
 #define MOTION_CMD_STOP        0xA3u  /* stop stepping; the servos hold where they are   */
@@ -162,7 +188,7 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 /* What state it is in. */
 #define MOTION_IDLE        0u
 #define MOTION_WAIT_QUIET  1u   /* waiting for the PC to stop talking to the boards */
-#define MOTION_READING     2u   /* asked the servos where they are                  */
+#define MOTION_READING     2u   /* asked the servos for their mode, then where they are */
 #define MOTION_MOVING      3u   /* stepping towards the pose                        */
 
 /* Why the last command or move did not work (0 = it worked). */
@@ -172,6 +198,8 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 #define MOTION_ERR_NO_REPLY  3u   /* a servo did not answer the position read      */
 #define MOTION_ERR_BAD_CMD   4u   /* command malformed                             */
 #define MOTION_ERR_BUSY      5u   /* a move is already running                     */
+#define MOTION_ERR_RANGE     6u   /* a motor is outside its calibrated range       */
+#define MOTION_ERR_MODE      7u   /* a servo is not in the control mode of the table */
 
 void    motion_init(void);
 void    motion_poll(uint32_t now);
@@ -193,6 +221,13 @@ uint8_t motion_play(uint8_t pose, uint16_t duration_ms, uint32_t now);
 
 /* Button 0: grasp, press again: open.  Button 1: pinch, press again: open. */
 uint8_t motion_button(uint8_t button, uint32_t now);
+
+/* Give this the level of button n (pressed = 1) every loop. Returns 1 once
+ * per press. A press counts only when the button was seen released first,
+ * and not in the first second after power-on: a pin that is low from the
+ * start (held, stuck, not connected the way this code thinks) never starts
+ * a move. */
+int     motion_button_sample(uint8_t n, uint8_t pressed, uint32_t now);
 
 /* 5 bytes for the status reply: state, last error, poses loaded (bit mask),
  * number of motors, current pose (0xFF = unknown). */
@@ -500,14 +535,20 @@ void hub_poll(void)
  *
  * One move, step by step:
  *   1. WAIT_QUIET  wait until the PC has not used the boards for 20 ms
- *   2. READING     Sync Read "present position" on every board, collect answers
- *   3. MOVING      step -1: Sync Write goal current (the force limit)
+ *   2. READING     a. Sync Read "operating mode" on every board: must be the
+ *                     mode the table was made for
+ *                  b. Sync Read "present position": work out the whole-turn
+ *                     shift of every motor, must be inside its calibrated range
+ *   3. MOVING      step -2: Sync Write goal current (the force limit)
+ *                  step -1: Sync Write goal position = where the servo is now,
+ *                           so that turning torque on cannot make it jump
  *                  step  0: Sync Write torque on
  *                  step 1..N: Sync Write goal position, a bit closer each time
- * If a servo does not answer in step 2 nothing is moved at all.
+ * If a servo does not answer in step 2, or a check fails, nothing is written.
  */
 
 
+#define ADDR_OPERATING_MODE    11u
 #define ADDR_TORQUE_ENABLE     64u
 #define ADDR_GOAL_CURRENT      102u
 #define ADDR_GOAL_POSITION     116u
@@ -520,7 +561,10 @@ void hub_poll(void)
 typedef struct {
     uint8_t  board;
     uint8_t  id;
-    uint16_t current;       /* goal current to write before torque on, 0 = leave alone */
+    uint8_t  mode;          /* operating mode the servo must be in             */
+    uint16_t current;       /* goal current to write before torque on, never 0 */
+    int32_t  low;           /* calibrated end positions, as orca_core stores them */
+    int32_t  high;
 } motor_t;
 
 static motor_t  s_motor[MOTION_MAX_MOTORS];
@@ -534,12 +578,22 @@ static uint8_t  s_current_pose;                         /* where the hand is now
 static uint8_t  s_target_pose;
 static int32_t  s_start[MOTION_MAX_MOTORS];             /* positions read in step 2 */
 static uint8_t  s_got[MOTION_MAX_MOTORS];
-static int16_t  s_step;                                 /* -1, 0, 1..s_steps */
+static int32_t  s_shift[MOTION_MAX_MOTORS];             /* 0 or one turn up/down  */
+static uint8_t  s_mode_read[MOTION_MAX_MOTORS];         /* operating mode read in step 2a */
+static uint8_t  s_read_step;                            /* 0 = step 2a, 1 = step 2b */
+static uint8_t  s_torque;                               /* value for the next torque write */
+static int16_t  s_step;                                 /* -2, -1, 0, 1..s_steps */
 static int16_t  s_steps;
 static uint32_t s_t_state;                              /* when this state began  */
 static uint32_t s_t_step;                               /* when the last step went out */
 static uint32_t s_t_pc;                                 /* last PC packet to a board */
 static uint8_t  s_pc_seen;
+
+static uint32_t s_btn_t[2];                             /* last look at the button  */
+static uint8_t  s_btn_seen[2];                          /* looked at least once     */
+static uint8_t  s_btn_low[2];                           /* looks in a row: pressed  */
+static uint8_t  s_btn_high[2];                          /* looks in a row: released */
+static uint8_t  s_btn_armed[2];                         /* was seen released        */
 
 /* ---- building Dynamixel packets ------------------------------------------ */
 
@@ -596,17 +650,20 @@ static uint32_t value_for(uint16_t addr, uint8_t i)
         return s_motor[i].current;
     }
     if (addr == ADDR_TORQUE_ENABLE) {
-        return (s_step < 0) ? 0u : 1u;      /* s_step < 0 is used for "torque off" */
+        return s_torque;
+    }
+    if (s_step <= 0) {
+        return (uint32_t)s_start[i];        /* stay where you are */
     }
     /* goal position: start + (target - start) * step / steps */
     {
-        int32_t target = s_pose[s_target_pose][i];
-        int64_t delta  = (int64_t)target - (int64_t)s_start[i];
+        int64_t target = (int64_t)s_pose[s_target_pose][i] + s_shift[i];
+        int64_t delta  = target - (int64_t)s_start[i];
         return (uint32_t)(int32_t)((int64_t)s_start[i] + delta * s_step / s_steps);
     }
 }
 
-/* One Sync Write (or Sync Read when size_w == 0) per board that has motors. */
+/* One Sync Write or Sync Read per board that has motors. */
 static void send_to_boards(uint8_t inst, uint16_t addr, uint8_t size)
 {
     uint8_t body[5u + MOTION_MAX_MOTORS * 5u];
@@ -622,9 +679,6 @@ static void send_to_boards(uint8_t inst, uint16_t addr, uint8_t size)
         put_le(&body[at], size, 2u); at += 2u;
         for (i = 0; i < s_num; i++) {
             if (s_motor[i].board != ch) {
-                continue;
-            }
-            if (inst == INST_SYNC_WRITE && addr == ADDR_GOAL_CURRENT && s_motor[i].current == 0u) {
                 continue;
             }
             body[at++] = s_motor[i].id;
@@ -652,20 +706,30 @@ static uint8_t set_motors(const uint8_t *p, uint16_t n)
 {
     uint8_t count, i;
 
-    if (n < 1u || p[0] > MOTION_MAX_MOTORS || n != (uint16_t)(1u + p[0] * 4u)) {
+    if (n < 1u || p[0] > MOTION_MAX_MOTORS || n != (uint16_t)(1u + p[0] * 13u)) {
         return MOTION_ERR_BAD_CMD;
     }
     count = p[0];
     for (i = 0; i < count; i++) {
-        uint8_t board = p[1u + i * 4u];
-        if (board >= HUB_NUM_BUS || !((HUB_BUS_MASK >> board) & 1u)) {
+        const uint8_t *row = &p[1u + i * 13u];
+        if (row[0] >= HUB_NUM_BUS || !((HUB_BUS_MASK >> row[0]) & 1u)) {
             return MOTION_ERR_BAD_CMD;      /* that board is switched off */
+        }
+        if (row[2] == 0u && row[3] == 0u) {
+            return MOTION_ERR_BAD_CMD;      /* no force limit: never move like that */
+        }
+        if (get_i32(&row[5]) >= get_i32(&row[9])) {
+            return MOTION_ERR_BAD_CMD;      /* low end must be below high end */
         }
     }
     for (i = 0; i < count; i++) {
-        s_motor[i].board   = p[1u + i * 4u];
-        s_motor[i].id      = p[2u + i * 4u];
-        s_motor[i].current = (uint16_t)(p[3u + i * 4u] | ((uint16_t)p[4u + i * 4u] << 8));
+        const uint8_t *row = &p[1u + i * 13u];
+        s_motor[i].board   = row[0];
+        s_motor[i].id      = row[1];
+        s_motor[i].current = (uint16_t)(row[2] | ((uint16_t)row[3] << 8));
+        s_motor[i].mode    = row[4];
+        s_motor[i].low     = get_i32(&row[5]);
+        s_motor[i].high    = get_i32(&row[9]);
     }
     s_num = count;
     s_pose_mask = 0;                        /* old poses no longer fit */
@@ -682,10 +746,45 @@ static uint8_t set_pose(const uint8_t *p, uint16_t n)
         return MOTION_ERR_BAD_CMD;
     }
     for (i = 0; i < s_num; i++) {
+        /* a target far outside the calibrated range is a wrong table */
+        int64_t target = get_i32(&p[2u + i * 4u]);
+        if (target < (int64_t)s_motor[i].low - MOTION_WRAP_MARGIN ||
+            target > (int64_t)s_motor[i].high + MOTION_WRAP_MARGIN) {
+            return MOTION_ERR_BAD_CMD;
+        }
+    }
+    for (i = 0; i < s_num; i++) {
         s_pose[p[0]][i] = get_i32(&p[2u + i * 4u]);
     }
     s_pose_mask |= (uint8_t)(1u << p[0]);
     return MOTION_OK;
+}
+
+/* Whole-turn shift of every motor, from the positions just read (s_start).
+ * Same rule as orca_core: more than 1/8 turn below the low end = the servo
+ * reads one turn low, so its targets go one turn down; same upwards.
+ * Returns 0 if a motor is outside its range even after that. */
+static int work_out_shifts(void)
+{
+    uint8_t i;
+
+    for (i = 0; i < s_num; i++) {
+        int64_t pos  = s_start[i];
+        int64_t low  = s_motor[i].low;
+        int64_t high = s_motor[i].high;
+        int64_t shift = 0;
+
+        if (pos < low - MOTION_WRAP_MARGIN) {
+            shift = -MOTION_TURN;
+        } else if (pos > high + MOTION_WRAP_MARGIN) {
+            shift = MOTION_TURN;
+        }
+        if (pos < low + shift - MOTION_WRAP_MARGIN || pos > high + shift + MOTION_WRAP_MARGIN) {
+            return 0;
+        }
+        s_shift[i] = (int32_t)shift;
+    }
+    return 1;
 }
 
 /* ---- public ---------------------------------------------------------------- */
@@ -699,6 +798,10 @@ void motion_init(void)
     s_current_pose = MOTION_POSE_NONE;
     s_target_pose = MOTION_POSE_NONE;
     s_pc_seen = 0;
+    memset(s_btn_seen, 0, sizeof s_btn_seen);
+    memset(s_btn_low, 0, sizeof s_btn_low);
+    memset(s_btn_high, 0, sizeof s_btn_high);
+    memset(s_btn_armed, 0, sizeof s_btn_armed);
 }
 
 int motion_owns_bus(void)
@@ -742,6 +845,36 @@ uint8_t motion_button(uint8_t button, uint32_t now)
     return motion_play(wanted, MOTION_DEFAULT_MS, now);
 }
 
+int motion_button_sample(uint8_t n, uint8_t pressed, uint32_t now)
+{
+    if (n > 1u) {
+        return 0;
+    }
+    if (s_btn_seen[n] && (uint32_t)(now - s_btn_t[n]) < MOTION_BTN_SAMPLE_MS) {
+        return 0;
+    }
+    s_btn_seen[n] = 1;
+    s_btn_t[n] = now;
+    if (!pressed) {
+        s_btn_low[n] = 0;
+        if (s_btn_high[n] < MOTION_BTN_IDLE_COUNT) {
+            s_btn_high[n]++;
+        }
+        if (s_btn_high[n] >= MOTION_BTN_IDLE_COUNT && now >= MOTION_BTN_BOOT_MS) {
+            s_btn_armed[n] = 1;
+        }
+        return 0;
+    }
+    s_btn_high[n] = 0;
+    if (!s_btn_armed[n]) {
+        return 0;
+    }
+    if (s_btn_low[n] <= MOTION_BTN_PRESS_COUNT) {
+        s_btn_low[n]++;
+    }
+    return s_btn_low[n] == MOTION_BTN_PRESS_COUNT;      /* true exactly once per press */
+}
+
 uint8_t motion_command(uint8_t inst, const uint8_t *params, uint16_t n, uint32_t now)
 {
     switch (inst) {
@@ -761,7 +894,7 @@ uint8_t motion_command(uint8_t inst, const uint8_t *params, uint16_t n, uint32_t
     case MOTION_CMD_TORQUE_OFF:
         s_state = MOTION_IDLE;
         s_current_pose = MOTION_POSE_NONE;
-        s_step = -1;
+        s_torque = 0;
         send_to_boards(INST_SYNC_WRITE, ADDR_TORQUE_ENABLE, 1u);
         return MOTION_OK;
     case MOTION_CMD_BUTTON:
@@ -796,12 +929,17 @@ int motion_on_bus_packet(uint8_t ch, const uint8_t *pkt, uint16_t total)
     }
     memcpy(body, &pkt[7], n);
     n = motion_unstuff(body, n);
-    if (n != 6u || body[0] != INST_STATUS) {    /* 0x55, error, 4 bytes of position */
+    /* 0x55, error, then 1 byte of mode (step 2a) or 4 bytes of position (step 2b) */
+    if (body[0] != INST_STATUS || n != ((s_read_step == 0u) ? 3u : 6u)) {
         return 1;
     }
     for (i = 0; i < s_num; i++) {
         if (s_motor[i].board == ch && s_motor[i].id == pkt[4]) {
-            s_start[i] = get_i32(&body[2]);
+            if (s_read_step == 0u) {
+                s_mode_read[i] = body[2];
+            } else {
+                s_start[i] = get_i32(&body[2]);
+            }
             s_got[i] = 1;
         }
     }
@@ -816,7 +954,8 @@ void motion_poll(uint32_t now)
     case MOTION_WAIT_QUIET:
         if (!s_pc_seen || (uint32_t)(now - s_t_pc) >= MOTION_QUIET_MS) {
             memset(s_got, 0, sizeof s_got);
-            send_to_boards(INST_SYNC_READ, ADDR_PRESENT_POSITION, 4u);
+            s_read_step = 0;
+            send_to_boards(INST_SYNC_READ, ADDR_OPERATING_MODE, 1u);
             s_state = MOTION_READING;
             s_t_state = now;
         } else if ((uint32_t)(now - s_t_state) >= MOTION_WAIT_PC_MS) {
@@ -832,13 +971,31 @@ void motion_poll(uint32_t now)
                 all = 0;
             }
         }
-        if (all) {
+        if (all && s_read_step == 0u) {
+            for (i = 0; i < s_num; i++) {
+                if (s_mode_read[i] != s_motor[i].mode) {
+                    all = 0;
+                }
+            }
+            if (!all) {
+                s_state = MOTION_IDLE;      /* nothing was written */
+                s_error = MOTION_ERR_MODE;
+            } else {
+                memset(s_got, 0, sizeof s_got);
+                s_read_step = 1;
+                send_to_boards(INST_SYNC_READ, ADDR_PRESENT_POSITION, 4u);
+                s_t_state = now;
+            }
+        } else if (all && !work_out_shifts()) {
+            s_state = MOTION_IDLE;          /* nothing was written */
+            s_error = MOTION_ERR_RANGE;
+        } else if (all) {
             s_state = MOTION_MOVING;
-            s_step = -1;
+            s_step = -2;
             s_t_step = now;
             send_to_boards(INST_SYNC_WRITE, ADDR_GOAL_CURRENT, 2u);
         } else if ((uint32_t)(now - s_t_state) >= MOTION_READ_MS) {
-            s_state = MOTION_IDLE;          /* nothing was moved */
+            s_state = MOTION_IDLE;          /* nothing was written */
             s_error = MOTION_ERR_NO_REPLY;
         }
         break;
@@ -850,6 +1007,7 @@ void motion_poll(uint32_t now)
         s_t_step = now;
         s_step++;
         if (s_step == 0) {
+            s_torque = 1;
             send_to_boards(INST_SYNC_WRITE, ADDR_TORQUE_ENABLE, 1u);
         } else {
             send_to_boards(INST_SYNC_WRITE, ADDR_GOAL_POSITION, 4u);
@@ -1088,30 +1246,6 @@ static void uart_start(UART_T *uart, IRQn_Type irq, uint32_t baud)
     NVIC_EnableIRQ(irq);
 }
 
-/* Call every loop. Returns 1 once per press of button n (0 = BTN0, 1 = BTN1).
- * A press counts when the pin has read low (pressed) 3 times in a row, 10 ms
- * apart; that filters out the bouncing of the contact. */
-static int button_pressed(uint8_t n, uint32_t now)
-{
-    static uint32_t t_sample[2];
-    static uint8_t  low_count[2];
-    uint32_t level;
-
-    if ((uint32_t)(now - t_sample[n]) < 10u) {
-        return 0;
-    }
-    t_sample[n] = now;
-    level = (n == 0u) ? PI11 : PH1;            /* 0 = pressed */
-    if (level != 0u) {
-        low_count[n] = 0;
-        return 0;
-    }
-    if (low_count[n] < 4u) {
-        low_count[n]++;
-    }
-    return low_count[n] == 3u;                  /* true exactly once per press */
-}
-
 int main(void)
 {
     uint32_t t_blink = 0, t_traffic = 0, seen = 0;
@@ -1151,10 +1285,12 @@ int main(void)
         hub_poll();
 
         now = s_ms;
-        if (button_pressed(0, now)) {
+        /* pressed = pin low. motion_button_sample() filters the bouncing and
+         * ignores a pin that is low from power-on. */
+        if (motion_button_sample(0, (uint8_t)(PI11 == 0u), now)) {
             (void)motion_button(0, now);
         }
-        if (button_pressed(1, now)) {
+        if (motion_button_sample(1, (uint8_t)(PH1 == 0u), now)) {
             (void)motion_button(1, now);
         }
 

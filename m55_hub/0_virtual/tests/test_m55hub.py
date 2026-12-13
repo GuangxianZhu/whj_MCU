@@ -326,6 +326,8 @@ def test_wrist_board_switched_off_is_silent_and_reported(sim):
 
 FIVE = SIX_BOARDS[:5]
 MOTORS = [(ch, motor_id, 300) for ch, ids in enumerate(FIVE) for motor_id in ids]
+LIMITS = [(-140000, 3100) if m == 15 else (1400, 3100)   # calibrated ends of every motor
+          for _, m, _ in MOTORS]                         # (15: see the closed-loop test)
 POSES = {0: [2048 + 10 * i for i in range(15)],          # open
          1: [3000 - 20 * i for i in range(15)],          # grasp
          2: [1500 + 7 * i for i in range(15)]}           # pinch
@@ -337,7 +339,9 @@ def _frame(inst, params=b""):
 
 def _table_frames():
     out = _frame(0xA0, bytes([len(MOTORS)]) + b"".join(
-        bytes([b, m]) + c.to_bytes(2, "little") for b, m, c in MOTORS))
+        bytes([b, m]) + c.to_bytes(2, "little") + bytes([3])       # 3 = the pretend servos' mode
+        + low.to_bytes(4, "little", signed=True) + high.to_bytes(4, "little", signed=True)
+        for (b, m, c), (low, high) in zip(MOTORS, LIMITS)))
     for pose, positions in POSES.items():
         out += _frame(0xA1, bytes([pose, len(positions)]) + b"".join(
             p.to_bytes(4, "little", signed=True) for p in positions))
@@ -375,8 +379,12 @@ def test_play_walks_every_motor_to_the_pose_and_sets_current_and_torque():
     hub, clock = _loaded_hub()
     motion = hub.core.motion
     assert hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))[9] == 0
-    _run(hub, clock, 30)                       # read done, current written, torque on
+    _run(hub, clock, 15)                       # both reads done, current written, torque still off
     assert motion.state == motion.MOVING
+    for b, m, _ in MOTORS:
+        table = hub.boards[b].servos[m].table
+        assert table[64] == 0 and int.from_bytes(table[102:104], "little") == 300
+    _run(hub, clock, 45)                       # goal = where it is, then torque on
     for b, m, _ in MOTORS:
         table = hub.boards[b].servos[m].table
         assert table[64] == 1 and int.from_bytes(table[102:104], "little") == 300
@@ -397,6 +405,112 @@ def test_buttons_toggle_grasp_and_pinch_against_open():
         _run(hub, clock, 1200)
         assert motion.state == motion.IDLE and motion.current_pose == expected
         assert _positions(hub) == POSES[expected]
+
+
+def _set_position(hub, motor_id, position):
+    board = next(b for b, m, _ in MOTORS if m == motor_id)
+    table = hub.boards[board].servos[motor_id].table
+    table[132:136] = table[116:120] = position.to_bytes(4, "little", signed=True)
+
+
+def _signed_positions(hub):
+    return [int.from_bytes(hub.boards[b].servos[m].table[132:136], "little", signed=True)
+            for b, m, _ in MOTORS]
+
+
+def test_a_servo_that_reads_one_turn_off_after_a_power_cycle_still_goes_to_the_same_place():
+    """A servo forgets its turn count when it loses power: the same shaft angle
+    then reads 4096 higher or lower. The targets of that motor move with it."""
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    _set_position(hub, 8, 2048 - 4096)          # reads one turn low
+    _set_position(hub, 12, 2048 + 4096)         # reads one turn high
+    assert hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))[9] == 0
+    _run(hub, clock, 600)
+    assert motion.state == motion.IDLE and motion.error == motion.OK and motion.current_pose == 1
+    want = list(POSES[1])
+    want[[m for _, m, _ in MOTORS].index(8)] -= 4096
+    want[[m for _, m, _ in MOTORS].index(12)] += 4096
+    assert _signed_positions(hub) == want
+    # every motor travelled less than one turn
+    assert all(abs(now - before) < 2000 for now, before in
+               zip(_signed_positions(hub), [2048 - 4096 if m == 8 else 2048 + 4096 if m == 12 else 2048
+                                            for _, m, _ in MOTORS]))
+
+
+def test_the_margin_is_one_eighth_of_a_turn_like_orca_core():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    _set_position(hub, 7, 1400 - 512)           # exactly at the margin: not shifted
+    _set_position(hub, 9, 3100 + 512)
+    hub.feed(_frame(0xA2, bytes([0]) + (100).to_bytes(2, "little")))
+    _run(hub, clock, 300)
+    assert motion.error == motion.OK and _signed_positions(hub) == POSES[0]
+    _set_position(hub, 7, 1400 - 513 + 4096 - 4096)     # one unit further: now one turn low ...
+    hub.feed(_frame(0xA2, bytes([1]) + (100).to_bytes(2, "little")))
+    _run(hub, clock, 300)
+    # ... but 887 is not inside 1400-4096 .. 3100-4096 either: refused, see next test
+    assert motion.error == motion.ERR_RANGE
+
+
+def test_a_motor_outside_its_calibrated_range_means_nothing_moves():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    _set_position(hub, 4, 2048 + 2 * 4096)      # two turns away: not something a power cycle does
+    before = _signed_positions(hub)
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0       # the command itself is accepted
+    _run(hub, clock, 600)
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_RANGE
+    assert motion.current_pose == motion.POSE_NONE
+    assert _signed_positions(hub) == before
+    assert all(hub.boards[b].servos[m].table[64] == 0 for b, m, _ in MOTORS)
+    st = hub.feed(_frame(0x01))
+    assert m55hub.MOTION_ERRORS[6].startswith("a motor is outside its calibrated range")
+    _set_position(hub, 4, 2048)                 # put right: the next press works
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0
+    _run(hub, clock, 1200)
+    assert motion.error == motion.OK and motion.current_pose == 1 and st
+
+
+def test_turning_torque_on_cannot_make_a_servo_jump_to_an_old_goal():
+    """The pretend servo goes straight to whatever goal is in its table the
+    moment it gets torque. The hub writes "stay where you are" first."""
+    hub, clock = _loaded_hub()
+    seen = set()
+    for b, m, _ in MOTORS:
+        hub.boards[b].servos[m].table[116:120] = (500).to_bytes(4, "little")   # goal left from earlier
+    hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))
+    for _ in range(600):
+        _run(hub, clock, 1)
+        seen.update(_signed_positions(hub))
+    assert hub.core.motion.current_pose == 1
+    assert min(seen) >= 2048 and max(seen) <= 3000          # never anywhere near 500
+
+
+def test_a_servo_in_another_control_mode_means_nothing_is_written():
+    """orca_core sets the control mode every time it connects. The hub cannot
+    know what a servo was used for in between, so it looks before every move."""
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    hub.boards[1].servos[17].table[11] = 0      # e.g. left in current control mode
+    before = [bytes(hub.boards[b].servos[m].table[64:120]) for b, m, _ in MOTORS]
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0
+    _run(hub, clock, 600)
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_MODE
+    assert [bytes(hub.boards[b].servos[m].table[64:120]) for b, m, _ in MOTORS] == before
+    hub.boards[1].servos[17].table[11] = 3
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0
+    _run(hub, clock, 1200)
+    assert motion.error == motion.OK and motion.current_pose == 1
+
+
+def test_nothing_is_ever_sent_to_a_board_without_a_button_or_a_command():
+    """Power-on, table download, status questions: the servos see nothing."""
+    hub, clock = _loaded_hub()
+    _run(hub, clock, 3000)
+    hub.feed(_frame(0x01))
+    _run(hub, clock, 3000)
+    assert all(board.packets == 0 for board in hub.boards)
 
 
 def test_a_servo_that_does_not_answer_means_nothing_moves():
@@ -439,8 +553,17 @@ def test_a_pc_that_keeps_talking_blocks_the_move_with_a_clear_error():
 def test_play_without_a_table_and_bad_commands_are_refused():
     hub = SimHub(clock=Clock())
     assert hub.feed(_frame(0xA2, bytes([1, 0x90, 0x01])))[9] == 1       # no table
-    assert hub.feed(_frame(0xA0, bytes([1, 5, 1, 0, 0])))[9] == 4       # board 5 is off
-    assert hub.feed(_frame(0xA0, bytes([2, 0, 7, 0, 0])))[9] == 4       # wrong length
+    ends = (1000).to_bytes(4, "little") + (3000).to_bytes(4, "little")
+    assert hub.feed(_frame(0xA0, bytes([1, 5, 1, 44, 1, 3]) + ends))[9] == 4    # board 5 is off
+    assert hub.feed(_frame(0xA0, bytes([2, 0, 7, 44, 1, 3]) + ends))[9] == 4    # wrong length
+    assert hub.feed(_frame(0xA0, bytes([1, 0, 7, 44, 1])))[9] == 4              # old format
+    assert hub.feed(_frame(0xA0, bytes([1, 0, 7, 0, 0, 3]) + ends))[9] == 4     # no force limit
+    assert hub.feed(_frame(0xA0, bytes([1, 0, 7, 44, 1, 3]) + ends[4:] + ends[:4]))[9] == 4   # ends swapped
+    assert hub.core.motion.motors == []                                         # nothing was taken
+    assert hub.feed(_frame(0xA0, bytes([1, 0, 7, 44, 1, 3]) + ends))[9] == 0
+    far = (3000 + 513).to_bytes(4, "little")
+    assert hub.feed(_frame(0xA1, bytes([0, 1]) + far))[9] == 4                  # pose far outside the range
+    assert hub.core.motion.poses == {}
     assert hub.feed(_frame(0xA1, bytes([0, 1, 0, 0, 0, 0])))[9] == 4    # no motors yet
     assert hub.feed(_frame(0xEE))[9] == 4                               # unknown command
 
@@ -477,6 +600,8 @@ def _closed_loop_transcript(step, mask):
     from dxl_sim import Board
     boards = [Board(ids) for ids in SIX_BOARDS]
     boards[3].servos[15].table[132:136] = (-131073).to_bytes(4, "little", signed=True)  # FF FF FD FF
+    boards[0].servos[8].table[132:136] = (2048 - 4096).to_bytes(4, "little", signed=True)   # one turn low
+    boards[4].servos[12].table[132:136] = (2048 + 4096).to_bytes(4, "little")               # one turn high
     transcript, pending = [], []
     script = [["P " + _table_frames().hex()],
               ["P " + _frame(0xA5, bytes([0])).hex()]] + [["T 7"]] * 220 \

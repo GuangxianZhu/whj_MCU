@@ -50,13 +50,17 @@ class Servo:
         self.table[38:40] = (1750).to_bytes(2, "little")   # current limit
         self.table[63] = 0x35                              # shutdown mask
         self.table[ADDR_PRESENT_POS:ADDR_PRESENT_POS + 4] = (2048).to_bytes(4, "little")
+        self.table[ADDR_GOAL_POS:ADDR_GOAL_POS + 4] = (2048).to_bytes(4, "little")
         self.table[146] = 31                               # temperature
 
     def write(self, address: int, data: bytes) -> int:
         if address < 64 and self.table[ADDR_TORQUE]:
             return 0x07  # EEPROM is locked while torque is on
         self.table[address:address + len(data)] = data
-        if address <= ADDR_GOAL_POS < address + len(data) and self.table[ADDR_TORQUE]:
+        # Worst case on purpose: a servo that gets torque goes straight to
+        # whatever goal position is still in its table.
+        if (address <= ADDR_GOAL_POS < address + len(data)
+                or address <= ADDR_TORQUE < address + len(data)) and self.table[ADDR_TORQUE]:
             self.table[ADDR_PRESENT_POS:ADDR_PRESENT_POS + 4] = \
                 self.table[ADDR_GOAL_POS:ADDR_GOAL_POS + 4]
         return 0
