@@ -65,7 +65,8 @@ PC                                   M55M1                          M7C × 5（�
 |---|---|---|---|
 | `firmware/M55_Hub6/main.c` | **改写** | BSP 例程 `SampleCode\\StdDriver\\UART_TxRxFunction\\main.c`（你那一路透传也是从它改的） | M55 |
 | `firmware/M55_Hub6/hub.c`、`hub.h`、`hub_port.h` | 新增 | 无 | M55 |
-| `firmware/M55_Hub6/Keil/` | 复制例程的工程，改 2 处 | 例程的 `Keil\\UART_TxRxFunction.uvprojx` | Keil |
+| 你的 TxRx 工程（Keil） | **改动：User 组里加 1 个文件 `hub.c`**（第 5 节） | 例程的 `Keil\\UART_TxRxFunction.uvprojx` | Keil |
+| `firmware/M55_Hub6/Keil/` | 备用的独立工程，不建议用 | 同上 | Keil |
 | 仓库根目录的 `tools/orca/multibus/multibus_client.py` | **改动：加 10 行** | 11 月的版本 | PC |
 | `pc/m55hub.py` | 新增 | 无 | PC |
 | `pc/buses_m55.yaml` | 新增 | 11 月的 `buses.yaml` | PC |
@@ -251,12 +252,17 @@ add("""备注：
 - `HUB_BUS_MASK` 是一个 6 位的二进制数，每一位管一块板。`0x1F` = 二进制 `011111` = 板 0–4 开、板 5 关。`0x3F` = `111111` = 全开。
 - 以后启用手腕：这里改成 `0x3F`，重新编译烧录；`buses.yaml` 里去掉 `wrist_cmc` 那行的 `#`。
 
-## 5. Keil 工程改了什么
+## 5. 放进 TxRx 工程：工程里改了什么
 
-`M55_Hub6.uvprojx` 是例程的 `UART_TxRxFunction.uvprojx` 复制过来的，只改了 2 处：
+不新建工程。用已经能编译、能下载的 TxRx 工程，把 `firmware/M55_Hub6/` 里的 4 个文件放进它的文件夹：
 
-1. 文件里所有的 `UART_TxRxFunction` 换成 `M55_Hub6`（工程名、输出文件名）。
-2. User 组里在 `main.c` 后面加了一个文件：
+| 文件 | 放进去以后 | 在 Keil 里要做的 |
+|---|---|---|
+| `main.c` | 代替原来的 `main.c`（原来的先改名留底） | 不用做，工程里本来就有 `main.c` |
+| `hub.c` | 新文件 | 右键 User 组 → Add Existing Files to Group 'User'... → 选它 |
+| `hub.h`、`hub_port.h` | 新文件 | 不用做，和 `main.c` 在同一个文件夹，编译器自己找得到 |
+
+加完 `hub.c` 以后，Keil 在工程文件的 User 组里多记了这一段，整个工程的改动只有这一处：
 
 ```xml
             <File>
@@ -266,7 +272,12 @@ add("""备注：
             </File>
 ```
 
-芯片型号、编译选项、库文件（`clk.c`、`sys.c`、`gpio.c`、`uart.c`、`retarget.c`）、烧录设置都和例程一样。工程里的库路径是 `..\\..\\..\\..\\Library\\...`，所以 `M55_Hub6` 文件夹必须和 `UART_TxRxFunction` 并排放在 `SampleCode\\StdDriver\\` 下面。
+备注：
+- 芯片型号、编译选项、库文件（`clk.c`、`sys.c`、`gpio.c`、`uart.c`、`retarget.c`）、烧录设置都没有动，所以下载和原来一样。
+- `main.c` 用到的库函数都在工程原有的这几个库文件里，不需要再加库文件。
+- 忘了加 `hub.c`，编译会报 `Undefined symbol hub_init`。
+- 备用：`firmware/replace_TxRx_main/main.c` 是把这 4 个文件拼成一个，只替换 `main.c`，工程里什么都不加。
+- `firmware/M55_Hub6/Keil/` 里另有一个独立工程（例程工程复制后改名、加 `hub.c`），没有在 Keil 里打开过，不建议用。
 
 ## 6. PC 端 `multibus_client.py`：唯一被改的旧文件
 
@@ -362,7 +373,7 @@ PC ──USB──→ hub.c 看板号分发 ──UART──→ M7C     motion.c
 | `firmware/M55_Hub6_P2/hub.h` | 改动 | 版本号 2 → 3；多一个计数 `pc_busy` |
 | `firmware/M55_Hub6_P2/main.c` | 改动 | 两个按键（消抖），黄灯在动作时也亮 |
 | `firmware/M55_Hub6_P2/hub_port.h` | 没变 | |
-| `firmware/M55_Hub6_P2/Keil/` | 改 2 处 | 工程名换成 `M55_Hub6_P2`；工程里多加一个 `motion.c` |
+| 你的 TxRx 工程（Keil） | 再加 1 个文件 | User 组里加 `motion.c`（第 5 节） |
 | `pc/m55_poses.py` | **新增** | PC 端：用 orca_core 的标定算出姿势表，下载到 M55；也能从命令行“按按键” |
 | 第一阶段的 `pc/m55hub.py` | 加了几行 | 认识状态应答里多出来的 7 个字节；多一个 `command()` 函数。第一阶段固件照常能用 |
 
@@ -428,9 +439,18 @@ add("""
 """)
 add(diff(FW + "main.c", FW2 + "main.c"))
 add("""
-## 5. Keil 工程
+## 5. 放进 TxRx 工程：比第一阶段多加一个 `motion.c`
 
-把第二阶段工程文件里的名字换回 `M55_Hub6` 之后和第一阶段比，只多这一段：
+把 `firmware/M55_Hub6_P2/` 里的 6 个文件复制到 TxRx 工程的文件夹（覆盖第一阶段的同名文件），然后在 Keil 里右键 User 组 → Add Existing Files to Group 'User'... → 选 `motion.c`。`hub.c` 第一阶段已经加过。
+
+| 文件 | 相对第一阶段 | 在 Keil 里要做的 |
+|---|---|---|
+| `main.c`、`hub.c`、`hub.h` | 内容更新 | 不用做 |
+| `hub_port.h` | 没变 | 不用做 |
+| `motion.c` | 新文件 | 加进 User 组 |
+| `motion.h` | 新文件 | 不用做 |
+
+加完以后工程文件里多出来的就是这一段（忘了加会报 `Undefined symbol motion_poll`）：
 """)
 one = open(os.path.join(ROOT, FW + "Keil/M55_Hub6.uvprojx"), encoding="utf-8").read().split("\n")
 two = open(os.path.join(ROOT, FW2 + "Keil/M55_Hub6_P2.uvprojx"), encoding="utf-8").read() \

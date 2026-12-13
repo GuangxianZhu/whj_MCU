@@ -46,6 +46,10 @@ def single_file(title, folder, names):
 """]
     for name in names:
         text = open(os.path.join(ROOT, folder, name), encoding="utf-8").read()
+        if name == "main.c":                # its "How to build" is about the separate files
+            start = text.index(" *\n * How to build")
+            end = text.index("Nothing else in the project changes.\n", start)
+            text = text[:start] + text[end + len("Nothing else in the project changes.\n"):]
         body = []
         for line in text.split("\n"):
             if line.startswith("#include"):
