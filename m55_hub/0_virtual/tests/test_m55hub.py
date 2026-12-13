@@ -1,0 +1,611 @@
+"""Tests of the M55M1 hub that need no hardware.
+
+    pip install pytest pyserial dynamixel-sdk
+    python -m pytest tests -q -p no:cacheprovider        (from m55_hub/0_virtual)
+
+1. hub.c (+ motion.c in phase 2), compiled for the PC, and the Python
+   simulator get the same random bytes and must send exactly the same bytes
+   back. Done for the phase 1 firmware and for the phase 2 firmware.
+   Skipped when no C compiler is installed.
+2. The official DynamixelSDK talks to pretend servos through the hub channel.
+3. The motion player of phase 2 (open / grasp / pinch, buttons).
+"""
+from __future__ import annotations
+
+import os
+import random
+import shutil
+import subprocess
+import sys
+import threading
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))          # m55_hub/
+sys.path.insert(0, os.path.join(ROOT, "0_virtual"))
+sys.path.insert(0, os.path.join(ROOT, "1_phase1_pc_control", "pc"))
+
+import m55hub                                   # noqa: E402
+from dxl_sim import SIX_BOARDS, status         # noqa: E402
+from m55hub import CH_SELF, make_packet         # noqa: E402
+from sim_hub import HubCore, SimHub, serve      # noqa: E402
+
+FIRMWARE = {1: os.path.join(ROOT, "1_phase1_pc_control", "firmware", "M55_Hub6"),
+            2: os.path.join(ROOT, "2_phase2_buttons", "firmware", "M55_Hub6_P2")}
+HOST_TEST = os.path.join(HERE, "hub_host_test.c")
+
+
+# ------------------------------------------------------------------------------
+# 1. hub.c against the Python model
+# ------------------------------------------------------------------------------
+
+def _build(tmp_path_factory, phase, mask):
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if cc is None:
+        pytest.skip("no C compiler")
+    folder = FIRMWARE[phase]
+    sources = [os.path.join(folder, "hub.c")]
+    if phase == 2:
+        sources.append(os.path.join(folder, "motion.c"))
+    exe = str(tmp_path_factory.mktemp("hub") / "hub_host_test")
+    subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", f"-DHUB_BUS_MASK={mask}",
+                    "-I", folder, *sources, HOST_TEST, "-o", exe], check=True)
+    return exe
+
+
+@pytest.fixture(scope="module",
+                params=[(1, 0x3F), (1, 0x1F), (2, 0x3F), (2, 0x1F)],
+                ids=["phase1-6boards", "phase1-5boards", "phase2-6boards", "phase2-5boards"])
+def c_hub(request, tmp_path_factory):
+    """The firmware core built for the PC; yields (exe, mask, phase).
+    Mask 0x1F is what hub.h ships with."""
+    phase, mask = request.param
+    return _build(tmp_path_factory, phase, mask), mask, phase
+
+
+@pytest.fixture(scope="module", params=[0x3F, 0x1F], ids=["6boards", "5boards"])
+def c_hub2(request, tmp_path_factory):
+    """Phase 2 firmware core built for the PC; yields (exe, mask)."""
+    return _build(tmp_path_factory, 2, request.param), request.param
+
+
+@pytest.mark.parametrize("phase", [1, 2])
+def test_hub_h_ships_with_the_wrist_board_off(phase):
+    text = open(os.path.join(FIRMWARE[phase], "hub.h"), encoding="utf-8").read()
+    assert "#define HUB_BUS_MASK       0x1Fu" in text
+    assert f"#define HUB_VERSION        {phase + 1}u" in text
+
+
+def test_phase2_firmware_is_phase1_plus_motion():
+    """Files that phase 2 does not touch must stay identical to phase 1."""
+    for name in ["hub_port.h", os.path.join("Keil", "Nu_Link_Driver.ini")]:
+        one = open(os.path.join(FIRMWARE[1], name), "rb").read()
+        two = open(os.path.join(FIRMWARE[2], name), "rb").read()
+        assert one == two, name
+
+
+def test_c_builtin_checks_pass(c_hub):
+    exe, mask, _ = c_hub
+    if mask != 0x3F:
+        pytest.skip("the built-in checks walk over all 6 boards")
+    out = subprocess.run([exe], capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout
+
+
+def _random_chunk(rng, with_ch):
+    kind = rng.random()
+    packet = make_packet(rng.randrange(0, 253),
+                         rng.choice([1, 2, 3, 0x55, 0x82, 0x83, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5]),
+                         bytes(rng.randrange(256) for _ in range(rng.choice([0, 0, 3, 8, 40, 250]))))
+    head = bytes([rng.choice([0, 1, 2, 3, 4, 5, 5, CH_SELF])]) if with_ch else b""
+    if kind < 0.55:
+        return head + packet                                    # a good frame
+    if kind < 0.65:
+        return head + packet[:rng.randrange(1, len(packet))]    # cut short
+    if kind < 0.75:
+        bad = bytearray(packet)
+        bad[rng.randrange(len(bad))] ^= 1 << rng.randrange(8)   # one bit flipped
+        return head + bytes(bad)
+    if kind < 0.85:
+        return bytes(rng.randrange(256) for _ in range(rng.randrange(1, 30)))   # noise
+    if kind < 0.92:
+        return bytes([rng.choice([6, 7, 0x80, 0xFF])]) + packet  # wrong board number
+    return head + b"\xff\xff\xfd\x00\x01" + bytes([rng.randrange(256), rng.randrange(256)])
+
+
+def _run_python(core):
+    while True:
+        core.poll()
+        if not core.busy():
+            break
+    out = []
+    if core.pc_out:
+        out.append("p " + bytes(core.pc_out).hex())
+        core.pc_out.clear()
+    for ch in range(6):
+        if core.bus_out[ch]:
+            out.append(f"b {ch} " + bytes(core.bus_out[ch]).hex())
+            core.bus_out[ch].clear()
+    out.append(".")
+    return out
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_hub_c_and_python_model_agree_byte_for_byte(c_hub, seed):
+    c_hub, mask, phase = c_hub
+    rng = random.Random(seed)
+    core = HubCore(mask, phase)
+    script, expected = [], []
+    for _ in range(400):
+        roll = rng.random()
+        if roll < 0.45:
+            data = _random_chunk(rng, with_ch=True)
+            script.append("P " + data.hex())
+            core.pc_in += data
+        elif roll < 0.85:
+            ch = rng.randrange(6)
+            data = _random_chunk(rng, with_ch=False)
+            script.append(f"B {ch} " + data.hex())
+            core.bus_in[ch] += data
+        else:
+            ms = rng.choice([1, 2, 4, 5, 6, 20])
+            script.append(f"T {ms}")
+            core.now_ms += ms
+        if rng.random() < 0.6:
+            script.append("R")
+            expected += _run_python(core)
+    script += ["R", "S"]
+    expected += _run_python(core)
+    stats = [min(core.pc_junk, 0x7FFF), min(core.pc_bad_crc, 0x7FFF)]
+    if phase >= 2:
+        stats.append(min(core.pc_busy, 0x7FFF))
+    for st in core.stats:
+        stats += [min(st[k], 0x7FFF) for k in ("to_bus", "to_pc", "junk", "bad_crc")]
+    expected.append("s " + " ".join(map(str, stats)))
+
+    out = subprocess.run([c_hub, "--script"], input="\n".join(script) + "\n",
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.split("\n")[:-1] == expected
+
+
+# ------------------------------------------------------------------------------
+# 2. DynamixelSDK through the hub channel, over a real TCP socket
+# ------------------------------------------------------------------------------
+
+@pytest.fixture
+def sim():
+    """A simulator on a free TCP port; yields (SimHub, device string)."""
+    import socket
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    hub = SimHub(mask=0x3F)
+    ready, stop = threading.Event(), threading.Event()
+    thread = threading.Thread(target=serve, args=("127.0.0.1", port, hub),
+                              kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
+    thread.start()
+    assert ready.wait(5)
+    yield hub, f"socket://127.0.0.1:{port}"
+    stop.set()
+    thread.join(5)
+
+
+def test_port_names():
+    assert m55hub.parse_port("m55:3@COM7") == (3, "COM7")
+    assert m55hub.parse_port("M55:0@socket://127.0.0.1:7655") == (0, "socket://127.0.0.1:7655")
+    for bad in ("m55:COM7", "m55:6@COM7", "m55:x@COM7", "m55:1@"):
+        with pytest.raises(Exception):
+            m55hub.parse_port(bad)
+    assert m55hub.is_hub_port("m55:1@COM3") and not m55hub.is_hub_port("COM3")
+
+
+def test_install_leaves_ordinary_ports_alone():
+    import serial
+    m55hub.install()
+    m55hub.install()
+    with pytest.raises(serial.SerialException):
+        serial.Serial("/dev/this-port-does-not-exist")
+    assert isinstance(serial.Serial(), m55hub._real_serial_class)   # unopened, as before
+
+
+def test_status_and_raw_transactions(sim):
+    hub, device = sim
+    link = m55hub.HubLink(device)
+    try:
+        st = link.hub_status()
+        assert st["version"] == 3 and st["boards"] == 6 and st["enabled"] == [0, 1, 2, 3, 4, 5]
+        for ch, ids in enumerate(SIX_BOARDS):
+            for motor_id in range(18):
+                got = link.transact(ch, make_packet(motor_id, 1), timeout=0.2 if motor_id in ids else 0.01)
+                assert bool(got) == (motor_id in ids), (ch, motor_id)
+        # six requests sent back to back: every answer lands on its own board
+        for ch, ids in enumerate(SIX_BOARDS):
+            link.send(ch, make_packet(ids[0], 1))
+        import time
+        time.sleep(0.2)
+        for ch, ids in enumerate(SIX_BOARDS):
+            assert link.take(ch, 4096) == status(ids[0], bytes([0xC4, 0x04, 52]))
+        assert link.hub_status()["bus"][5]["to_pc"] >= 3
+    finally:
+        link.close()
+
+
+def test_dynamixel_sdk_reads_and_writes_through_the_hub(sim):
+    import dynamixel_sdk as dxl
+    import serial
+    hub, device = sim
+    m55hub.install()
+    packet = dxl.PacketHandler(2.0)
+    ports = []
+    try:
+        for ch, ids in enumerate(SIX_BOARDS):
+            port = dxl.PortHandler(f"m55:{ch}@{device}")
+            assert port.openPort() and port.setBaudRate(1000000)
+            assert isinstance(port.ser, m55hub.HubChannel)
+            ports.append(port)
+            for motor_id in ids:
+                model, result, error = packet.ping(port, motor_id)
+                assert (model, result, error) == (1220, dxl.COMM_SUCCESS, 0)
+            # a servo of another board must not answer here
+            other = SIX_BOARDS[(ch + 1) % 6][0]
+            assert packet.ping(port, other)[1] != dxl.COMM_SUCCESS
+
+            # torque on, sync write goals, sync read positions back
+            writer = dxl.GroupSyncWrite(port, packet, 116, 4)
+            reader = dxl.GroupSyncRead(port, packet, 132, 4)
+            for n, motor_id in enumerate(ids):
+                assert packet.write1ByteTxRx(port, motor_id, 64, 1) == (dxl.COMM_SUCCESS, 0)
+                goal = 1000 + 100 * ch + n
+                writer.addParam(motor_id, list(goal.to_bytes(4, "little")))
+                reader.addParam(motor_id)
+            assert writer.txPacket() == dxl.COMM_SUCCESS
+            assert reader.txRxPacket() == dxl.COMM_SUCCESS
+            for n, motor_id in enumerate(ids):
+                assert reader.getData(motor_id, 132, 4) == 1000 + 100 * ch + n
+        # the goals really arrived at the right pretend servo
+        for ch, ids in enumerate(SIX_BOARDS):
+            for n, motor_id in enumerate(ids):
+                table = hub.boards[ch].servos[motor_id].table
+                assert int.from_bytes(table[116:120], "little") == 1000 + 100 * ch + n
+    finally:
+        for port in ports:
+            port.closePort()
+    assert not m55hub._links        # the shared port was closed with the last channel
+
+
+def test_a_dead_board_times_out_and_the_others_keep_working(sim):
+    import dynamixel_sdk as dxl
+    hub, device = sim
+    m55hub.install()
+    hub.boards[2].dead = True
+    packet = dxl.PacketHandler(2.0)
+    ports = [dxl.PortHandler(f"m55:{ch}@{device}") for ch in range(6)]
+    try:
+        for port in ports:
+            assert port.openPort() and port.setBaudRate(1000000)
+        for ch, ids in enumerate(SIX_BOARDS):
+            result = packet.ping(ports[ch], ids[0])[1]
+            assert (result == dxl.COMM_SUCCESS) == (ch != 2)
+    finally:
+        for port in ports:
+            port.closePort()
+
+
+def test_loopback_mode_returns_every_packet_unchanged(sim):
+    hub, device = sim
+    for board in hub.boards:
+        board.loopback = True
+    link = m55hub.HubLink(device)
+    try:
+        for ch in range(6):
+            for want in (make_packet(ch + 1, 1), make_packet(0xFE, 0x83, bytes(range(250)))):
+                assert link.transact(ch, want, timeout=0.3) == [want]
+    finally:
+        link.close()
+
+
+def test_wrist_board_switched_off_is_silent_and_reported(sim):
+    hub, device = sim
+    hub.core.mask = 0x1F                       # what the firmware ships with
+    link = m55hub.HubLink(device)
+    try:
+        st = link.hub_status()
+        assert st["mask"] == 0x1F and st["enabled"] == [0, 1, 2, 3, 4]
+        assert link.transact(5, make_packet(1, 1), timeout=0.05) == []
+        assert hub.boards[5].packets == 0      # nothing was sent out on UART6
+        assert link.transact(4, make_packet(13, 1), timeout=0.2) != []
+    finally:
+        link.close()
+
+
+# ------------------------------------------------------------------------------
+# 3. Phase 2: motions played by the hub itself (motion.c / sim_hub.Motion)
+# ------------------------------------------------------------------------------
+
+FIVE = SIX_BOARDS[:5]
+MOTORS = [(ch, motor_id, 300) for ch, ids in enumerate(FIVE) for motor_id in ids]
+POSES = {0: [2048 + 10 * i for i in range(15)],          # open
+         1: [3000 - 20 * i for i in range(15)],          # grasp
+         2: [1500 + 7 * i for i in range(15)]}           # pinch
+
+
+def _frame(inst, params=b""):
+    return bytes([CH_SELF]) + make_packet(CH_SELF, inst, params)
+
+
+def _table_frames():
+    out = _frame(0xA0, bytes([len(MOTORS)]) + b"".join(
+        bytes([b, m]) + c.to_bytes(2, "little") for b, m, c in MOTORS))
+    for pose, positions in POSES.items():
+        out += _frame(0xA1, bytes([pose, len(positions)]) + b"".join(
+            p.to_bytes(4, "little", signed=True) for p in positions))
+    return out
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def _loaded_hub():
+    clock = Clock()
+    hub = SimHub(clock=clock)                  # 5 boards, like the firmware default
+    replies = hub.feed(_table_frames())
+    assert replies.count(b"\x55\x00") == 4     # 4 commands accepted
+    return hub, clock
+
+
+def _run(hub, clock, ms):
+    for _ in range(ms):
+        clock.t += 0.001
+        hub.idle()
+
+
+def _positions(hub, register=132):
+    return [int.from_bytes(hub.boards[b].servos[m].table[register:register + 4], "little")
+            for b, m, _ in MOTORS]
+
+
+def test_play_walks_every_motor_to_the_pose_and_sets_current_and_torque():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    assert hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))[9] == 0
+    _run(hub, clock, 30)                       # read done, current written, torque on
+    assert motion.state == motion.MOVING
+    for b, m, _ in MOTORS:
+        table = hub.boards[b].servos[m].table
+        assert table[64] == 1 and int.from_bytes(table[102:104], "little") == 300
+    _run(hub, clock, 200)                      # half way: between start and target
+    for now, target in zip(_positions(hub), POSES[1]):
+        assert min(2048, target) < now < max(2048, target)
+    _run(hub, clock, 300)
+    assert motion.state == motion.IDLE and motion.current_pose == 1
+    assert _positions(hub) == POSES[1]
+    assert hub.boards[5].packets == 0          # the wrist board was never touched
+
+
+def test_buttons_toggle_grasp_and_pinch_against_open():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    for button, expected in [(0, 1), (0, 0), (1, 2), (1, 0), (0, 1), (1, 2)]:
+        assert hub.feed(_frame(0xA5, bytes([button])))[9] == 0
+        _run(hub, clock, 1200)
+        assert motion.state == motion.IDLE and motion.current_pose == expected
+        assert _positions(hub) == POSES[expected]
+
+
+def test_a_servo_that_does_not_answer_means_nothing_moves():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    hub.boards[2].dead = True
+    before = _positions(hub, 116)
+    hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))
+    _run(hub, clock, 600)
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_NO_REPLY
+    assert _positions(hub, 116) == before
+    assert all(hub.boards[b].servos[m].table[64] == 0 for b, m, _ in MOTORS)
+
+
+def test_pc_packets_are_dropped_while_a_move_owns_the_boards_and_flow_again_after():
+    hub, clock = _loaded_hub()
+    ping = bytes([0]) + make_packet(7, 1)
+    assert hub.feed(ping) != b""
+    _run(hub, clock, 30)
+    hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))
+    _run(hub, clock, 100)
+    assert hub.feed(ping) == b"" and hub.core.pc_busy == 1
+    _run(hub, clock, 600)
+    assert hub.feed(ping) != b""
+
+
+def test_a_pc_that_keeps_talking_blocks_the_move_with_a_clear_error():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    ping = bytes([0]) + make_packet(7, 1)
+    hub.feed(ping)
+    hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))
+    for _ in range(60):                        # the PC polls every 10 ms, never quiet
+        hub.feed(ping)
+        _run(hub, clock, 10)
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_PC_BUSY
+    assert all(hub.boards[b].servos[m].table[64] == 0 for b, m, _ in MOTORS)
+
+
+def test_play_without_a_table_and_bad_commands_are_refused():
+    hub = SimHub(clock=Clock())
+    assert hub.feed(_frame(0xA2, bytes([1, 0x90, 0x01])))[9] == 1       # no table
+    assert hub.feed(_frame(0xA0, bytes([1, 5, 1, 0, 0])))[9] == 4       # board 5 is off
+    assert hub.feed(_frame(0xA0, bytes([2, 0, 7, 0, 0])))[9] == 4       # wrong length
+    assert hub.feed(_frame(0xA1, bytes([0, 1, 0, 0, 0, 0])))[9] == 4    # no motors yet
+    assert hub.feed(_frame(0xEE))[9] == 4                               # unknown command
+
+
+def test_status_reports_the_motion_player(sim):
+    hub, device = sim
+    link = m55hub.HubLink(device)
+    try:
+        hub.core.mask = hub.core.motion.mask = 0x1F
+        assert link.command(m55hub.CMD_PLAY, bytes([1, 0x90, 0x01])) == 1
+        link.ser.write(_table_frames())
+        import time
+        time.sleep(0.2)
+        link.pump()
+        link.clear(CH_SELF)
+        st = link.hub_status()
+        assert st["motion"]["motors"] == 15 and st["motion"]["poses"] == [0, 1, 2]
+        assert link.command(m55hub.CMD_BUTTON, bytes([0])) == 0
+        deadline = time.time() + 5
+        while time.time() < deadline and link.hub_status()["motion"]["pose"] != 1:
+            time.sleep(0.05)
+        st = link.hub_status()
+        assert st["motion"]["pose"] == 1 and st["motion"]["state"] == "idle"
+        assert _positions(hub) == POSES[1]
+    finally:
+        link.close()
+
+
+def _closed_loop_transcript(step, mask):
+    """Drive one hub implementation together with pretend boards.
+
+    ``step(lines) -> output lines`` runs the implementation; what it sends to
+    a board is answered by a pretend board and fed back on the next round."""
+    from dxl_sim import Board
+    boards = [Board(ids) for ids in SIX_BOARDS]
+    boards[3].servos[15].table[132:136] = (-131073).to_bytes(4, "little", signed=True)  # FF FF FD FF
+    transcript, pending = [], []
+    script = [["P " + _table_frames().hex()],
+              ["P " + _frame(0xA5, bytes([0])).hex()]] + [["T 7"]] * 220 \
+        + [["P " + _frame(0xA5, bytes([1])).hex()]] + [["T 7"]] * 40 \
+        + [["P " + (bytes([1]) + make_packet(6, 1)).hex()], ["P " + _frame(0xA3).hex()]] \
+        + [["T 7"]] * 10 + [["P " + _frame(0xA4).hex()], ["P " + _frame(0x01).hex()]]
+    for lines in script:
+        out = step(pending + lines + ["R"])
+        transcript.append(out)
+        pending = []
+        for line in out:
+            if line.startswith("b "):
+                ch = int(line[2])
+                reply = boards[ch].feed(bytes.fromhex(line[4:]))
+                if reply and (mask >> ch) & 1:
+                    pending.append(f"B {ch} " + reply.hex())
+    return transcript
+
+
+def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
+    exe, mask = c_hub2
+    proc = subprocess.Popen([exe, "--script"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            text=True, bufsize=1)
+
+    def c_step(lines):
+        proc.stdin.write("\n".join(lines) + "\n")
+        proc.stdin.flush()
+        out = []
+        while True:
+            line = proc.stdout.readline().rstrip("\n")
+            out.append(line)
+            if line == ".":
+                return out
+
+    core = HubCore(mask)
+
+    def py_step(lines):
+        for line in lines:
+            if line[0] == "P":
+                core.pc_in += bytes.fromhex(line[2:])
+            elif line[0] == "B":
+                core.bus_in[int(line[2])] += bytes.fromhex(line[4:])
+            elif line[0] == "T":
+                core.now_ms += int(line[2:])
+        return _run_python(core)
+
+    try:
+        c_out = _closed_loop_transcript(c_step, mask)
+    finally:
+        proc.stdin.close()
+        proc.wait(5)
+    py_out = _closed_loop_transcript(py_step, mask)
+    assert c_out == py_out
+    assert sum(1 for out in py_out for line in out if line.startswith("b ")) > 200
+    assert core.motion.current_pose == core.motion.POSE_NONE     # after stop + torque off
+
+
+# ------------------------------------------------------------------------------
+# 4. The two phases side by side, and the command-line tool of phase 2
+# ------------------------------------------------------------------------------
+
+def test_phase1_simulator_has_no_motion_player():
+    hub = SimHub(phase=1)
+    reply = hub.feed(_frame(0x01))
+    assert reply[10] == 2                                   # HUB_VERSION of phase 1
+    assert len(reply) == 1 + 7 + 2 + 6 + 60 + 1 + 2
+    assert hub.feed(_frame(0xA5, bytes([0]))) == b""        # motion commands: no answer
+    ping = bytes([0]) + make_packet(7, 1)
+    assert hub.feed(ping)[:1] == b"\x00"                    # passing packets on still works
+
+
+def test_phase2_status_is_phase1_status_plus_seven_bytes():
+    one, two = SimHub(phase=1).feed(_frame(0x01)), SimHub(phase=2).feed(_frame(0x01))
+    assert two[10] == 3 and len(two) == len(one) + 7
+    assert two[11:-9] == one[11:-2]                         # same counters, same order
+
+
+def _poses_cli(*args):
+    tool = os.path.join(ROOT, "2_phase2_buttons", "pc", "m55_poses.py")
+    return subprocess.run([sys.executable, tool, *args], capture_output=True, text=True, timeout=60)
+
+
+def test_poses_tool_demo_table_is_refused_on_a_real_port():
+    out = _poses_cli("download", "--demo", "--port", "COM7")
+    assert out.returncode == 1 and "simulator only" in out.stdout
+    out = _poses_cli("download", "--demo")
+    assert out.returncode == 1 and "simulator only" in out.stdout
+
+
+def test_poses_tool_from_the_command_line(sim):
+    hub, device = sim
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    out = _poses_cli("play", "grasp", "--port", device)
+    assert out.returncode == 1 and "no table" in out.stdout
+    out = _poses_cli("download", "--demo", "--port", device)
+    assert out.returncode == 0 and "Downloaded 15 motors x 4 poses" in out.stdout
+    out = _poses_cli("button", "0", "--port", device)
+    assert out.returncode == 0 and "hand is at: grasp" in out.stdout
+    assert {int.from_bytes(s.table[132:136], "little")
+            for board in hub.boards[:5] for s in board.servos.values()} == {3000}
+    out = _poses_cli("button", "0", "--port", device)
+    assert out.returncode == 0 and "hand is at: open" in out.stdout
+    out = _poses_cli("play", "pinch", "--ms", "200", "--port", device)
+    assert out.returncode == 0 and "hand is at: pinch" in out.stdout
+    out = _poses_cli("torque-off", "--port", device)
+    assert out.returncode == 0
+    assert all(s.table[64] == 0 for board in hub.boards[:5] for s in board.servos.values())
+    out = _poses_cli("status", "--port", device.replace("socket://", "socket://x"))
+    assert out.returncode == 1 and "STOP" in out.stdout
+
+
+def test_real_board_test_tool_passes_on_both_phases():
+    import socket
+    tool = os.path.join(ROOT, "1_phase1_pc_control", "pc", "hub_test.py")
+    for phase in (1, 2):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        hub = SimHub(phase=phase)
+        ready, stop = threading.Event(), threading.Event()
+        thread = threading.Thread(target=serve, args=("127.0.0.1", port, hub),
+                                  kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
+        thread.start()
+        assert ready.wait(5)
+        try:
+            out = subprocess.run([sys.executable, tool, "--port", f"socket://127.0.0.1:{port}",
+                                  "all", "--rounds", "50"], capture_output=True, text=True, timeout=120)
+        finally:
+            stop.set()
+            thread.join(5)
+        assert out.returncode == 0 and "RESULT: PASS" in out.stdout, out.stdout

@@ -1,12 +1,15 @@
 /*
  * hub_host_test.c - runs hub.c on the PC, no M55M1 needed.
  *
- *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I../M55_Hub6 ../M55_Hub6/hub.c hub_host_test.c -o hub_host_test
+ * Phase 1 firmware (F = ../../1_phase1_pc_control/firmware/M55_Hub6):
+ *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I$F $F/hub.c hub_host_test.c -o hub_host_test
+ * Phase 2 firmware (F = ../../2_phase2_buttons/firmware/M55_Hub6_P2):
+ *   cc -std=c99 -Wall -Wextra -DHUB_BUS_MASK=0x3F -I$F $F/hub.c $F/motion.c hub_host_test.c -o hub_host_test
  *   (the built-in checks use all 6 boards, so build them with mask 0x3F)
  *   ./hub_host_test            built-in checks, prints PASS/FAIL
  *   ./hub_host_test --script   reads commands on stdin (used by
- *                              tools/m55hub/test_m55hub.py to compare hub.c
- *                              with the Python simulator byte for byte)
+ *                              test_m55hub.py to compare the C code with
+ *                              the Python simulator byte for byte)
  *
  * Script commands, one per line:
  *   P <hex>       bytes arriving from the PC
@@ -137,10 +140,15 @@ static int script(void)
                 if (q_len(&s_bus_in[ch]) == 0) q_clear(&s_bus_in[ch]);
             }
             printf(".\n");
+            fflush(stdout);
             break;
         case 'S': {
             const hub_stats_t *st = hub_stats();
+#if HUB_VERSION >= 3u
+            printf("s %u %u %u", st->pc_junk, st->pc_bad_crc, st->pc_busy);
+#else
             printf("s %u %u", st->pc_junk, st->pc_bad_crc);
+#endif
             for (ch = 0; ch < (int)HUB_NUM_BUS; ch++) {
                 printf(" %u %u %u %u", st->bus[ch].to_bus, st->bus[ch].to_pc,
                        st->bus[ch].junk, st->bus[ch].bad_crc);
@@ -242,8 +250,13 @@ static int builtin(void)
       crc = hub_crc16(p, 8); p[8] = (uint8_t)crc; p[9] = (uint8_t)(crc >> 8);
       pc_frame(HUB_CH_SELF, p, sizeof p); }
     run();
+#if HUB_VERSION >= 3u   /* phase 2: + motion state (5) + pc_busy (2) */
+    CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 1 + 5 + 2 + 2);
+    CHECK(s_pc_out.d[q_len(&s_pc_out) - 10] == HUB_BUS_MASK);
+#else
     CHECK(q_len(&s_pc_out) == 1 + 7 + 2 + 6 + 60 + 1 + 2);
     CHECK(s_pc_out.d[q_len(&s_pc_out) - 3] == HUB_BUS_MASK);
+#endif
     CHECK(s_pc_out.d[0] == HUB_CH_SELF && s_pc_out.d[8] == 0x55 && s_pc_out.d[10] == HUB_VERSION);
     CHECK(hub_crc16(s_pc_out.d + 1, (uint16_t)(q_len(&s_pc_out) - 3)) ==
           (uint16_t)(s_pc_out.d[q_len(&s_pc_out) - 2] | (s_pc_out.d[q_len(&s_pc_out) - 1] << 8)));

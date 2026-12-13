@@ -5,9 +5,14 @@ its data line: bytes in, answers out. Timing is ideal (answers are instant).
 """
 from __future__ import annotations
 
+import os
+import sys
 from typing import Dict, Iterable, List
 
-from m55hub import Parser, crc_ok, make_packet, unstuff
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "1_phase1_pc_control", "pc"))   # m55hub.py
+
+from m55hub import Parser, crc_ok, make_packet, unstuff   # noqa: E402
 
 PING, READ, WRITE, REBOOT = 0x01, 0x02, 0x03, 0x08
 SYNC_READ, SYNC_WRITE, STATUS = 0x82, 0x83, 0x55

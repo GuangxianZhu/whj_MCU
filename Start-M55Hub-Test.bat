@@ -36,7 +36,7 @@ if not defined PY (
   pause
   exit /b 1
 )
-set VENV=%~dp0tools\m55hub\.venv
+set VENV=%~dp0m55_hub\.venv
 if not exist "%VENV%\Scripts\python.exe" (
   echo [setup] creating %VENV%
   %PY% -m venv "%VENV%"
@@ -57,7 +57,7 @@ if errorlevel 1 (
     exit /b 1
   )
 )
-cd /d "%~dp0tools\m55hub"
+cd /d "%~dp0m55_hub"
 
 :menu
 echo.
@@ -86,21 +86,21 @@ if "%CHOICE%"=="7" set WHAT=stress& goto real
 goto menu
 
 :sim_all
-start "M55 simulator" /min %VPY% sim_hub.py --tcp 7656
+start "M55 simulator" /min %VPY% 0_virtual\sim_hub.py --tcp 7656
 timeout /t 2 /nobreak >nul
-%VPY% hub_test.py --port socket://127.0.0.1:7656 all
+%VPY% 1_phase1_pc_control\pc\hub_test.py --port socket://127.0.0.1:7656 all
 taskkill /fi "WINDOWTITLE eq M55 simulator*" /f >nul 2>nul
 goto menu
 
 :sim_loop
-start "M55 simulator" /min %VPY% sim_hub.py --tcp 7656 --loopback
+start "M55 simulator" /min %VPY% 0_virtual\sim_hub.py --tcp 7656 --loopback
 timeout /t 2 /nobreak >nul
-%VPY% hub_test.py --port socket://127.0.0.1:7656 loopback
+%VPY% 1_phase1_pc_control\pc\hub_test.py --port socket://127.0.0.1:7656 loopback
 taskkill /fi "WINDOWTITLE eq M55 simulator*" /f >nul 2>nul
 goto menu
 
 :sim_run
-start "M55 simulator (port 7655)" %VPY% sim_hub.py --tcp 7655
+start "M55 simulator (port 7655)" %VPY% 0_virtual\sim_hub.py --tcp 7655
 echo The simulator runs in its own window on socket://127.0.0.1:7655
 echo Close that window to stop it.
 goto menu
@@ -113,7 +113,7 @@ if not defined COMPORT (
   echo.
   set /p COMPORT=COM port of the M55M1 ^(for example COM7^): 
 )
-%VPY% hub_test.py --port !COMPORT! %WHAT%
+%VPY% 1_phase1_pc_control\pc\hub_test.py --port !COMPORT! %WHAT%
 goto menu
 
 :end

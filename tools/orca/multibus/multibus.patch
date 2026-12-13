@@ -1,9 +1,9 @@
 diff --git a/orca_core/hardware/m55hub.py b/orca_core/hardware/m55hub.py
 new file mode 100644
-index 0000000..6d995e1
+index 0000000..8ea4095
 --- /dev/null
 +++ b/orca_core/hardware/m55hub.py
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,374 @@
 +"""PC side of the M55M1 6-way hub ("PC -> M55M1 -> 6 x KM1M7C -> servos").
 +
 +Frame format on the PC <-> M55M1 link, the same in both directions::
@@ -47,6 +47,18 @@ index 0000000..6d995e1
 +MAGIC = b"\xff\xff\xfd\x00"
 +PORT_PREFIX = "m55:"
 +DEFAULT_BAUD = 1000000
++
++
++MOTION_STATES = {0: "idle", 1: "waiting for the PC to go quiet", 2: "reading positions", 3: "moving"}
++MOTION_ERRORS = {0: "ok",
++                 1: "no table: motors or this pose were never downloaded",
++                 2: "the PC kept talking to the boards",
++                 3: "a servo did not answer the position read; nothing was moved",
++                 4: "bad command",
++                 5: "busy: a move is already running"}
++CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
++CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
++POSE_NUMBERS = {"open": 0, "grasp": 1, "pinch": 2, "neutral": 3}
 +
 +
 +def hub_baud() -> int:
@@ -260,7 +272,23 @@ index 0000000..6d995e1
 +        # version 2 and later: which boards are switched on in the firmware
 +        status["mask"] = p[at] if len(p) > at else (1 << p[1]) - 1
 +        status["enabled"] = [ch for ch in range(p[1]) if (status["mask"] >> ch) & 1]
++        if len(p) >= at + 8:        # version 3 and later: the motion player
++            status["motion"] = {"state": MOTION_STATES.get(p[at + 1], str(p[at + 1])),
++                                "error": p[at + 2],
++                                "error_text": MOTION_ERRORS.get(p[at + 2], "?"),
++                                "poses": [n for n in range(8) if (p[at + 3] >> n) & 1],
++                                "motors": p[at + 4],
++                                "pose": None if p[at + 5] == 0xFF else p[at + 5]}
++            status["pc_busy"] = u16(at + 6)
 +        return status
++
++    def command(self, inst: int, params: bytes = b"", timeout: float = 0.3) -> int:
++        """Send one command to the M55M1 itself; returns its error byte
++        (0 = accepted), or -1 when it did not answer."""
++        got = self.transact(CH_SELF, make_packet(CH_SELF, inst, params), timeout)
++        if not got or not crc_ok(got[0]) or got[0][7] != 0x55:
++            return -1
++        return got[0][8]
 +
 +
 +# ------------------------------------------------------------------------------

@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""Generate docs/新架构_M55M1/改了哪里_文件说明.md from the real source files.
+"""Generate the two "what changed" documents from the real source files.
 
     python tools/gen_m55_changes_doc.py .
 
-Every "现在" code block is cut out of the file in this repository at run
-time, so the document cannot drift from the code. The "原文" blocks are
-short excerpts of the BSP sample SampleCode/StdDriver/UART_TxRxFunction/main.c
-(OpenNuvoton/M55M1BSP, Apache-2.0).
+Writes
+  m55_hub/1_phase1_pc_control/改了哪里_文件说明.md   (phase 1 against the BSP sample)
+  m55_hub/2_phase2_buttons/比第一阶段多改了哪里.md    (phase 2 against phase 1)
+
+Every "现在" code block and every diff is taken from the files in this
+repository at run time, so the documents cannot drift from the code. The
+"原文" blocks of the first document are short excerpts of the BSP sample
+SampleCode/StdDriver/UART_TxRxFunction/main.c (OpenNuvoton/M55M1BSP, Apache-2.0).
 """
+import difflib
 import os
 import sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-FW = "firmware/m55_hub/M55_Hub6/"
-PC = "tools/m55hub/"
+FW = "m55_hub/1_phase1_pc_control/firmware/M55_Hub6/"
+PC = "m55_hub/1_phase1_pc_control/pc/"
+FW2 = "m55_hub/2_phase2_buttons/firmware/M55_Hub6_P2/"
 
 
 def cut(path, start, end=None, lang=None, through=None):
@@ -41,7 +47,7 @@ add = DOC.append
 
 add("""# 改了哪里：文件说明（原文 + 备注）
 
-日期：2026-12-13。这份文档由 `tools/gen_m55_changes_doc.py` 从仓库里的源文件直接截取生成，“现在”的代码和文件里的一字不差。
+这是**第一阶段**（电脑控手）的改动说明。这份文档由 `tools/gen_m55_changes_doc.py` 从仓库里的源文件直接截取生成，“现在”的代码和文件里的一字不差。第二阶段在这个基础上又加了什么，看 [`../2_phase2_buttons/比第一阶段多改了哪里.md`](../2_phase2_buttons/比第一阶段多改了哪里.md)。
 
 ## 0. 先看全貌
 
@@ -55,57 +61,22 @@ PC                                   M55M1                          M7C × 5（�
 └───────────────────────┘          └──────────────────────┘
 ```
 
-| 文件 | 新增还是改动 | 对照的原文 | 在哪运行 |
+| 文件（相对这个文件夹） | 新增还是改动 | 对照的原文 | 在哪运行 |
 |---|---|---|---|
-| `firmware/m55_hub/M55_Hub6/main.c` | **改写** | BSP 例程 `SampleCode\\StdDriver\\UART_TxRxFunction\\main.c`（你那一路透传也是从它改的） | M55 |
-| `firmware/m55_hub/M55_Hub6/hub.c`、`hub.h`、`hub_port.h` | 新增 | 无 | M55 |
-| `firmware/m55_hub/M55_Hub6/Keil/` | 复制例程的工程，改 2 处 | 例程的 `Keil\\UART_TxRxFunction.uvprojx` | Keil |
-| `tools/orca/multibus/multibus_client.py` | **改动：加 10 行** | 11 月的版本 | PC |
-| `tools/m55hub/m55hub.py` | 新增 | 无 | PC |
-| `tools/m55hub/buses_m55.yaml` | 新增 | 11 月的 `buses.yaml` | PC |
-| `tools/m55hub/sim_hub.py`、`dxl_sim.py`、`hub_test.py` | 新增（只用于测试） | 无 | PC |
+| `firmware/M55_Hub6/main.c` | **改写** | BSP 例程 `SampleCode\\StdDriver\\UART_TxRxFunction\\main.c`（你那一路透传也是从它改的） | M55 |
+| `firmware/M55_Hub6/hub.c`、`hub.h`、`hub_port.h` | 新增 | 无 | M55 |
+| `firmware/M55_Hub6/Keil/` | 复制例程的工程，改 2 处 | 例程的 `Keil\\UART_TxRxFunction.uvprojx` | Keil |
+| 仓库根目录的 `tools/orca/multibus/multibus_client.py` | **改动：加 10 行** | 11 月的版本 | PC |
+| `pc/m55hub.py` | 新增 | 无 | PC |
+| `pc/buses_m55.yaml` | 新增 | 11 月的 `buses.yaml` | PC |
+| `pc/hub_test.py` | 新增（只用于测试） | 无 | PC |
+| `../0_virtual/sim_hub.py`、`dxl_sim.py` | 新增（假的 M55、M7C、舵机） | 无 | PC |
 
 **没有动的**：M7C 的固件、舵机的任何设置、orca_core 的其它文件（`hardware_hand.py` 还是 11 月加的那 3 处）、标定文件。
 
-## 1. 不用 bat，直接敲命令
+## 1. 命令在哪
 
-只需要 Python 和 pyserial。命令都在仓库的 `tools\\m55hub` 文件夹里运行。
-
-```bat
-pip install pyserial
-cd tools\\m55hub
-```
-
-**在家，没有硬件**：开两个命令行窗口。
-
-```bat
-rem 窗口 1：启动假的 M55（带假 M7C、假舵机），一直开着
-python sim_hub.py
-
-rem 窗口 2：对着它测试
-python hub_test.py --port socket://127.0.0.1:7655 all
-```
-
-回环测试：窗口 1 按 Ctrl+C 停掉，改成 `python sim_hub.py --loopback`，窗口 2 运行 `python hub_test.py --port socket://127.0.0.1:7655 loopback`。
-
-**周一，真板**（把 `COM7` 换成 M55 的 COM 号）：
-
-```bat
-python hub_test.py --port COM7 status
-python hub_test.py --port COM7 loopback
-python hub_test.py --port COM7 scan
-python hub_test.py --port COM7 stress
-```
-
-| 命令最后一个词 | 做什么 |
-|---|---|
-| `status` | 问 M55：你活着吗，转发了多少包 |
-| `loopback` | 每路 UART 的 TX、RX 用杜邦线短接，发出去的包应该原样回来 |
-| `scan` | 每块 M7C 后面有哪些舵机 ID 在回答 |
-| `stress` | 把所有舵机读 1000 轮，数失败次数 |
-| `all` | status + scan + stress |
-
-每条命令最后一行是 `RESULT: PASS` 或 `RESULT: FAIL`。
+怎么烧、怎么接线、敲什么命令，都在这个文件夹的 [`README.md`](README.md) 里。没有硬件时先照 [`../0_virtual/README.md`](../0_virtual/README.md) 在电脑上练一遍，命令是同一套。
 
 ## 2. M55 的 `main.c`：对照原例程逐段看
 
@@ -223,7 +194,7 @@ add(cut(FW + "main.c", "static int ring_get(", through="uint16_t hub_port_rx_los
 add("""备注：
 - `..._getc` = 从环形缓冲取一个字节，没有就返回 -1。
 - `..._write` = 发送，直接用 BSP 的 `UART_Write`。
-- 这样分开的好处：`hub.c` 可以原封不动地在电脑上编译运行（`firmware/m55_hub/test/hub_host_test.c` 提供了一套假的这 6 个函数），所以分发逻辑在没有板子的情况下已经测过。
+- 这样分开的好处：`hub.c` 可以原封不动地在电脑上编译运行（`m55_hub/0_virtual/tests/hub_host_test.c` 提供了一套假的这 6 个函数），所以分发逻辑在没有板子的情况下已经测过。
 
 ## 3. `hub.c`：分发逻辑（全新）
 
@@ -348,7 +319,138 @@ add("""
 orca_core 启动时会提示 1 号（手腕）和 10 号（拇指根部，和手腕在同一块板上）电机没有应答，并把它们排除，其余 15 个正常工作。
 """)
 
-out = os.path.join(ROOT, "docs", "新架构_M55M1", "改了哪里_文件说明.md")
+out = os.path.join(ROOT, "m55_hub", "1_phase1_pc_control", "改了哪里_文件说明.md")
+with open(out, "w", encoding="utf-8", newline="\n") as handle:
+    handle.write("\n\n".join(part.strip("\n") for part in DOC) + "\n")
+print("wrote", out)
+
+
+# ------------------------------------------------------------------------------
+# Phase 2 against phase 1
+# ------------------------------------------------------------------------------
+
+def diff(one, two, context=2):
+    """Unified diff of a phase 1 file against the phase 2 file, as a code block."""
+    a = open(os.path.join(ROOT, one), encoding="utf-8").read().split("\n")
+    b = open(os.path.join(ROOT, two), encoding="utf-8").read().split("\n")
+    lines = list(difflib.unified_diff(a, b, "第一阶段", "第二阶段", n=context, lineterm=""))
+    return "```diff\n" + "\n".join(lines) + "\n```"
+
+
+DOC = []
+add = DOC.append
+
+add("""# 第二阶段比第一阶段多改了哪里
+
+这份文档由 `tools/gen_m55_changes_doc.py` 生成。下面的对比是把两个阶段的文件直接逐行比出来的：`-` 开头是第一阶段的原文，`+` 开头是第二阶段新加或改成的，没有符号的是没变的上下文。
+
+## 0. 全貌
+
+第二阶段的固件 = 第一阶段的固件 + 一个“动作播放器”。电脑控手的那条路一行逻辑都没变。
+
+```
+                 第一阶段已有                         第二阶段新增
+PC ──USB──→ hub.c 看板号分发 ──UART──→ M7C     motion.c 动作播放器
+                    ↑                              │ 按键 BTN0 / BTN1 触发
+                    └──── 自己生成 Dynamixel 包 ────┘ （和 PC 的包走同一个出口）
+```
+
+| 文件 | 相对第一阶段 | 内容 |
+|---|---|---|
+| `firmware/M55_Hub6_P2/motion.c`、`motion.h` | **新增** | 动作播放器：存姿势表、读当前位置、分小步走过去 |
+| `firmware/M55_Hub6_P2/hub.c` | 改动 | 把发给 M55 自己的命令交给 motion；动作进行时挡住 PC 的包 |
+| `firmware/M55_Hub6_P2/hub.h` | 改动 | 版本号 2 → 3；多一个计数 `pc_busy` |
+| `firmware/M55_Hub6_P2/main.c` | 改动 | 两个按键（消抖），黄灯在动作时也亮 |
+| `firmware/M55_Hub6_P2/hub_port.h` | 没变 | |
+| `firmware/M55_Hub6_P2/Keil/` | 改 2 处 | 工程名换成 `M55_Hub6_P2`；工程里多加一个 `motion.c` |
+| `pc/m55_poses.py` | **新增** | PC 端：用 orca_core 的标定算出姿势表，下载到 M55；也能从命令行“按按键” |
+| 第一阶段的 `pc/m55hub.py` | 加了几行 | 认识状态应答里多出来的 7 个字节；多一个 `command()` 函数。第一阶段固件照常能用 |
+
+**没有动的**：M7C 的固件、orca_core、标定文件、`buses.yaml`。
+
+## 1. `motion.h`：动作播放器的全部规则（新文件）
+
+一次动作分 3 步，任何一步不满足就停在原地并记下原因：
+
+```
+按键 / PC 命令
+   │
+   ▼
+① 等 PC 安静      PC 连续 20 ms 没给 M7C 发包才开始；等 500 ms 还不安静 → 放弃（错误 2）
+   │
+   ▼
+② 读当前位置      向每块板发一次 Sync Read；50 ms 内有舵机没回答 → 放弃，什么都不动（错误 3）
+   │
+   ▼
+③ 分小步走过去    先写电流上限、再开力矩，然后每 20 ms 发一步目标位置，默认 1 秒走完
+   │
+   ▼
+ 完成，回到空闲
+```
+
+②、③ 期间 PC 发给 M7C 的包会被 M55 丢掉并计数（`pc_busy`），舵机的应答由 M55 自己收下，不转给 PC。
+
+时间、姿势编号、命令、状态、错误码都在这里：
+""")
+add(cut(FW2 + "motion.h", "#define MOTION_MAX_MOTORS", "#define MOTION_ERR_BUSY"))
+add("""
+按键规则（`motion.c` 的 `motion_button`）：
+""")
+add(cut(FW2 + "motion.c", "uint8_t motion_button("))
+add("""
+- BTN0：手不在“握拳”就握拳，已经握拳就张开。
+- BTN1：手不在“捏”就捏，已经捏就张开。
+- 姿势表存在 M55 的内存（RAM）里，M55 复位或断电后要重新下载一次。
+
+## 2. `hub.h`
+""")
+add(diff(FW + "hub.h", FW2 + "hub.h"))
+add("""
+## 3. `hub.c`
+
+备注：
+
+- `answer_self`：第一阶段只认 ping（问状态）。现在别的指令交给 `motion_command`，应答里的错误字节就是结果（0 = 接受）。
+- 状态应答在最后多了 7 个字节：动作状态 5 个 + `pc_busy` 2 个。
+- `poll_pc`：动作占着总线时，PC 发给 M7C 的包不转发，只计数。
+- `poll_bus`：M7C 回来的包先问 motion “是不是你要的”，是就不转给 PC。
+- `hub_poll` 末尾多调一次 `motion_poll`，动作就是在这里一步一步往前走的。
+""")
+add(diff(FW + "hub.c", FW2 + "hub.c"))
+add("""
+## 4. `main.c`
+
+备注：
+
+- 按键是板上的 BTN0（PI11）、BTN1（PH1），按下 = 低电平。
+- 消抖：每 10 ms 看一次，连续 3 次都是低才算按了一下，一直按着只算一次。
+- 黄灯：有包经过时亮，动作进行时也亮。
+""")
+add(diff(FW + "main.c", FW2 + "main.c"))
+add("""
+## 5. Keil 工程
+
+把第二阶段工程文件里的名字换回 `M55_Hub6` 之后和第一阶段比，只多这一段：
+""")
+one = open(os.path.join(ROOT, FW + "Keil/M55_Hub6.uvprojx"), encoding="utf-8").read().split("\n")
+two = open(os.path.join(ROOT, FW2 + "Keil/M55_Hub6_P2.uvprojx"), encoding="utf-8").read() \
+    .replace("M55_Hub6_P2", "M55_Hub6").split("\n")
+add("```diff\n" + "\n".join(difflib.unified_diff(one, two, "第一阶段", "第二阶段", n=2, lineterm=""))
+    + "\n```")
+add("""
+## 6. PC 端 `m55_poses.py`（新文件）
+
+姿势怎么算出来的（`compute_table`），用的是 orca_core 自己的两步：比例 → 关节角 → 电机角，再换成舵机的原始位置值（一圈 4096 格）：
+""")
+add(cut("m55_hub/2_phase2_buttons/pc/m55_poses.py", "        for name, fractions in FRACTIONS.items():",
+        "            raw[name] = "))
+add("""
+- 姿势的比例数字和 orca_core 自带演示（`demo_poses.yaml`）里的张开、握拳、捏相同。
+- 这个脚本**不会做标定**：手没有标定文件就直接停下并提示。
+- 不在 `buses.yaml` 里的电机、没应答的电机（现在是手腕 1 号和拇指 10 号）自动排除。
+""")
+
+out = os.path.join(ROOT, "m55_hub", "2_phase2_buttons", "比第一阶段多改了哪里.md")
 with open(out, "w", encoding="utf-8", newline="\n") as handle:
     handle.write("\n\n".join(part.strip("\n") for part in DOC) + "\n")
 print("wrote", out)
