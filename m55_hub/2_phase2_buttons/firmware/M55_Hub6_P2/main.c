@@ -23,6 +23,15 @@
  *
  * UART0 is the PC link, so printf() must not be used in this program.
  *
+ * How to build (no new Keil project needed):
+ *   1. In the folder of the BSP sample project that already downloads on your
+ *      PC (SampleCode\StdDriver\UART_TxRxFunction), rename its main.c to keep it.
+ *   2. Copy this main.c and hub.c, hub.h, hub_port.h, motion.c, motion.h
+ *      into that folder.
+ *   3. In Keil: right-click the group "User" -> Add Existing Files to Group
+ *      'User'... -> hub.c and motion.c. The .h files need not be added.
+ *   4. Rebuild, download. Nothing else in the project changes.
+ *
  * Green LED (PD5) blinks once a second: the program is running.
  * Yellow LED (PD6) is lit while packets are passing or a motion is playing.
  *
