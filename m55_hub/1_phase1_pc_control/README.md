@@ -20,6 +20,7 @@ flowchart LR
 | `pc/hub_test.py` | 测试脚本：status / loopback / scan / stress |
 | `pc/m55hub.py` | PC 端：把 M55 后面的每块板变成一个“虚拟串口”，板号自动加 |
 | `pc/buses_m55.yaml` | orca_core 用的表：哪些舵机 ID 在哪块板 |
+| `pc/setup_orca.py` | 一条命令把现有的 orca_core 切到“经 M55”（F 步），`--undo` 切回去 |
 | `改了哪里_文件说明.md` | 固件对照 BSP 原例程逐段说明 |
 
 没有硬件时先做 [`../0_virtual/README.md`](../0_virtual/README.md)，下面的命令在那里都能练。
@@ -58,7 +59,7 @@ PC ──USB──→ M55 ──UART──→ M7C ──→ 舵机
 
 ## 周一联调清单
 
-每一步通过再做下一步。命令都在 `m55_hub\1_phase1_pc_control\pc` 里敲，`COM7` 换成 M55 的 COM 号。
+每一步通过再做下一步。命令都在 `m55_hub\1_phase1_pc_control\pc` 里敲。M55 的 COM 号不用填，脚本自己找（见 B 步的说明）。
 
 ```bat
 cd m55_hub\1_phase1_pc_control\pc
@@ -101,12 +102,20 @@ cd m55_hub\1_phase1_pc_control\pc
 2. 运行：
 
 ```bat
-python hub_test.py --port COM7 status
+python hub_test.py status
 ```
 
-通过：`[ OK ] status: hub firmware version 2, boards switched on: [0, 1, 2, 3, 4]`。
+通过：先打印一行 `M55M1 found on COM7`（数字是它自己找到的），然后 `[ OK ] status: hub firmware version 2, boards switched on: [0, 1, 2, 3, 4]`。
 
-不过时：COM 号对不对；VCOM 拨码开关；有没有别的程序占着这个口。
+不过时：打印 `no M55M1 hub found. Asked: COM3, COM7 ...` = 这些口都问过了，没有一个是 M55。查 USB 线、固件烧了没有、VCOM 拨码开关、有没有别的程序占着这个口。
+
+COM 号怎么自动找的：脚本向电脑上每一个 USB 串口发一个 11 字节的询问（“你是 M55 吗”），只有烧了这个固件的 M55 会回答。别的设备收到后不认识，不会有动作。
+
+| 想要 | 写法 |
+|---|---|
+| 自动找（默认） | 什么都不写：`python hub_test.py status` |
+| 自己指定 | `python hub_test.py --port COM7 status` |
+| 整台电脑都固定用某个口，不让它去问别的串口 | 先执行 `set M55HUB_PORT=COM7` |
 
 两段的速度：
 
@@ -133,7 +142,7 @@ python hub_test.py --port COM7 status
 | 5（关着） | UART6 | D4（PC11） | D5（PC12） | 不接 |
 
 ```bat
-python hub_test.py --port COM7 loopback
+python hub_test.py loopback
 ```
 
 通过：5 行 `[ OK ] loopback board n`，加一行 `5 boards at the same time`。
@@ -151,7 +160,7 @@ python hub_test.py --port COM7 loopback
 3. 给舵机上电，运行：
 
 ```bat
-python hub_test.py --port COM7 scan
+python hub_test.py scan
 ```
 
 通过：`board 0 (UART1): [...]` 里是这块 M7C 后面的 3 个舵机 ID（食指那块是 `[7, 8, 9]`）。这一路的硬件 12-11 已经确认过，这里验证的是新固件。
@@ -176,43 +185,78 @@ python hub_test.py --port COM7 scan
    ```
 
    检查：断电状态下，万用表打到蜂鸣档，一支表笔碰 M55 的 GND，另一支依次碰每块 M7C 的 GND，都响才算接好。
-2. `python hub_test.py --port COM7 scan`：应该是 5 行、共 15 个舵机，每块板上的 ID 和最上面的图一致。出现 `[WARN] IDs ... answer on more than one board` = 两条 DATA 线在电源板上连在一起了。
-3. `python hub_test.py --port COM7 stress`：通过标准是 `failed reads 0`。把 `median` 那个毫秒数发给我。
+2. `python hub_test.py scan`：应该是 5 行、共 15 个舵机，每块板上的 ID 和最上面的图一致。出现 `[WARN] IDs ... answer on more than one board` = 两条 DATA 线在电源板上连在一起了。
+3. `python hub_test.py stress`：通过标准是 `failed reads 0`。把 `median` 那个毫秒数发给我。
 4. 最后打印的表里，`junk`、`bad_crc`、`lost` 三列应该都是 0。不是 0 就是那一路有干扰或丢字节。
 
 ### F. orca_core 经 M55 控制手
 
 **硬件**：和 E 相同，接线不用动。PC 上多需要 orca_core 的运行环境、`config.yaml` 和标定文件。这一步手会动，手边不要放东西。
 
-不新建 orca_core。继续用现在那份（11 月改过、能控 6 块 M7C 的那份），加 1 个文件、换 1 个文件、换 1 个设置：
+不新建 orca_core。继续用现在那份（11 月改过、能控 6 块 M7C 的那份），加 1 个文件、换 1 个文件、换 1 个设置。
+
+**一条命令换好**（在平时运行 orca 脚本的那个环境里敲，`%CFG%` 是你的 `config.yaml` 的路径）：
+
+```bat
+uv run python <whj_MCU>\m55_hub\1_phase1_pc_control\pc\setup_orca.py %CFG%
+```
+
+它做的就是下面图里的 3 件事，每一件都先留底，不会给手发任何东西：
 
 ```
 orca_core\orca_core\hardware\
-├─ multibus_client.py   ← 用新的覆盖（只比 11 月的多 10 行）
-├─ m55hub.py            ← 新增，复制进来
+├─ multibus_client.py   ← 用新的覆盖（只比 11 月的多 10 行），旧的留成 multibus_client.py.bak
+├─ m55hub.py            ← 新增
 └─ 其它文件              ← 不动
 
 orca_core\orca_core\hardware_hand.py   ← 不动（11 月改的 3 处保留）
 
 手的设置文件夹\
 ├─ config.yaml          ← 不动（已经是 port: multibus）
-├─ buses.yaml           ← 换成 M55 版，旧的改名留底
+├─ buses.yaml           ← 换成 M55 版，旧的留成 buses_6com.yaml
 └─ calibration.yaml     ← 不动
 ```
+
+通过：最后一行 `[ OK ] done.`。退回 6 个 COM 口的接法：同一条命令后面加 `--undo`。
+
+`buses.yaml` 里不用填 COM 号：M55 版的端口写的是 `m55:0@auto`，`auto` = 自己找 M55（和 B 步同一个办法）。换 USB 口、COM 号变了也不用改文件。想写死就把 `auto` 换成 `COM7`。
+
+不用脚本、手动做也行，结果相同：
 
 | 步 | 文件 | 从哪拿 | 做法 |
 |---|---|---|---|
 | 1 | `m55hub.py` | 这里的 `pc\` | 复制进 `orca_core\orca_core\hardware\` |
-| 2 | `multibus_client.py` | 仓库根目录 `tools\orca\multibus\` | 先把旧的复制一份留底（比如 `multibus_client.py.bak`），再覆盖 |
-| 3 | `buses.yaml` | 这里的 `pc\buses_m55.yaml` | 旧的改名 `buses_6com.yaml`；新的复制到 `config.yaml` 旁边，改名 `buses.yaml`，把里面的 `COM7` 都换成 M55 的 COM 号 |
+| 2 | `multibus_client.py` | 仓库根目录 `tools\orca\multibus\` | 先把旧的复制一份留底，再覆盖 |
+| 3 | `buses.yaml` | 这里的 `pc\buses_m55.yaml` | 旧的改名 `buses_6com.yaml`；新的复制到 `config.yaml` 旁边，改名 `buses.yaml` |
 
-4. 按原来的顺序验证：`bus_timing.py` → `manual_control.py` → 中立 → `main_demo.py`。
+**换好以后验证**：用 4 个现成的脚本由轻到重各跑一遍。
+
+```
+不会动 ───────────────────────────────────────→ 动得最多
+① bus_timing.py   ② neutral.py   ③ manual_control.py   ④ main_demo.py
+```
+
+| 顺序 | 脚本 | 在哪 | 做什么 | 手会动吗 | 通过标准 |
+|---|---|---|---|---|---|
+| ① | `bus_timing.py` | 本仓库 `tools\orca\` | 连上手，把所有电机连读 200 轮，报每轮多少毫秒 | 不会 | `connect: True`，`stale / failed reads: 0` |
+| ② | `neutral.py` | orca_core 的 `scripts\` | 开力矩，走到中立位 | 会，幅度小 | 手回到中立姿势 |
+| ③ | `manual_control.py` | orca_core 的 `scripts\` | 屏幕上每个关节一个滑块，拖哪个动哪个 | 拖才动 | 每根手指都跟着滑块动，没有动错手指 |
+| ④ | `main_demo.py` | orca_core 的 `examples\` | 张开、握拳、捏，循环 3 次 | 会，幅度大 | 动作完整、不卡 |
+
+```bat
+uv run python <whj_MCU>\tools\orca\bus_timing.py %CFG%
+uv run python scripts\neutral.py %CFG%
+uv run python scripts\manual_control.py %CFG%
+uv run python examples\main_demo.py %CFG%
+```
+
+①不通就不做②。②③正常了再做④。②③④需要这只手的标定文件在 `config.yaml` 旁边；没有标定文件时官方脚本会自己开始标定，所以先确认文件在。
 
 规则：
 
-- 新的 `multibus_client.py` 两种接法都认：端口写 `COM3` 这种是原来 6 个 COM 口的走法，写 `m55:0@COM7` 这种才经过 M55。
-- 退回 6 个 COM 口的接法：把 `buses.yaml` 换回留底的 `buses_6com.yaml`，代码不用动。
-- 公司那份 `multibus_client.py` 如果自己改过，覆盖会冲掉改动，先留底再对比。
+- 新的 `multibus_client.py` 两种接法都认：端口写 `COM3` 这种是原来 6 个 COM 口的走法，写 `m55:0@auto` 或 `m55:0@COM7` 这种才经过 M55。
+- 退回 6 个 COM 口的接法：`setup_orca.py %CFG% --undo`（或手动把 `buses.yaml` 换回留底的 `buses_6com.yaml`），代码不用动。
+- 公司那份 `multibus_client.py` 如果自己改过，脚本会把它留成 `.bak`，换完以后对比一下。
 - A–E 不需要碰 orca_core，做到这一步再动。
 
 orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，这是预期的（手腕那块板关着）。
@@ -222,7 +266,7 @@ orca_core 启动时会提示 1、10 号电机没有应答并把它们排除，�
 ## PC 这一段提速到 1 Mbps（可选，第一阶段通过以后再试）
 
 1. `main.c` 里 `PC_BAUD` 改成 `1000000u`，重新编译烧录。
-2. `python hub_test.py --port COM7 --baud 1000000 status`。通过就说明调试器的虚拟串口支持 1 Mbps；再跑一次 `stress`，`failed reads 0` 才算能用。
+2. `python hub_test.py --baud 1000000 status`。通过就说明调试器的虚拟串口支持 1 Mbps；再跑一次 `stress`，`failed reads 0` 才算能用。
 3. 之后运行 orca_core 或 `m55_poses.py` 之前先执行 `set M55HUB_BAUD=1000000`，`hub_test.py` 每次加 `--baud 1000000`。
 
 不通就把 `PC_BAUD` 改回 `115200u`。

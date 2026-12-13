@@ -72,7 +72,7 @@
 
 ```bat
 cd m55_hub\1_phase1_pc_control\pc
-python hub_test.py --port COM7 status
+python hub_test.py status
 ```
 
 通过：`hub firmware version 3`。再跑一次 `scan`，结果应该和第一阶段一样。
@@ -130,7 +130,7 @@ python m55_poses.py button 1
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
 
-端口默认用下载时存下来的那个，要换就加 `--port COM7`。
+M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办法）；想指定就加 `--port COM7`。
 
 ## 规则
 
@@ -149,9 +149,9 @@ orca_core 的程序和按键不要同时用：要用按键时先把 orca_core �
 
 | 看到 | 原因和做法 |
 |---|---|
-| `the M55M1 did not answer (or its firmware has no motion player)` | 烧的还是第一阶段的固件，或 COM 号不对 |
+| `the M55M1 did not answer (or its firmware has no motion player)` | 烧的还是第一阶段的固件 |
 | `no table: motors or this pose were never downloaded` | M55 复位过。运行 `download --from-file` |
-| `a servo did not answer the position read; nothing was moved` | 有一块 M7C 或舵机没电 / 没接。用第一阶段的 `hub_test.py --port COM7 scan` 找是哪一块 |
+| `a servo did not answer the position read; nothing was moved` | 有一块 M7C 或舵机没电 / 没接。用第一阶段的 `hub_test.py scan` 找是哪一块 |
 | 按键没反应，命令行的 `button 0` 正常 | 按键的引脚和板子不一致，告诉我 |
 | 姿势方向不对或幅度不对 | 把 `download` 打印的那张表发给我 |
 

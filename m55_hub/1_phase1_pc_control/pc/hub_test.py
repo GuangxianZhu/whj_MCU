@@ -1,12 +1,14 @@
 """Check the M55M1 hub step by step. Works on the real board and on sim_hub.py.
 
-    python hub_test.py --port COM7 status      # is the M55M1 alive?
-    python hub_test.py --port COM7 loopback    # each UART: TX wired to its own RX
-    python hub_test.py --port COM7 scan        # which servo IDs sit behind which board
-    python hub_test.py --port COM7 stress      # 1000 rounds of reading all servos
-    python hub_test.py --port COM7 all         # status + scan + stress
+    python hub_test.py status      # is the M55M1 alive?
+    python hub_test.py loopback    # each UART: TX wired to its own RX
+    python hub_test.py scan        # which servo IDs sit behind which board
+    python hub_test.py stress      # 1000 rounds of reading all servos
+    python hub_test.py all         # status + scan + stress
 
-``--port socket://127.0.0.1:7655`` talks to the simulator instead.
+The M55M1 is found by itself (every USB serial port is asked "are you the
+hub?"). ``--port COM7`` names it instead; ``--port socket://127.0.0.1:7655``
+talks to the simulator.
 Exit code 0 = everything passed.
 """
 from __future__ import annotations
@@ -132,8 +134,9 @@ def do_stress(link: HubLink, found, rounds: int) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", required=True,
-                    help="COM port of the M55M1, or socket://127.0.0.1:7655 for the simulator")
+    ap.add_argument("--port", default="auto",
+                    help="COM port of the M55M1 (default: find it), "
+                         "or socket://127.0.0.1:7655 for the simulator")
     ap.add_argument("--baud", type=int, default=None,
                     help="speed of the PC link (default 115200, must equal PC_BAUD in main.c)")
     ap.add_argument("--rounds", type=int, default=None)
@@ -146,6 +149,8 @@ def main() -> int:
     except Exception as exc:
         print(f"[FAIL] could not open {args.port}: {exc}")
         return 2
+    if args.port.strip().lower() == "auto":
+        print(f"M55M1 found on {link.device}")
     time.sleep(0.2)
     link.pump()
     ok = True
