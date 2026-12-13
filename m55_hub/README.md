@@ -49,14 +49,14 @@ m55_hub/
 ├─ 1_phase1_pc_control/
 │   ├─ README.md                 周一照着做：烧固件、接线、测试、接 orca_core
 │   ├─ 改了哪里_文件说明.md        固件对照原例程逐段说明
-│   ├─ firmware/replace_TxRx_main/main.c   单文件版固件：替换 TxRx 工程的 main.c（用这个）
-│   ├─ firmware/M55_Hub6/        同样的固件分成几个文件 + 独立 Keil 工程（备用）
+│   ├─ firmware/M55_Hub6/        固件：main.c、hub.c、hub.h、hub_port.h，复制进 TxRx 工程（用这个）
+│   ├─ firmware/replace_TxRx_main/main.c   备用：同样的代码拼成一个 main.c
 │   └─ pc/                       m55hub.py、hub_test.py、buses_m55.yaml
 └─ 2_phase2_buttons/
     ├─ README.md                 第二阶段照着做
     ├─ 比第一阶段多改了哪里.md     和第一阶段逐行对比
-    ├─ firmware/replace_TxRx_main/main.c   单文件版固件（第一阶段 + 动作播放器 + 按键）
-    ├─ firmware/M55_Hub6_P2/     同样的固件分成几个文件 + 独立 Keil 工程（备用）
+    ├─ firmware/M55_Hub6_P2/     固件：第一阶段的文件 + motion.c、motion.h（用这个）
+    ├─ firmware/replace_TxRx_main/main.c   备用：同样的代码拼成一个 main.c
     └─ pc/m55_poses.py           把姿势表下载到 M55；命令行“按按键”
 ```
 
@@ -87,7 +87,7 @@ pip install pyserial
 | 两个阶段的固件整体（含 `main.c`）对着 Nuvoton 官方 BSP | ARM GCC 编译、链接通过 |
 | PC 端工具、orca_core 整只手、第二阶段下载和按键 | 在模拟器上通过 |
 | 单文件版 `main.c`（替换 TxRx 工程用） | 只用例程工程原有的那几个库文件，ARM GCC 编译链接通过，clang 语法检查通过；**没有在 Keil 里编译过** |
-| 独立的 Keil 工程（备用） | **没有在 Keil 里打开过** |
+| 独立的 Keil 工程（不建议用） | **没有在 Keil 里打开过** |
 | 真板上的一切：引脚、中断收数、按键、时间 | **没有验证**，周一验证 |
 
 手腕那一路（板 5，舵机 1 和 10）现在关着，启用方法见第一阶段的 README。
