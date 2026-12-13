@@ -4,4 +4,6 @@ tools/orca/orca_core/
 tools/orca/my_hand/
 tools/orca/orca_ui/
 .pytest_cache/
-tools/m55hub/.venv/
+tools/m55hub/
+m55_hub/.venv/
+m55_hub/2_phase2_buttons/pc/m55_poses_saved.json

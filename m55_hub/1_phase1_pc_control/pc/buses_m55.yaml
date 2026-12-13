@@ -21,4 +21,4 @@ buses:
   # 并把固件 hub.h 里的 HUB_BUS_MASK 从 0x1F 改成 0x3F 重新烧。
   # wrist_cmc: {ids: [1, 10],      port: "m55:5@COM7"}   # 手腕 + 拇指 CMC  UART6
 
-# 在家用模拟器试（Start-M55Hub-Test.bat 选 3 以后）：把 COM7 换成 socket://127.0.0.1:7655
+# 在家用模拟器试（先启动 m55_hub/0_virtual/sim_hub.py）：把 COM7 换成 socket://127.0.0.1:7655

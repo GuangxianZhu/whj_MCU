@@ -1,0 +1,132 @@
+# 0 虚拟：没有硬件，在电脑上先练一遍
+
+```
+窗口 1（一直开着）                          窗口 2（敲命令）
+┌─────────────────────────────┐           ┌──────────────────────────┐
+│ python sim_hub.py           │ ←──TCP──→ │ hub_test.py / m55_poses.py│
+│ 假 M55 + 5 块假 M7C + 15 个假舵机 │           │ 和周一用的是同一个脚本     │
+│ 舵机位置一变就打印一行        │           └──────────────────────────┘
+└─────────────────────────────┘
+```
+
+周一在真板上敲的命令和这里完全一样，只是把 `socket://127.0.0.1:7655` 换成 `COM7`（M55 的 COM 号）。
+
+## 准备（只做一次）
+
+```bat
+git pull
+pip install pyserial
+```
+
+## 第 1 步：启动假的 M55（窗口 1）
+
+```bat
+cd m55_hub\0_virtual
+python sim_hub.py
+```
+
+看到这些就对了，窗口留着别关：
+
+```
+Pretend M55M1 hub (phase 2 firmware) listening on socket://127.0.0.1:7655
+  board 0: servo IDs [7, 8, 9]  [ok]
+  board 1: servo IDs [2, 6, 17]  [ok]
+  board 2: servo IDs [3, 4, 5]  [ok]
+  board 3: servo IDs [14, 15, 16]  [ok]
+  board 4: servo IDs [11, 12, 13]  [ok]
+  board 5: servo IDs [1, 10]  [switched OFF in the firmware]
+Leave this window open. Ctrl+C to stop.
+```
+
+## 第 2 步：练第一阶段（窗口 2）
+
+```bat
+cd m55_hub\1_phase1_pc_control\pc
+python hub_test.py --port socket://127.0.0.1:7655 status
+python hub_test.py --port socket://127.0.0.1:7655 scan
+python hub_test.py --port socket://127.0.0.1:7655 stress
+```
+
+| 命令 | 问的是什么 | 应该看到 |
+|---|---|---|
+| `status` | M55 活着吗，转发了多少包 | `[ OK ] status: hub firmware version 3, boards switched on: [0, 1, 2, 3, 4]` |
+| `scan` | 每块 M7C 后面有哪些舵机 | 5 行 `board n (UARTn+1): [...]`，`[ OK ] scan: 15 servos found` |
+| `stress` | 所有舵机连读 1000 轮 | `failed reads 0` |
+
+每条命令最后一行都是 `RESULT: PASS` 或 `RESULT: FAIL`。
+
+回环测试（周一用杜邦线把 TX、RX 短接的那一步）：窗口 1 按 Ctrl+C 停掉，改成带 `--loopback` 启动。
+
+```bat
+rem 窗口 1
+python sim_hub.py --loopback
+
+rem 窗口 2
+python hub_test.py --port socket://127.0.0.1:7655 loopback
+```
+
+应该看到 5 行 `[ OK ] loopback board n (UARTn+1): 100/100 came back unchanged`。做完把窗口 1 换回不带 `--loopback` 的。
+
+## 第 3 步：练第二阶段（窗口 2）
+
+```bat
+cd m55_hub\2_phase2_buttons\pc
+python m55_poses.py download --demo --port socket://127.0.0.1:7655
+python m55_poses.py button 0 --port socket://127.0.0.1:7655
+python m55_poses.py button 0 --port socket://127.0.0.1:7655
+python m55_poses.py button 1 --port socket://127.0.0.1:7655
+python m55_poses.py status --port socket://127.0.0.1:7655
+```
+
+| 命令 | 相当于 | 窗口 1 里看到 |
+|---|---|---|
+| `download --demo` | 把姿势表存进 M55 | 没变化 |
+| `button 0` 第 1 次 | 按一下 BTN0：握拳 | 所有舵机从 2048 一步步走到 3000 |
+| `button 0` 第 2 次 | 再按一下 BTN0：张开 | 走回 2048 |
+| `button 1` | 按一下 BTN1：捏 | 板 0 和板 4 的舵机走到 2600，其余不动 |
+
+`--demo` 的数字是给模拟器编的，只允许发给 `socket://` 端口。真手上用的是 `download <config.yaml>`，位置由 orca_core 按你的标定算出来。
+
+## 第 4 步：故意弄坏，认一认报错
+
+| 怎么弄坏 | 敲什么 | 会看到 |
+|---|---|---|
+| 一块 M7C 没电：窗口 1 用 `python sim_hub.py --dead 3` | `hub_test.py ... scan` | `board 3 (UART4): nothing answers` |
+| 同上 | `m55_poses.py download --demo ...` 再 `button 0 ...` | `STOP: ... a servo did not answer the position read; nothing was moved`（有舵机不回答，整只手都不动） |
+| 没下载姿势表就按键（重启窗口 1 后直接按） | `m55_poses.py button 0 ...` | `STOP: no table: motors or this pose were never downloaded` |
+| 第一阶段的固件没有动作播放器：窗口 1 用 `python sim_hub.py --phase 1` | `m55_poses.py status ...` | `[FAIL] the M55M1 did not answer (or its firmware has no motion player).` |
+
+## 和周一的对应关系
+
+| 这里 | 周一 |
+|---|---|
+| 窗口 1 的 `sim_hub.py` | 真的 M55M1 + M7C + 手 |
+| `--port socket://127.0.0.1:7655` | `--port COM7` |
+| `sim_hub.py --loopback` | 杜邦线把每路 TX、RX 短接 |
+| `download --demo` | `download <config.yaml>` |
+| `m55_poses.py button 0` | 用手按板上的 BTN0（命令行这条在真板上也能用） |
+| 窗口 1 打印的舵机位置 | 手真的在动 |
+
+模拟器的应答是瞬间的，`stress` 打印的毫秒数不代表真机速度。
+
+## 可选：自动测试
+
+```bat
+pip install pytest dynamixel-sdk
+cd m55_hub\0_virtual
+python -m pytest tests\test_m55hub.py -q -p no:cacheprovider
+```
+
+电脑上有 C 编译器（gcc 或 clang）时，会把两个阶段固件的 `hub.c`、`motion.c` 编出来和模拟器逐字节对比；没有编译器时这部分自动跳过。`tests\test_orca_through_hub.py` 要在装了 orca_core（并且已经按第一阶段 README 的 F 步复制了 2 个文件）的环境里运行。
+
+## `sim_hub.py` 的选项
+
+| 选项 | 作用 |
+|---|---|
+| `--phase 1` | 假装烧的是第一阶段固件（默认 2） |
+| `--loopback` | 假装每路 UART 的 TX、RX 短接 |
+| `--dead 3` | 板 3 不回答（可以写多次） |
+| `--all-boards` | 把板 5（手腕）也打开 |
+| `--delay-ms 2` | 每次应答晚 2 ms |
+| `--quiet` | 不打印舵机位置 |
+| `--tcp 7655` | 换一个 TCP 端口 |

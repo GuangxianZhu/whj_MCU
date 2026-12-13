@@ -1,0 +1,455 @@
+"""A pretend M55M1 hub with 6 pretend KM1M7C boards and 17 pretend servos.
+
+Like the firmware, board 5 (wrist) is switched off unless ``--all-boards``
+is given, so by default 5 boards and 15 servos answer.
+
+Run it, and everything on the PC can be tried with no hardware at all::
+
+    python sim_hub.py                  # listens on 127.0.0.1:7655
+    python ../1_phase1_pc_control/pc/hub_test.py --port socket://127.0.0.1:7655 all
+
+``--phase 1`` pretends the phase 1 firmware (PC controls the hand, nothing
+else); the default ``--phase 2`` pretends the phase 2 firmware (the same,
+plus the motion player and its two buttons).
+
+Other options: ``--loopback`` (as if TX is wired to RX on all 6 UARTs),
+``--dead 3`` (board 3 does not answer), ``--delay-ms 2`` (slow answers),
+``--quiet`` (do not print the servo positions when they change).
+
+``HubCore`` follows hub.c of the firmware rule for rule, and ``Motion``
+follows motion.c; tests/test_m55hub.py feeds the C code and this file the
+same bytes and compares what comes out.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import socket
+import sys
+import time
+from typing import Callable, List, Optional
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "1_phase1_pc_control", "pc"))   # m55hub.py
+
+from dxl_sim import SIX_BOARDS, Board                    # noqa: E402
+from m55hub import CH_SELF, NUM_BUS, Parser, crc16, crc_ok, make_packet, unstuff   # noqa: E402
+
+HUB_VERSION = {1: 2, 2: 3}      # phase -> HUB_VERSION in that phase's hub.h
+DEFAULT_MASK = 0x1F     # same as HUB_BUS_MASK in hub.h: board 5 (wrist) is off for now
+GAP_MS = 5
+BYTES_PER_POLL = 64
+
+
+def _sat(value: int) -> int:
+    return min(value, 0x7FFF)
+
+
+class Motion:
+    """motion.c in Python, rule for rule. ``send(ch, packet)`` puts a packet on a bus."""
+
+    MAX_MOTORS, MAX_POSES = 17, 8
+    STEP_MS, DEFAULT_MS, QUIET_MS, WAIT_PC_MS, READ_MS = 20, 1000, 20, 500, 50
+    IDLE, WAIT_QUIET, READING, MOVING = 0, 1, 2, 3
+    OK, ERR_NO_TABLE, ERR_PC_BUSY, ERR_NO_REPLY, ERR_BAD_CMD, ERR_BUSY = 0, 1, 2, 3, 4, 5
+    POSE_OPEN, POSE_GRASP, POSE_PINCH, POSE_NONE = 0, 1, 2, 0xFF
+
+    def __init__(self, mask: int, send: Callable[[int, bytes], None]):
+        self.mask, self.send = mask, send
+        self.motors: List[tuple] = []           # (board, id, current)
+        self.poses = {}                         # pose -> [positions]
+        self.state, self.error = self.IDLE, self.OK
+        self.current_pose = self.target_pose = self.POSE_NONE
+        self.start: List[int] = []
+        self.got: List[bool] = []
+        self.step = self.steps = 0
+        self.t_state = self.t_step = self.t_pc = 0
+        self.pc_seen = False
+
+    def owns_bus(self) -> bool:
+        return self.state in (self.READING, self.MOVING)
+
+    def note_pc_traffic(self, now: int) -> None:
+        self.t_pc, self.pc_seen = now, True
+
+    def _value(self, addr: int, i: int) -> int:
+        if addr == 102:
+            return self.motors[i][2]
+        if addr == 64:
+            return 0 if self.step < 0 else 1
+        start, target = self.start[i], self.poses[self.target_pose][i]
+        num = (target - start) * self.step
+        quotient = abs(num) // self.steps       # C division rounds toward zero
+        return (start + (quotient if num >= 0 else -quotient)) & 0xFFFFFFFF
+
+    def _send_to_boards(self, inst: int, addr: int, size: int) -> None:
+        for ch in range(NUM_BUS):
+            params = addr.to_bytes(2, "little") + size.to_bytes(2, "little")
+            found = False
+            for i, (board, motor_id, current) in enumerate(self.motors):
+                if board != ch or (inst == 0x83 and addr == 102 and current == 0):
+                    continue
+                params += bytes([motor_id])
+                if inst == 0x83:
+                    params += self._value(addr, i).to_bytes(size, "little")
+                found = True
+            if found:
+                self.send(ch, make_packet(0xFE, inst, params))
+
+    def play(self, pose: int, duration_ms: int, now: int) -> int:
+        if self.state != self.IDLE:
+            return self.ERR_BUSY
+        if pose >= self.MAX_POSES or not self.motors or pose not in self.poses:
+            self.error = self.ERR_NO_TABLE
+            return self.ERR_NO_TABLE
+        self.target_pose = pose
+        self.steps = max(duration_ms // self.STEP_MS, 1)
+        self.state, self.t_state, self.error = self.WAIT_QUIET, now, self.OK
+        return self.OK
+
+    def button(self, button: int, now: int) -> int:
+        wanted = self.POSE_GRASP if button == 0 else self.POSE_PINCH
+        if self.current_pose == wanted:
+            wanted = self.POSE_OPEN
+        return self.play(wanted, self.DEFAULT_MS, now)
+
+    def command(self, inst: int, p: bytes, now: int) -> int:
+        n = len(p)
+        busy = self.state != self.IDLE
+        if inst == 0xA0:
+            if busy:
+                return self.ERR_BUSY
+            if n < 1 or p[0] > self.MAX_MOTORS or n != 1 + p[0] * 4:
+                return self.ERR_BAD_CMD
+            rows = [(p[1 + i * 4], p[2 + i * 4], p[3 + i * 4] | (p[4 + i * 4] << 8))
+                    for i in range(p[0])]
+            if any(b >= NUM_BUS or not (self.mask >> b) & 1 for b, _, _ in rows):
+                return self.ERR_BAD_CMD
+            self.motors, self.poses, self.current_pose = rows, {}, self.POSE_NONE
+            return self.OK
+        if inst == 0xA1:
+            if busy:
+                return self.ERR_BUSY
+            count = len(self.motors)
+            if n < 2 or p[0] >= self.MAX_POSES or count == 0 or p[1] != count or n != 2 + count * 4:
+                return self.ERR_BAD_CMD
+            self.poses[p[0]] = [int.from_bytes(p[2 + i * 4:6 + i * 4], "little", signed=True)
+                                for i in range(count)]
+            return self.OK
+        if inst == 0xA2:
+            if n != 3:
+                return self.ERR_BAD_CMD
+            return self.play(p[0], p[1] | (p[2] << 8), now)
+        if inst == 0xA3:
+            self.state, self.current_pose = self.IDLE, self.POSE_NONE
+            return self.OK
+        if inst == 0xA4:
+            self.state, self.current_pose, self.step = self.IDLE, self.POSE_NONE, -1
+            self._send_to_boards(0x83, 64, 1)
+            return self.OK
+        if inst == 0xA5:
+            if n != 1 or p[0] > 1:
+                return self.ERR_BAD_CMD
+            return self.button(p[0], now)
+        return self.ERR_BAD_CMD
+
+    def on_bus_packet(self, ch: int, packet: bytes) -> bool:
+        if not self.owns_bus():
+            return False
+        if self.state != self.READING or not crc_ok(packet) or len(packet) - 9 > 16:
+            return True
+        body = unstuff(packet[7:-2])
+        if len(body) != 6 or body[0] != 0x55:
+            return True
+        for i, (board, motor_id, _) in enumerate(self.motors):
+            if board == ch and motor_id == packet[4]:
+                self.start[i] = int.from_bytes(body[2:6], "little", signed=True)
+                self.got[i] = True
+        return True
+
+    def poll(self, now: int) -> None:
+        if self.state == self.WAIT_QUIET:
+            if not self.pc_seen or now - self.t_pc >= self.QUIET_MS:
+                self.got = [False] * len(self.motors)
+                self.start = self.start[:len(self.motors)] + [0] * (len(self.motors) - len(self.start))
+                self._send_to_boards(0x82, 132, 4)
+                self.state, self.t_state = self.READING, now
+            elif now - self.t_state >= self.WAIT_PC_MS:
+                self.state, self.error = self.IDLE, self.ERR_PC_BUSY
+        elif self.state == self.READING:
+            if all(self.got):
+                self.state, self.step, self.t_step = self.MOVING, -1, now
+                self._send_to_boards(0x83, 102, 2)
+            elif now - self.t_state >= self.READ_MS:
+                self.state, self.error = self.IDLE, self.ERR_NO_REPLY
+        elif self.state == self.MOVING:
+            if now - self.t_step < self.STEP_MS:
+                return
+            self.t_step = now
+            self.step += 1
+            if self.step == 0:
+                self._send_to_boards(0x83, 64, 1)
+            else:
+                self._send_to_boards(0x83, 116, 4)
+                if self.step >= self.steps:
+                    self.state, self.current_pose = self.IDLE, self.target_pose
+
+    def status(self) -> bytes:
+        mask = sum(1 << pose for pose in self.poses)
+        return bytes([self.state, self.error, mask, len(self.motors), self.current_pose])
+
+
+class HubCore:
+    """hub.c in Python. ``pc_out`` and ``bus_out[ch]`` collect what it sends.
+
+    ``phase`` 1 is the phase 1 firmware (no motion player), 2 the phase 2 firmware.
+    """
+
+    def __init__(self, mask: int = DEFAULT_MASK, phase: int = 2):
+        self.mask = mask
+        self.phase = phase
+        self.pc = Parser(has_ch=True)
+        self.bus = [Parser(has_ch=False) for _ in range(NUM_BUS)]
+        self.pc_in = bytearray()
+        self.bus_in = [bytearray() for _ in range(NUM_BUS)]
+        self.pc_out = bytearray()
+        self.bus_out = [bytearray() for _ in range(NUM_BUS)]
+        self.now_ms = 0
+        self.pc_junk = 0
+        self.pc_bad_crc = 0
+        self.pc_busy = 0
+        self.motion = (Motion(mask, lambda ch, packet: self.bus_out[ch].extend(packet))
+                       if phase >= 2 else None)
+        self.stats = [dict(to_bus=0, to_pc=0, junk=0, bad_crc=0) for _ in range(NUM_BUS)]
+        self._pc_t = 0
+        self._bus_t = [0] * NUM_BUS
+
+    def _status_frame(self, motor_id: int) -> bytes:
+        params = bytes([HUB_VERSION[self.phase], NUM_BUS])
+        params += _sat(self.pc_junk).to_bytes(2, "little")
+        params += _sat(self.pc_bad_crc).to_bytes(2, "little")
+        for st in self.stats:
+            for key in ("to_bus", "to_pc", "junk", "bad_crc"):
+                params += _sat(st[key]).to_bytes(2, "little")
+            params += (0).to_bytes(2, "little")     # hardware "lost" counter
+        params += bytes([self.mask])
+        if self.motion:
+            params += self.motion.status() + _sat(self.pc_busy).to_bytes(2, "little")
+        length = len(params) + 4
+        head = b"\xff\xff\xfd\x00" + bytes([motor_id, length & 0xFF, length >> 8, 0x55, 0]) + params
+        crc = crc16(head)
+        return bytes([CH_SELF]) + head + bytes([crc & 0xFF, crc >> 8])
+
+    def poll(self) -> None:
+        # PC link
+        chunk = bytes(self.pc_in[:BYTES_PER_POLL])
+        del self.pc_in[:BYTES_PER_POLL]
+        for byte in chunk:
+            before = self.pc.junk
+            frames = self.pc.feed(bytes([byte]))
+            self._pc_t = self.now_ms
+            self.pc_junk += self.pc.junk - before
+            for ch, packet in frames:
+                if not crc_ok(packet):
+                    self.pc_bad_crc += 1
+                elif ch == CH_SELF:
+                    if packet[7] == 0x01:
+                        self.pc_out += self._status_frame(packet[4])
+                    elif self.motion:
+                        error = self.motion.command(packet[7], unstuff(packet[8:-2]), self.now_ms)
+                        head = b"\xff\xff\xfd\x00" + bytes([packet[4], 4, 0, 0x55, error])
+                        crc = crc16(head)
+                        self.pc_out += bytes([CH_SELF]) + head + bytes([crc & 0xFF, crc >> 8])
+                elif self.motion and self.motion.owns_bus():
+                    self.pc_busy += 1
+                elif (self.mask >> ch) & 1:
+                    self.bus_out[ch] += packet
+                    self.stats[ch]["to_bus"] += 1
+                    if self.motion:
+                        self.motion.note_pc_traffic(self.now_ms)
+        if self.pc.buf and self.now_ms - self._pc_t >= GAP_MS:
+            self.pc_junk += self.pc.drop_partial()
+        # the 6 buses
+        for ch in range(NUM_BUS):
+            if not (self.mask >> ch) & 1:
+                self.bus_in[ch].clear()     # board switched off: not listened to
+                continue
+            parser, st = self.bus[ch], self.stats[ch]
+            chunk = bytes(self.bus_in[ch][:BYTES_PER_POLL])
+            del self.bus_in[ch][:BYTES_PER_POLL]
+            for byte in chunk:
+                before = parser.junk
+                frames = parser.feed(bytes([byte]))
+                self._bus_t[ch] = self.now_ms
+                st["junk"] += parser.junk - before
+                for _, packet in frames:
+                    if not crc_ok(packet):
+                        st["bad_crc"] += 1
+                    if not (self.motion and self.motion.on_bus_packet(ch, packet)):
+                        self.pc_out += bytes([ch]) + packet
+                        st["to_pc"] += 1
+            if parser.buf and self.now_ms - self._bus_t[ch] >= GAP_MS:
+                st["junk"] += parser.drop_partial()
+        if self.motion:
+            self.motion.poll(self.now_ms)
+
+    def busy(self) -> bool:
+        return bool(self.pc_in) or any(self.bus_in)
+
+
+class SimHub:
+    """HubCore wired to 6 pretend boards. Bytes from the PC in, bytes to the PC out."""
+
+    def __init__(self, layout: Optional[List[List[int]]] = None,
+                 clock: Callable[[], float] = time.monotonic, mask: int = DEFAULT_MASK,
+                 phase: int = 2):
+        self.core = HubCore(mask, phase)
+        self.boards = [Board(ids) for ids in (layout or SIX_BOARDS)]
+        self._clock = clock
+        self._t0 = clock()
+
+    def feed(self, data: bytes) -> bytes:
+        core = self.core
+        core.pc_in += data
+        while True:
+            core.now_ms = int((self._clock() - self._t0) * 1000)
+            core.poll()
+            for ch, board in enumerate(self.boards):
+                if core.bus_out[ch]:
+                    out = bytes(core.bus_out[ch])
+                    core.bus_out[ch].clear()
+                    core.bus_in[ch] += board.feed(out)
+            if not core.busy():
+                break
+        out = bytes(core.pc_out)
+        core.pc_out.clear()
+        return out
+
+    def idle(self) -> bytes:
+        return self.feed(b"")
+
+    def hand_text(self) -> str:
+        """One line: torque and present position of every servo that is switched on."""
+        parts = []
+        for ch, board in enumerate(self.boards):
+            if not (self.core.mask >> ch) & 1:
+                continue
+            servos = " ".join(
+                f"{m}={int.from_bytes(s.table[132:136], 'little', signed=True)}"
+                + ("" if s.table[64] else "(off)")
+                for m, s in sorted(board.servos.items()))
+            parts.append(f"b{ch}: {servos}")
+        return " | ".join(parts)
+
+
+def serve(host: str, port: int, hub: SimHub, delay_ms: float = 0.0,
+          ready: Optional[Callable[[], None]] = None,
+          stop: Optional[Callable[[], bool]] = None,
+          show: Optional[Callable[[str], None]] = None) -> None:
+    """Accept one PC program at a time, forever (or until ``stop()`` is true).
+
+    ``show(text)`` is called with the servo positions when they have changed
+    (at most 4 times a second).
+    """
+    shown, shown_at = hub.hand_text(), 0.0
+
+    def watch() -> None:
+        nonlocal shown, shown_at
+        if show is None or time.monotonic() - shown_at < 0.25:
+            return
+        text = hub.hand_text()
+        if text != shown:
+            shown, shown_at = text, time.monotonic()
+            show(text)
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((host, port))
+    server.listen(1)
+    server.settimeout(0.2)
+    if ready:
+        ready()
+    try:
+        while not (stop and stop()):
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                continue
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            conn.settimeout(0.005)
+            with conn:
+                while not (stop and stop()):
+                    watch()
+                    try:
+                        data = conn.recv(4096)
+                    except socket.timeout:
+                        data = None         # nothing from the PC: let time pass in the hub
+                    except OSError:
+                        break
+                    if data is None:
+                        out = hub.idle()
+                        if out:
+                            try:
+                                conn.sendall(out)
+                            except OSError:
+                                break
+                        continue
+                    if not data:
+                        break
+                    out = hub.feed(data)
+                    if out:
+                        if delay_ms:
+                            time.sleep(delay_ms / 1000.0)
+                        try:
+                            conn.sendall(out)
+                        except OSError:
+                            break
+    finally:
+        server.close()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Pretend M55M1 hub + 6 boards + 17 servos")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--tcp", type=int, default=7655, help="TCP port (default 7655)")
+    ap.add_argument("--loopback", action="store_true",
+                    help="as if TX is wired to RX on all 6 UARTs")
+    ap.add_argument("--dead", type=int, action="append", default=[],
+                    help="board that does not answer (repeatable)")
+    ap.add_argument("--delay-ms", type=float, default=0.0, help="delay every answer")
+    ap.add_argument("--all-boards", action="store_true",
+                    help="switch board 5 (wrist) on too, as with HUB_BUS_MASK 0x3F")
+    ap.add_argument("--phase", type=int, choices=[1, 2], default=2,
+                    help="which firmware to pretend: 1 = PC control only, 2 = plus motion player")
+    ap.add_argument("--quiet", action="store_true",
+                    help="do not print the servo positions when they change")
+    args = ap.parse_args()
+
+    hub = SimHub(mask=0x3F if args.all_boards else DEFAULT_MASK, phase=args.phase)
+    for board in hub.boards:
+        board.loopback = args.loopback
+    for ch in args.dead:
+        hub.boards[ch].dead = True
+    print(f"Pretend M55M1 hub (phase {args.phase} firmware) listening on "
+          f"socket://{args.host}:{args.tcp}")
+    for ch, board in enumerate(hub.boards):
+        state = "DEAD" if board.dead else ("loopback" if board.loopback else "ok")
+        if not (hub.core.mask >> ch) & 1:
+            state = "switched OFF in the firmware"
+        print(f"  board {ch}: servo IDs {sorted(board.servos)}  [{state}]")
+    print("Leave this window open. Ctrl+C to stop.")
+
+    def show(text: str) -> None:
+        print(time.strftime("[%H:%M:%S] ") + text, flush=True)
+
+    if not args.quiet:
+        print("Servo positions (raw, 2048 = middle; '(off)' = torque off) are printed when they change:")
+        show(hub.hand_text())
+    try:
+        serve(args.host, args.tcp, hub, args.delay_ms, show=None if args.quiet else show)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

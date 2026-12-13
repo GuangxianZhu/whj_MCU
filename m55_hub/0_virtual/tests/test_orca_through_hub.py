@@ -7,7 +7,7 @@
 Run it inside the orca_core environment (orca_core must have multibus_client.py
 and m55hub.py in orca_core/hardware/):
 
-    uv run python -m pytest <whj_MCU>/tools/m55hub/test_orca_through_hub.py -q -p no:cacheprovider -o addopts=""
+    uv run python -m pytest <whj_MCU>/m55_hub/0_virtual/tests/test_orca_through_hub.py -q -p no:cacheprovider -o addopts=""
 
 Skipped when orca_core (with the multibus addition) is not installed.
 """
@@ -21,7 +21,10 @@ import threading
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))          # m55_hub/
+sys.path.insert(0, os.path.join(ROOT, "0_virtual"))
+sys.path.insert(0, os.path.join(ROOT, "1_phase1_pc_control", "pc"))
+sys.path.insert(0, os.path.join(ROOT, "2_phase2_buttons", "pc"))
 
 orca_core = pytest.importorskip("orca_core")
 mb = pytest.importorskip("orca_core.hardware.multibus_client")
@@ -160,3 +163,52 @@ def test_five_boards_with_the_wrist_board_switched_off(bench):
         ok, message = hand.disconnect()
     assert ok, message
     assert hub.boards[5].packets == 0          # the wrist UART stayed silent
+
+
+def test_phase2_poses_worked_out_by_orca_core_are_played_by_the_hub(bench, tmp_path, monkeypatch):
+    """m55_poses.py download: orca_core does the calibration maths, the hub
+    stores the result, and a (pretend) press of BTN0 walks the servos there."""
+    import json
+    import time
+
+    import m55_poses
+    import m55hub as tools_m55hub
+
+    hub, make_config = bench
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    config = make_config(boards=5)
+    ids = [m for board in SIX_BOARDS for m in board]
+    with open(tmp_path / "calibration.yaml", "w", encoding="utf-8") as handle:
+        handle.write("calibrated: true\nmotor_limits:\n")
+        handle.writelines(f"  {m}: [2.0, 4.5]\n" for m in sorted(ids))
+        handle.write("joint_to_motor_ratios:\n")
+        handle.writelines(f"  {m}: 0.02\n" for m in sorted(ids))
+    monkeypatch.setattr(m55_poses, "SAVED", str(tmp_path / "saved.json"))
+
+    table = m55_poses.compute_table(config)
+    on_boards = sorted(m for board in SIX_BOARDS[:5] for m in board)
+    assert sorted(m for _, m, _ in table["motors"]) == on_boards       # 1 and 10 left out
+    assert all(SIX_BOARDS[b].count(m) == 1 for b, m, _ in table["motors"])
+    assert all(current > 0 for _, _, current in table["motors"])       # Goal Current read back
+    assert set(table["poses"]) == {"open", "grasp", "pinch", "neutral"}
+    assert table["poses"]["open"] != table["poses"]["grasp"]
+    for positions in table["poses"].values():                         # inside the motor limits
+        assert all(2.0 / m55_poses.POS_SCALE - 2 <= p <= 4.5 / m55_poses.POS_SCALE + 2
+                   for p in positions)
+    json.dumps(table)
+
+    link = tools_m55hub.HubLink(table["device"])
+    try:
+        assert m55_poses.send_table(link, table) == 0
+        assert link.command(tools_m55hub.CMD_BUTTON, bytes([0])) == 0
+        deadline = time.time() + 5
+        while time.time() < deadline and link.hub_status()["motion"]["pose"] != 1:
+            time.sleep(0.05)
+        assert link.hub_status()["motion"]["error"] == 0
+    finally:
+        link.close()
+    for (board, motor_id, _), want in zip(table["motors"], table["poses"]["grasp"]):
+        table_bytes = hub.boards[board].servos[motor_id].table
+        assert int.from_bytes(table_bytes[132:136], "little", signed=True) == want
+        assert table_bytes[ADDR_TORQUE] == 1
+    assert hub.boards[5].packets == 0
