@@ -55,6 +55,12 @@ MOTION_ERRORS = {0: "ok",
                  6: "a motor is outside its calibrated range; nothing was moved",
                  7: "a servo is not in the control mode of the table; nothing was moved",
                  8: "the flash of the M55M1 could not be written; nothing is saved"}
+# The M55M1 asks one board at a time; the error names the read and the board.
+for _board in range(6):
+    MOTION_ERRORS[0x10 + _board] = (f"board {_board} did not answer the control mode read "
+                                    f"(asked 3 times); nothing was moved")
+    MOTION_ERRORS[0x20 + _board] = (f"board {_board} did not answer the position read "
+                                    f"(asked 3 times); nothing was moved")
 CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
 CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
 CMD_SAVE, CMD_FORGET = 0xA6, 0xA7           # phase 3 firmware only

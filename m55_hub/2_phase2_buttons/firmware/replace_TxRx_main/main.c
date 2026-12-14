@@ -171,7 +171,10 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 #define MOTION_DEFAULT_MS   1000u   /* length of a move started by a button      */
 #define MOTION_QUIET_MS     20u     /* PC must be silent this long before a move */
 #define MOTION_WAIT_PC_MS   500u    /* give up if the PC never goes silent       */
-#define MOTION_READ_MS      50u     /* give up if a servo does not answer        */
+#define MOTION_READ_MS      50u     /* one try: wait this long for one board's answers */
+#define MOTION_READ_TRIES   3u      /* ask a board this many times, then give up  */
+#define MOTION_GAP_MS       5u      /* after the last answer of a board, leave the */
+                                    /* lines alone this long before the next packet */
 #define MOTION_BTN_SAMPLE_MS    10u   /* a button is looked at this often            */
 #define MOTION_BTN_PRESS_COUNT  3u    /* pressed this many looks in a row = a press  */
 #define MOTION_BTN_IDLE_COUNT   10u   /* must be seen released this many looks in a  */
@@ -207,11 +210,13 @@ uint16_t hub_port_rx_lost(uint8_t stream);
 #define MOTION_OK            0u
 #define MOTION_ERR_NO_TABLE  1u   /* motor table or this pose was never downloaded */
 #define MOTION_ERR_PC_BUSY   2u   /* the PC kept talking to the boards             */
-#define MOTION_ERR_NO_REPLY  3u   /* a servo did not answer the position read      */
+#define MOTION_ERR_NO_REPLY  3u   /* (firmware before 2026-12-14: a servo did not answer) */
 #define MOTION_ERR_BAD_CMD   4u   /* command malformed                             */
 #define MOTION_ERR_BUSY      5u   /* a move is already running                     */
 #define MOTION_ERR_RANGE     6u   /* a motor is outside its calibrated range       */
 #define MOTION_ERR_MODE      7u   /* a servo is not in the control mode of the table */
+#define MOTION_ERR_MODE_READ 0x10u  /* + board number: that board did not answer the control mode read */
+#define MOTION_ERR_POS_READ  0x20u  /* + board number: that board did not answer the position read     */
 
 void    motion_init(void);
 void    motion_poll(uint32_t now);
@@ -607,6 +612,10 @@ static uint8_t  s_got[MOTION_MAX_MOTORS];
 static int32_t  s_shift[MOTION_MAX_MOTORS];             /* 0 or one turn up/down  */
 static uint8_t  s_mode_read[MOTION_MAX_MOTORS];         /* operating mode read in step 2a */
 static uint8_t  s_read_step;                            /* 0 = step 2a, 1 = step 2b */
+static uint8_t  s_read_board;                           /* the board that is being asked now */
+static uint8_t  s_read_try;                             /* 1.. = how often it has been asked */
+static uint8_t  s_all_in;                               /* every answer of this board has come */
+static uint32_t s_t_all;                                /* ... and when the last one did       */
 static uint8_t  s_torque;                               /* value for the next torque write */
 static int16_t  s_step;                                 /* -2, -1, 0, 1..s_steps */
 static int16_t  s_steps;
@@ -689,35 +698,71 @@ static uint32_t value_for(uint16_t addr, uint8_t i)
     }
 }
 
-/* One Sync Write or Sync Read per board that has motors. */
+/* One Sync Write or Sync Read to one board. Returns 0 (and sends nothing)
+ * when the table has no motor on that board. */
+static uint8_t send_to_board(uint8_t ch, uint8_t inst, uint16_t addr, uint8_t size)
+{
+    uint8_t  body[5u + MOTION_MAX_MOTORS * 5u];
+    uint8_t  pkt[7u + sizeof body + 8u + 2u];
+    uint16_t at = 0;
+    uint8_t  any = 0;
+    uint8_t  i;
+
+    body[at++] = inst;
+    put_le(&body[at], addr, 2u); at += 2u;
+    put_le(&body[at], size, 2u); at += 2u;
+    for (i = 0; i < s_num; i++) {
+        if (s_motor[i].board != ch) {
+            continue;
+        }
+        body[at++] = s_motor[i].id;
+        if (inst == INST_SYNC_WRITE) {
+            put_le(&body[at], value_for(addr, i), size);
+            at += size;
+        }
+        any = 1;
+    }
+    if (any) {
+        hub_port_bus_write(ch, pkt, build_packet(pkt, BROADCAST_ID, body, at));
+    }
+    return any;
+}
+
+/* One Sync Write per board that has motors. */
 static void send_to_boards(uint8_t inst, uint16_t addr, uint8_t size)
 {
-    uint8_t body[5u + MOTION_MAX_MOTORS * 5u];
-    uint8_t pkt[7u + sizeof body + 8u + 2u];
-    uint8_t ch, i;
+    uint8_t ch;
 
     for (ch = 0; ch < HUB_NUM_BUS; ch++) {
-        uint16_t at = 0;
-        uint8_t  any = 0;
+        (void)send_to_board(ch, inst, addr, size);
+    }
+}
 
-        body[at++] = inst;
-        put_le(&body[at], addr, 2u); at += 2u;
-        put_le(&body[at], size, 2u); at += 2u;
-        for (i = 0; i < s_num; i++) {
-            if (s_motor[i].board != ch) {
-                continue;
-            }
-            body[at++] = s_motor[i].id;
-            if (inst == INST_SYNC_WRITE) {
-                put_le(&body[at], value_for(addr, i), size);
-                at += size;
-            }
-            any = 1;
-        }
-        if (any) {
-            hub_port_bus_write(ch, pkt, build_packet(pkt, BROADCAST_ID, body, at));
+/* The read of this step (2a: control mode, 2b: position) to one board. */
+static uint8_t send_read(uint8_t ch)
+{
+    if (s_read_step == 0u) {
+        return send_to_board(ch, INST_SYNC_READ, ADDR_OPERATING_MODE, 1u);
+    }
+    return send_to_board(ch, INST_SYNC_READ, ADDR_PRESENT_POSITION, 4u);
+}
+
+/* Ask the first board from `from` on that has motors. One board at a time,
+ * the way the PC does it. Returns 0 when no board is left to ask. */
+static uint8_t read_next_board(uint8_t from, uint32_t now)
+{
+    uint8_t ch;
+
+    for (ch = from; ch < HUB_NUM_BUS; ch++) {
+        if (send_read(ch)) {
+            s_read_board = ch;
+            s_read_try = 1;
+            s_all_in = 0;
+            s_t_state = now;
+            return 1;
         }
     }
+    return 0;
 }
 
 /* ---- the table ----------------------------------------------------------- */
@@ -1016,9 +1061,9 @@ void motion_poll(uint32_t now)
         if (!s_pc_seen || (uint32_t)(now - s_t_pc) >= MOTION_QUIET_MS) {
             memset(s_got, 0, sizeof s_got);
             s_read_step = 0;
-            send_to_boards(INST_SYNC_READ, ADDR_OPERATING_MODE, 1u);
             s_state = MOTION_READING;
             s_t_state = now;
+            (void)read_next_board(0u, now);
         } else if ((uint32_t)(now - s_t_state) >= MOTION_WAIT_PC_MS) {
             s_state = MOTION_IDLE;
             s_error = MOTION_ERR_PC_BUSY;
@@ -1028,11 +1073,39 @@ void motion_poll(uint32_t now)
     case MOTION_READING:
         all = 1;
         for (i = 0; i < s_num; i++) {
-            if (!s_got[i]) {
+            if (s_motor[i].board == s_read_board && !s_got[i]) {
                 all = 0;
             }
         }
-        if (all && s_read_step == 0u) {
+        if (!all) {
+            if ((uint32_t)(now - s_t_state) < MOTION_READ_MS) {
+                break;                      /* still waiting for this board */
+            }
+            if (s_read_try < MOTION_READ_TRIES) {
+                s_read_try++;               /* a read moves nothing: ask again */
+                (void)send_read(s_read_board);
+                s_t_state = now;
+            } else {
+                s_state = MOTION_IDLE;      /* nothing was written */
+                s_error = (uint8_t)(((s_read_step == 0u) ? MOTION_ERR_MODE_READ
+                                                         : MOTION_ERR_POS_READ) + s_read_board);
+            }
+            break;
+        }
+        if (!s_all_in) {
+            s_all_in = 1;                   /* the last answer of this board has just come in */
+            s_t_all = now;
+        }
+        if ((uint32_t)(now - s_t_all) < MOTION_GAP_MS) {
+            /* A servo has only just stopped talking. The PC never sends the
+             * next packet this soon, the M55M1 would. Wait a moment. */
+            break;
+        }
+        if (read_next_board((uint8_t)(s_read_board + 1u), now)) {
+            break;                          /* the next board is being asked */
+        }
+        /* every board has answered this read */
+        if (s_read_step == 0u) {
             for (i = 0; i < s_num; i++) {
                 if (s_mode_read[i] != s_motor[i].mode) {
                     all = 0;
@@ -1044,20 +1117,16 @@ void motion_poll(uint32_t now)
             } else {
                 memset(s_got, 0, sizeof s_got);
                 s_read_step = 1;
-                send_to_boards(INST_SYNC_READ, ADDR_PRESENT_POSITION, 4u);
-                s_t_state = now;
+                (void)read_next_board(0u, now);
             }
-        } else if (all && !work_out_shifts()) {
+        } else if (!work_out_shifts()) {
             s_state = MOTION_IDLE;          /* nothing was written */
             s_error = MOTION_ERR_RANGE;
-        } else if (all) {
+        } else {
             s_state = MOTION_MOVING;
             s_step = -2;
             s_t_step = now;
             send_to_boards(INST_SYNC_WRITE, ADDR_GOAL_CURRENT, 2u);
-        } else if ((uint32_t)(now - s_t_state) >= MOTION_READ_MS) {
-            s_state = MOTION_IDLE;          /* nothing was written */
-            s_error = MOTION_ERR_NO_REPLY;
         }
         break;
 

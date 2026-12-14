@@ -151,7 +151,7 @@ python m55_poses.py play open --ms 3000
 |---|---|---|
 | `a motor is outside its calibrated range; nothing was moved` | 不动 | 舵机断电后的读数和预期不一样。把 `status` 的输出发给我，先继续用第二阶段的做法 |
 | `a servo is not in the control mode of the table; nothing was moved` | 不动 | 同上 |
-| `a servo did not answer the position read; nothing was moved` | 不动 | 舵机电源没开，或开得比 M55 晚太多。再按一次 |
+| `board N did not answer the control mode read (asked 3 times); nothing was moved`（或 `board N did not answer the position read ...`） | 不动 | 舵机电源没开，或开得比 M55 晚太多。再按一次。N 是没回答的板号 |
 
 **C3 硬件**：M55M1 + 5 块 M7C + 整只手 + 舵机电源 + 一个 USB 充电器或充电宝。不要电脑。
 

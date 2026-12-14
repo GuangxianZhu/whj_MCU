@@ -1,9 +1,9 @@
 diff --git a/orca_core/hardware/m55hub.py b/orca_core/hardware/m55hub.py
 new file mode 100644
-index 0000000..52bda82
+index 0000000..85f3ed8
 --- /dev/null
 +++ b/orca_core/hardware/m55hub.py
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,452 @@
 +"""PC side of the M55M1 6-way hub ("PC -> M55M1 -> 6 x KM1M7C -> servos").
 +
 +Frame format on the PC <-> M55M1 link, the same in both directions::
@@ -61,6 +61,12 @@ index 0000000..52bda82
 +                 6: "a motor is outside its calibrated range; nothing was moved",
 +                 7: "a servo is not in the control mode of the table; nothing was moved",
 +                 8: "the flash of the M55M1 could not be written; nothing is saved"}
++# The M55M1 asks one board at a time; the error names the read and the board.
++for _board in range(6):
++    MOTION_ERRORS[0x10 + _board] = (f"board {_board} did not answer the control mode read "
++                                    f"(asked 3 times); nothing was moved")
++    MOTION_ERRORS[0x20 + _board] = (f"board {_board} did not answer the position read "
++                                    f"(asked 3 times); nothing was moved")
 +CMD_SET_MOTORS, CMD_SET_POSE, CMD_PLAY = 0xA0, 0xA1, 0xA2
 +CMD_STOP, CMD_TORQUE_OFF, CMD_BUTTON = 0xA3, 0xA4, 0xA5
 +CMD_SAVE, CMD_FORGET = 0xA6, 0xA7           # phase 3 firmware only

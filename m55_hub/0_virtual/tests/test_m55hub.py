@@ -407,7 +407,7 @@ def test_play_walks_every_motor_to_the_pose_and_sets_current_and_torque():
     hub, clock = _loaded_hub()
     motion = hub.core.motion
     assert hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))[9] == 0
-    _run(hub, clock, 15)                       # both reads done, current written, torque still off
+    _run(hub, clock, 80)                       # both reads done (board by board), current written, torque still off
     assert motion.state == motion.MOVING
     for b, m, _ in MOTORS:
         table = hub.boards[b].servos[m].table
@@ -548,7 +548,7 @@ def test_a_servo_that_does_not_answer_means_nothing_moves():
     before = _positions(hub, 116)
     hub.feed(_frame(0xA2, bytes([1]) + (400).to_bytes(2, "little")))
     _run(hub, clock, 600)
-    assert motion.state == motion.IDLE and motion.error == motion.ERR_NO_REPLY
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_MODE_READ + 2   # names the board
     assert _positions(hub, 116) == before
     assert all(hub.boards[b].servos[m].table[64] == 0 for b, m, _ in MOTORS)
 
@@ -620,11 +620,12 @@ def test_status_reports_the_motion_player(sim):
         link.close()
 
 
-def _closed_loop_transcript(step, mask):
+def _closed_loop_transcript(step, mask, deaf=lambda round_no, ch: False):
     """Drive one hub implementation together with pretend boards.
 
     ``step(lines) -> output lines`` runs the implementation; what it sends to
-    a board is answered by a pretend board and fed back on the next round."""
+    a board is answered by a pretend board and fed back on the next round.
+    ``deaf(round_no, board)`` true = that board does not answer in that round."""
     from dxl_sim import Board
     boards = [Board(ids) for ids in SIX_BOARDS]
     boards[3].servos[15].table[132:136] = (-131073).to_bytes(4, "little", signed=True)  # FF FF FD FF
@@ -636,21 +637,30 @@ def _closed_loop_transcript(step, mask):
         + [["P " + _frame(0xA5, bytes([1])).hex()]] + [["T 7"]] * 40 \
         + [["P " + (bytes([1]) + make_packet(6, 1)).hex()], ["P " + _frame(0xA3).hex()]] \
         + [["T 7"]] * 10 + [["P " + _frame(0xA4).hex()], ["P " + _frame(0x01).hex()]]
-    for lines in script:
+    for round_no, lines in enumerate(script):
         out = step(pending + lines + ["R"])
         transcript.append(out)
         pending = []
         for line in out:
             if line.startswith("b "):
                 ch = int(line[2])
+                if deaf(round_no, ch):
+                    continue
                 reply = boards[ch].feed(bytes.fromhex(line[4:]))
                 if reply and (mask >> ch) & 1:
                     pending.append(f"B {ch} " + reply.hex())
     return transcript
 
 
-def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
+@pytest.mark.parametrize("deaf_board", [None, 2])
+def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2, deaf_board):
+    """deaf_board: that board misses the first question of the first move (it is
+    asked again and the move runs) and every question of the second move (the
+    move is refused, the error names the board)."""
     exe, mask, phase = c_hub2
+
+    def deaf(round_no, ch):
+        return ch == deaf_board and (round_no < 10 or round_no >= 222)
     proc = subprocess.Popen([exe, "--script"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             text=True, bufsize=1)
 
@@ -674,16 +684,25 @@ def test_motion_c_and_python_model_agree_through_whole_moves(c_hub2):
                 core.bus_in[int(line[2])] += bytes.fromhex(line[4:])
             elif line[0] == "T":
                 core.now_ms += int(line[2:])
-        return _run_python(core)
+        out = _run_python(core)
+        errors.add(core.motion.error)
+        return out
 
+    errors = set()
     try:
-        c_out = _closed_loop_transcript(c_step, mask)
+        c_out = _closed_loop_transcript(c_step, mask, deaf)
     finally:
         proc.stdin.close()
         proc.wait(5)
-    py_out = _closed_loop_transcript(py_step, mask)
+    py_out = _closed_loop_transcript(py_step, mask, deaf)
     assert c_out == py_out
     assert sum(1 for out in py_out for line in out if line.startswith("b ")) > 200
+    if deaf_board is not None:
+        asked = [line[4:] for out in py_out for line in out if line.startswith(f"b {deaf_board} ")]
+        mode_read = [a for a in asked if a[14:16] == "82" and a[16:20] == "0b00"]
+        assert len(mode_read) == 2 + 3          # first move: asked twice; second move: three times, then refused
+        assert errors == {core.motion.OK, core.motion.ERR_MODE_READ + deaf_board}
+        return
     assert core.motion.current_pose == core.motion.POSE_NONE     # after stop + torque off
 
 
@@ -1473,3 +1492,71 @@ def test_poses_tool_names_the_phase1_firmware_when_a_download_cannot_work():
         assert "firmware version 2 (phase 1)" in out.stdout and "download --from-file" in out.stdout
     finally:
         stop.set()
+
+
+def _watch_sends(hub):
+    """Every packet the motion player sends to a board: (time, board, instruction, address)."""
+    core, motion = hub.core, hub.core.motion
+    sent, real = [], motion.send
+
+    def send(ch, packet):
+        sent.append((core.now_ms, ch, packet[7], packet[8] | (packet[9] << 8)))
+        return real(ch, packet)
+    motion.send = send
+    return sent
+
+
+def test_before_a_move_the_m55_asks_one_board_at_a_time_and_leaves_a_gap():
+    """Real hand 12-14: `play` was refused with "a servo did not answer" while
+    the same servos answered the PC. The PC asks one board at a time, with
+    milliseconds between two packets. The M55M1 now reads the same way."""
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    sent = _watch_sends(hub)
+    hub.feed(_frame(0xA2, bytes([1]) + (200).to_bytes(2, "little")))
+    _run(hub, clock, 600)
+    assert motion.error == motion.OK and motion.current_pose == 1
+    reads = [(t, ch, addr) for t, ch, inst, addr in sent if inst == 0x82]
+    boards = sorted({b for b, _, _ in MOTORS})
+    assert [(ch, addr) for _, ch, addr in reads] == [(b, 11) for b in boards] + [(b, 132) for b in boards]
+    times = [t for t, _, _ in reads]
+    assert all(b - a >= motion.GAP_MS for a, b in zip(times, times[1:]))
+    first_write = min(t for t, _, inst, _ in sent if inst == 0x83)
+    assert first_write - times[-1] >= motion.GAP_MS
+    assert not any(inst == 0x83 for t, _, inst, _ in sent if t <= times[-1])    # no write before the last read
+
+
+def test_no_answer_to_the_second_read_names_the_position_read_and_the_board():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    sent, send = _watch_sends(hub), None
+    send = motion.send
+
+    def gate(ch, packet):
+        if packet[7] == 0x82 and packet[8] == 132:
+            hub.boards[2].dead = True           # dies between the two reads
+        return send(ch, packet)
+    motion.send = gate
+    hub.feed(_frame(0xA2, bytes([1]) + (200).to_bytes(2, "little")))
+    _run(hub, clock, 800)
+    assert motion.state == motion.IDLE and motion.error == motion.ERR_POS_READ + 2
+    assert [ch for _, ch, inst, addr in sent if addr == 132] == [0, 1, 2, 2, 2]    # asked 3 times, then gave up
+    assert not any(inst == 0x83 for _, _, inst, _ in sent)                         # nothing was written
+
+
+def test_a_board_that_misses_one_question_is_asked_again():
+    hub, clock = _loaded_hub()
+    motion = hub.core.motion
+    sent, asked = _watch_sends(hub), []
+    send = motion.send
+
+    def gate(ch, packet):
+        if ch == 3 and packet[7] == 0x82:
+            asked.append(packet[8])
+            hub.boards[3].dead = len(asked) == 1    # deaf for the very first question only
+        return send(ch, packet)
+    motion.send = gate
+    hub.feed(_frame(0xA2, bytes([1]) + (200).to_bytes(2, "little")))
+    _run(hub, clock, 800)
+    assert motion.error == motion.OK and motion.current_pose == 1
+    assert asked == [11, 11, 132]

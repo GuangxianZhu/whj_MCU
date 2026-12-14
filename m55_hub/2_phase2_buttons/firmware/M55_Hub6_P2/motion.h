@@ -37,7 +37,10 @@
 #define MOTION_DEFAULT_MS   1000u   /* length of a move started by a button      */
 #define MOTION_QUIET_MS     20u     /* PC must be silent this long before a move */
 #define MOTION_WAIT_PC_MS   500u    /* give up if the PC never goes silent       */
-#define MOTION_READ_MS      50u     /* give up if a servo does not answer        */
+#define MOTION_READ_MS      50u     /* one try: wait this long for one board's answers */
+#define MOTION_READ_TRIES   3u      /* ask a board this many times, then give up  */
+#define MOTION_GAP_MS       5u      /* after the last answer of a board, leave the */
+                                    /* lines alone this long before the next packet */
 #define MOTION_BTN_SAMPLE_MS    10u   /* a button is looked at this often            */
 #define MOTION_BTN_PRESS_COUNT  3u    /* pressed this many looks in a row = a press  */
 #define MOTION_BTN_IDLE_COUNT   10u   /* must be seen released this many looks in a  */
@@ -73,11 +76,13 @@
 #define MOTION_OK            0u
 #define MOTION_ERR_NO_TABLE  1u   /* motor table or this pose was never downloaded */
 #define MOTION_ERR_PC_BUSY   2u   /* the PC kept talking to the boards             */
-#define MOTION_ERR_NO_REPLY  3u   /* a servo did not answer the position read      */
+#define MOTION_ERR_NO_REPLY  3u   /* (firmware before 2026-12-14: a servo did not answer) */
 #define MOTION_ERR_BAD_CMD   4u   /* command malformed                             */
 #define MOTION_ERR_BUSY      5u   /* a move is already running                     */
 #define MOTION_ERR_RANGE     6u   /* a motor is outside its calibrated range       */
 #define MOTION_ERR_MODE      7u   /* a servo is not in the control mode of the table */
+#define MOTION_ERR_MODE_READ 0x10u  /* + board number: that board did not answer the control mode read */
+#define MOTION_ERR_POS_READ  0x20u  /* + board number: that board did not answer the position read     */
 
 void    motion_init(void);
 void    motion_poll(uint32_t now);

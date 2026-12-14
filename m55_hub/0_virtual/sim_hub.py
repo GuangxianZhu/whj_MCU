@@ -142,9 +142,11 @@ class Motion:
 
     MAX_MOTORS, MAX_POSES = 17, 8
     STEP_MS, DEFAULT_MS, QUIET_MS, WAIT_PC_MS, READ_MS = 20, 1000, 20, 500, 50
+    READ_TRIES, GAP_MS = 3, 5
     IDLE, WAIT_QUIET, READING, MOVING = 0, 1, 2, 3
     OK, ERR_NO_TABLE, ERR_PC_BUSY, ERR_NO_REPLY, ERR_BAD_CMD, ERR_BUSY = 0, 1, 2, 3, 4, 5
     ERR_RANGE, ERR_MODE, ERR_FLASH = 6, 7, 8
+    ERR_MODE_READ, ERR_POS_READ = 0x10, 0x20        # + the board that did not answer
     EXPORT_MAX = 4 + MAX_MOTORS * 13 + MAX_POSES * (5 + MAX_MOTORS * 4)
     TURN, WRAP_MARGIN = 4096, 512
     POSE_OPEN, POSE_GRASP, POSE_PINCH, POSE_NONE = 0, 1, 2, 0xFF
@@ -166,6 +168,8 @@ class Motion:
         self.step = self.steps = 0
         self.t_state = self.t_step = self.t_pc = 0
         self.pc_seen = False
+        self.read_board, self.read_try = 0, 0    # the board being asked, and how often
+        self.all_in, self.t_all = False, 0
         self.store: Optional[Store] = None      # phase 3 only
 
     def export_table(self) -> bytes:
@@ -227,19 +231,24 @@ class Motion:
         quotient = abs(num) // self.steps       # C division rounds toward zero
         return (start + (quotient if num >= 0 else -quotient)) & 0xFFFFFFFF
 
+    def _send_to_board(self, ch: int, inst: int, addr: int, size: int) -> bool:
+        """One Sync Write or Sync Read to one board; False = no motor there, nothing sent."""
+        params = addr.to_bytes(2, "little") + size.to_bytes(2, "little")
+        found = False
+        for i, (board, motor_id, current) in enumerate(self.motors):
+            if board != ch:
+                continue
+            params += bytes([motor_id])
+            if inst == 0x83:
+                params += self._value(addr, i).to_bytes(size, "little")
+            found = True
+        if found:
+            self.send(ch, make_packet(0xFE, inst, params))
+        return found
+
     def _send_to_boards(self, inst: int, addr: int, size: int) -> None:
         for ch in range(NUM_BUS):
-            params = addr.to_bytes(2, "little") + size.to_bytes(2, "little")
-            found = False
-            for i, (board, motor_id, current) in enumerate(self.motors):
-                if board != ch:
-                    continue
-                params += bytes([motor_id])
-                if inst == 0x83:
-                    params += self._value(addr, i).to_bytes(size, "little")
-                found = True
-            if found:
-                self.send(ch, make_packet(0xFE, inst, params))
+            self._send_to_board(ch, inst, addr, size)
 
     def play(self, pose: int, duration_ms: int, now: int) -> int:
         if self.state != self.IDLE:
@@ -343,6 +352,20 @@ class Motion:
             self.shift[i] = shift
         return True
 
+    def _send_read(self, ch: int) -> bool:
+        if self.read_step == 0:
+            return self._send_to_board(ch, 0x82, 11, 1)
+        return self._send_to_board(ch, 0x82, 132, 4)
+
+    def _read_next_board(self, start: int, now: int) -> bool:
+        """Ask the first board from ``start`` on that has motors (one board at a time)."""
+        for ch in range(start, NUM_BUS):
+            if self._send_read(ch):
+                self.read_board, self.read_try = ch, 1
+                self.all_in, self.t_state = False, now
+                return True
+        return False
+
     def poll(self, now: int) -> None:
         if self.state == self.WAIT_QUIET:
             if not self.pc_seen or now - self.t_pc >= self.QUIET_MS:
@@ -350,26 +373,43 @@ class Motion:
                 self.start = self.start[:len(self.motors)] + [0] * (len(self.motors) - len(self.start))
                 self.mode_read = [0] * len(self.motors)
                 self.read_step = 0
-                self._send_to_boards(0x82, 11, 1)
                 self.state, self.t_state = self.READING, now
+                self._read_next_board(0, now)
             elif now - self.t_state >= self.WAIT_PC_MS:
                 self.state, self.error = self.IDLE, self.ERR_PC_BUSY
         elif self.state == self.READING:
-            if all(self.got) and self.read_step == 0:
+            board_in = all(got for got, motor in zip(self.got, self.motors)
+                           if motor[0] == self.read_board)
+            if not board_in:
+                if now - self.t_state < self.READ_MS:
+                    return                  # still waiting for this board
+                if self.read_try < self.READ_TRIES:
+                    self.read_try += 1      # a read moves nothing: ask again
+                    self._send_read(self.read_board)
+                    self.t_state = now
+                else:
+                    self.state = self.IDLE
+                    self.error = (self.ERR_MODE_READ if self.read_step == 0
+                                  else self.ERR_POS_READ) + self.read_board
+                return
+            if not self.all_in:
+                self.all_in, self.t_all = True, now
+            if now - self.t_all < self.GAP_MS:
+                return                      # a servo has only just stopped talking: wait a moment
+            if self._read_next_board(self.read_board + 1, now):
+                return                      # the next board is being asked
+            if self.read_step == 0:         # every board has answered this read
                 if self.mode_read != self.modes:
                     self.state, self.error = self.IDLE, self.ERR_MODE
                 else:
                     self.got = [False] * len(self.motors)
                     self.read_step = 1
-                    self._send_to_boards(0x82, 132, 4)
-                    self.t_state = now
-            elif all(self.got) and not self._work_out_shifts():
+                    self._read_next_board(0, now)
+            elif not self._work_out_shifts():
                 self.state, self.error = self.IDLE, self.ERR_RANGE
-            elif all(self.got):
+            else:
                 self.state, self.step, self.t_step = self.MOVING, -2, now
                 self._send_to_boards(0x83, 102, 2)
-            elif now - self.t_state >= self.READ_MS:
-                self.state, self.error = self.IDLE, self.ERR_NO_REPLY
         elif self.state == self.MOVING:
             if now - self.t_step < self.STEP_MS:
                 return

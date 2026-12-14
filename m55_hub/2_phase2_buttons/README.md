@@ -192,9 +192,11 @@ motion: idle; motors in table: 15; poses loaded: ['open', 'grasp', 'pinch', 'neu
         │
         ▼
   ② 读每个电机的控制模式 ── 有电机没回答 ──→ 不动
+        │  （一块板一块板地问，每次隔 5 ms；没回答再问，最多 3 次）
         │                 └ 和表里不一样 ──→ 不动
         ▼
   ③ 读每个电机现在的位置 ── 有电机没回答 ──→ 不动
+        │  （同上，一块板一块板地问）
         │                 └ 不在标定范围里 ─→ 不动
         ▼
   ④ 写电流上限
@@ -292,7 +294,7 @@ M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办�
 |---|---|
 | 动作进行中 PC 给 M7C 发包 | 丢掉并计数（`status` 里的 `pc_busy`），动作结束后恢复转发 |
 | 按键时 PC 正在连续控制手 | 等 PC 安静 20 ms；等 500 ms 还不安静就放弃，报 `the PC kept talking to the boards` |
-| 读控制模式或位置时有舵机 50 ms 内没回答 | 整只手都不动，报 `a servo did not answer the position read` |
+| 读控制模式或位置时，某块板 50 ms 内没回答齐（M55 会对这块板问 3 次） | 整只手都不动，报 `board N did not answer the control mode read`（第一轮读）或 `board N did not answer the position read`（第二轮读），N 是板号 |
 | 有舵机的控制模式和下载时不一样 | 整只手都不动，报 `a servo is not in the control mode of the table` |
 | 有电机的位置在标定范围以外（整圈修正之后） | 整只手都不动，报 `a motor is outside its calibrated range` |
 | 舵机断电再上电，读数差了一整圈 | M55 自己修正，照常动作，终点和 orca_core 相同 |
@@ -309,7 +311,8 @@ orca_core 的程序和按键不要同时用：要用按键时先把 orca_core �
 |---|---|
 | `the M55M1 did not answer (or its firmware has no motion player)` | 烧的还是第一阶段的固件 |
 | `no table: motors or this pose were never downloaded` | M55 复位过。运行 `download --from-file` |
-| `a servo did not answer the position read; nothing was moved` | 有一块 M7C 或舵机没电 / 没接。用第一阶段的 `hub_test.py scan` 找是哪一块 |
+| `board N did not answer the control mode read (asked 3 times); nothing was moved`，或 `board N did not answer the position read ...` | 板 N 那一路的 M7C 或舵机没电 / 没接 / 少一个舵机。用第一阶段的 `hub_test.py scan` 看板 N 上是不是 3 个 ID 都在 |
+| `a servo did not answer the position read; nothing was moved`（不带板号） | M55 里还是 12-14 下午之前的旧固件。重新 `git pull`，换新的 `main.c` 再 Rebuild、Download |
 | `a servo is not in the control mode of the table; nothing was moved` | 下载以后有程序改过舵机的控制模式（比如跑过标定）。重新运行 `download <config.yaml>` |
 | `a motor is outside its calibrated range; nothing was moved` | 电机的位置和标定对不上：腱绳脱了、电机被拆装过、或标定是别的手的。用 orca_core 检查，必要时重新标定，再 `download <config.yaml>` |
 | `download refused: bad command` | 电脑端脚本和 M55 固件不是同一版。两边都更新到仓库最新 |

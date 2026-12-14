@@ -120,7 +120,7 @@ python m55_poses.py status --port socket://127.0.0.1:7655
 | 怎么弄坏 | 敲什么 | 会看到 |
 |---|---|---|
 | 一块 M7C 没电：窗口 1 用 `python sim_hub.py --dead 3` | `hub_test.py ... scan` | `board 3 (UART4): nothing answers` |
-| 同上 | `m55_poses.py download --demo ...` 再 `button 0 ...` | `STOP: ... a servo did not answer the position read; nothing was moved`（有舵机不回答，整只手都不动） |
+| 同上 | `m55_poses.py download --demo ...` 再 `button 0 ...` | `STOP: ... board 3 did not answer the control mode read (asked 3 times); nothing was moved`（有一块板不回答，整只手都不动，报错里写着是哪块板） |
 | 没下载姿势表就按键（重启窗口 1 后直接按） | `m55_poses.py button 0 ...` | `STOP: no table: motors or this pose were never downloaded` |
 | 第一阶段的固件没有动作播放器：窗口 1 用 `python sim_hub.py --phase 1` | `m55_poses.py status ...` | `[FAIL] the M55M1 did not answer (or its firmware has no motion player).` |
 
