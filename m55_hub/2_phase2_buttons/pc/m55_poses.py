@@ -23,7 +23,10 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py make-header                # write pose_table.h from the saved table (no M55M1
                                                    # needed): the table is then built into the firmware
     python m55_poses.py make-header --mirror       # the same, for a hand that closes on "open" and opens
-                                                   # on "grasp" (also: check --mirror, download --from-file --mirror)
+                                                   # on "grasp": the bending joints (mcp, pip, dip) swap ends,
+                                                   # the spreading joints (abd) stay. Also: check --mirror,
+                                                   # download --from-file --mirror. "--mirror all" = every
+                                                   # joint, "--mirror 8,9,17" = these motor IDs only
 
 The M55M1 is found by itself; ``--port COM7`` names it instead.
 
@@ -63,6 +66,13 @@ ADDR_HARDWARE_ERROR = 70
 ADDR_PRESENT_POSITION = 132
 # Which finger hangs on which board (1_phase1_pc_control/pc/buses_m55.yaml); only used in messages.
 FINGERS = {0: "index", 1: "middle", 2: "ring", 3: "pinky", 4: "thumb", 5: "wrist"}
+# Which joint a motor drives when the saved table does not say (tables saved before
+# 2026-12-14): the motor IDs of orca_core's models/v2/orcahand-left/config.yaml (MIT licence).
+V2_LEFT_JOINTS = {1: "wrist", 10: "thumb_cmc", 13: "thumb_abd", 12: "thumb_mcp", 11: "thumb_dip",
+                  7: "index_abd", 8: "index_mcp", 9: "index_pip",
+                  6: "middle_abd", 17: "middle_mcp", 2: "middle_pip",
+                  5: "ring_abd", 4: "ring_mcp", 3: "ring_pip",
+                  14: "pinky_abd", 15: "pinky_mcp", 16: "pinky_pip"}
 ADDR_GOAL_CURRENT = 102
 
 # Fraction of each joint's range, 0 = one end, 1 = the other. Same numbers as
@@ -204,7 +214,9 @@ def compute_table(config_path: str) -> dict:
             modes.append(mode)
     finally:
         link.close()
+    joint_of = {abs(int(motor_id)): joint for joint, motor_id in hand.config.joint_to_motor_map.items()}
     table = {"device": device, "motors": motors, "modes": modes,
+             "joints": [joint_of.get(motor_ids[i], "") for i in keep],
              "limits": [ends[i] for i in keep],
              "poses": {name: [raw[name][i] for i in keep] for name in raw}}
     problem = check_table(table)
@@ -229,16 +241,57 @@ def read_register(link: HubLink, board: int, motor_id: int, address: int, size: 
     return None
 
 
-def mirrored(table: dict) -> dict:
-    """The same table with every pose position mirrored inside the calibrated
-    range of its motor (low end <-> high end). For a hand whose joints run the
-    other way round than its orca_core config says: "open" then really opens.
-    Every position stays inside the calibrated range."""
-    out = dict(table, mirrored=True)
-    out["poses"] = {name: [low + high - position
-                           for position, (low, high) in zip(positions, table["limits"])]
+def joint_names(table: dict) -> list:
+    """The joint every motor of the table drives ("index_pip", ...), "" when unknown."""
+    if "joints" in table:
+        return list(table["joints"])
+    return [V2_LEFT_JOINTS.get(motor_id, "") for _, motor_id, _ in table["motors"]]
+
+
+def mirror_ids(table: dict, which: str) -> list:
+    """Motor IDs that --mirror <which> swaps: "flex" = bending joints (not *_abd),
+    "all" = every motor, or a list of motor IDs like "8,9,17"."""
+    ids = [motor_id for _, motor_id, _ in table["motors"]]
+    if which == "all":
+        return ids
+    if which == "flex":
+        names = joint_names(table)
+        if not all(names):
+            raise SystemExit("STOP: this table does not say which joint each motor drives. "
+                             "Name the motors yourself: --mirror 8,9,17 (motor IDs), or --mirror all")
+        return [motor_id for motor_id, name in zip(ids, names) if not name.endswith("_abd")]
+    try:
+        chosen = [int(part) for part in which.split(",")]
+    except ValueError:
+        raise SystemExit(f"STOP: --mirror {which}: write --mirror (bending joints), --mirror all, "
+                         f"or motor IDs like --mirror 8,9,17. Put --mirror last on the line.")
+    unknown = [motor_id for motor_id in chosen if motor_id not in ids]
+    if unknown:
+        raise SystemExit(f"STOP: --mirror: motors {unknown} are not in the table (it has {sorted(ids)}).")
+    return [motor_id for motor_id in ids if motor_id in chosen]
+
+
+def mirrored(table: dict, which: str = "all") -> dict:
+    """The same table with the pose positions of some motors mirrored inside
+    the calibrated range of each motor (low end <-> high end). For a hand whose
+    joints run the other way round than its orca_core config says: "open" then
+    really opens. Every position stays inside the calibrated range."""
+    chosen = set(mirror_ids(table, which))
+    out = dict(table, mirrored=sorted(chosen))
+    out["poses"] = {name: [low + high - position if motor_id in chosen else position
+                           for position, (low, high), (_, motor_id, _)
+                           in zip(positions, table["limits"], table["motors"])]
                     for name, positions in table["poses"].items()}
     return out
+
+
+def say_mirrored(table: dict) -> None:
+    names = dict(zip((motor_id for _, motor_id, _ in table["motors"]), joint_names(table)))
+    swapped = table["mirrored"]
+    kept = [motor_id for _, motor_id, _ in table["motors"] if motor_id not in swapped]
+    show = lambda ids: ", ".join(f"{m} {names[m]}".strip() for m in ids) or "none"
+    print("MIRRORED inside the calibrated range of the motor: " + show(swapped))
+    print("left as orca_core worked them out:                " + show(kept))
 
 
 def check_table(table: dict) -> str:
@@ -297,10 +350,11 @@ def check_hand(link: HubLink, table: dict) -> bool:
                         f"saved on this PC has {len(table['motors'])}: they are not the same table. "
                         f"Make the header again (make-header), rebuild, download.")
     names = list(table["poses"])
+    joints = joint_names(table)
     distance = {name: [] for name in names}
     for i, (board, motor_id, _) in enumerate(table["motors"]):
         low, high = table["limits"][i]
-        where = f"motor {motor_id} (board {board}, {FINGERS.get(board, '?')})"
+        where = f"motor {motor_id} (board {board}, {joints[i] or FINGERS.get(board, '?')})"
         percent = [round(100 * (table["poses"][name][i] - low) / (high - low)) for name in names]
         mode = read_register(link, board, motor_id, ADDR_OPERATING_MODE, 1)
         position = None if mode is None else read_register(link, board, motor_id, ADDR_PRESENT_POSITION, 4)
@@ -349,8 +403,10 @@ def check_hand(link: HubLink, table: dict) -> bool:
     print(f"check: {len(table['motors'])} motors. 0 % = calibrated low end of a motor, 100 % = its high end.")
     print(f"  {'board':<14}{'motor':>6}  {'now':>6}   " + " ".join(f"{name:>7}" for name in names)
           + "   torque  result")
+    label = {motor_id: joints[i] or FINGERS.get(board, "?")
+             for i, (board, motor_id, _) in enumerate(table["motors"])}
     for board, motor_id, now, percent, torque, result in rows:
-        print(f"  {board} {FINGERS.get(board, '?'):<7}      {motor_id:5d}  "
+        print(f"  {board} {label[motor_id]:<12} {motor_id:5d}  "
               + (f"{now:4d} %" if now is not None else "     -")
               + "   " + " ".join(f"{value:5d} %" for value in percent) + f"   {torque:<6}  " + result)
     if holding:
@@ -447,7 +503,8 @@ def header_text(table: dict) -> str:
              " * refuses to move if they do not fit this table.",
              " *",
              f" * {len(table['motors'])} motors, poses: {', '.join(names)}"
-             + ("   (MIRRORED: made with --mirror)" if table.get("mirrored") else ""),
+             + (f"   (MIRRORED motors: {', '.join(map(str, table['mirrored']))})"
+                if table.get("mirrored") else ""),
              " *   board  motor  mode  current      low     high   "
              + "  ".join(f"{n:>7}" for n in names)]
     for i, (board, motor_id, current) in enumerate(table["motors"]):
@@ -534,9 +591,10 @@ def main() -> int:
     ap.add_argument("--ms", type=int, default=1000, help="play: how long the move takes (default 1000)")
     ap.add_argument("--no-save", action="store_true",
                     help="download: phase 3 firmware: do not keep this table over power-off")
-    ap.add_argument("--mirror", action="store_true",
-                    help="make-header, check, download: mirror every pose inside the calibrated range "
-                         "of its motor (for a hand that closes on 'open' and opens on 'grasp')")
+    ap.add_argument("--mirror", nargs="?", const="flex", metavar="WHICH",
+                    help="make-header, check, download: for a hand that closes on 'open' and opens on "
+                         "'grasp'. Swaps the ends of the calibrated range for the bending joints "
+                         "(default), for 'all' joints, or for motor IDs like 8,9,17. Put it last.")
     ap.add_argument("--out", help="make-header: where to write the file (default: pose_table.h "
                                   "beside this script)")
     args = ap.parse_args()
@@ -553,8 +611,8 @@ def main() -> int:
         if problem:
             return fail(problem)
         if args.mirror:
-            table = mirrored(table)
-            print("MIRRORED: every pose is mirrored inside the calibrated range of its motor.")
+            table = mirrored(table, args.mirror)
+            say_mirrored(table)
         out = args.out or os.path.join(HERE, "pose_table.h")
         with open(out, "w", encoding="ascii", newline="\n") as handle:
             handle.write(header_text(table))
@@ -591,8 +649,8 @@ def main() -> int:
             print(f"Saved the table to {SAVED}")
 
     if table is not None and args.mirror:
-        table = mirrored(table)                 # the saved file stays as orca_core worked it out
-        print("MIRRORED: every pose is mirrored inside the calibrated range of its motor.")
+        table = mirrored(table, args.mirror)    # the saved file stays as orca_core worked it out
+        say_mirrored(table)
 
     device = args.port or (table or {}).get("device") or saved_device() or "auto"
     try:

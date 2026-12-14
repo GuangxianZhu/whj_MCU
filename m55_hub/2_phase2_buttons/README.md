@@ -114,7 +114,7 @@ python m55_poses.py check
 python m55_poses.py make-header --mirror
 ```
 
-1. 上面这条命令生成镜像过的 `pose_table.h`（每个电机的每个姿势在自己的标定范围里对调：离低端多远，改成离高端多远。位置不会超出标定范围）。
+1. 上面这条命令生成镜像过的 `pose_table.h`（弯曲关节的每个姿势在该电机自己的标定范围里对调：离低端多远，改成离高端多远。位置不会超出标定范围）。命令会打印哪些电机对调了、哪些没动。
 2. 把 `pose_table.h` 复制到 Keil 工程里盖掉原来的，Rebuild，Download。
 3. 手摆成张开，运行 `python m55_poses.py check --mirror`，这次要显示最像 `open`。然后 `play open --ms 3000`。
 
@@ -122,7 +122,17 @@ python m55_poses.py make-header --mirror
 
 重烧以后方向还是反的：先用上面这条串口下载的命令试（不用 Keil，表直接进 M55 的内存，M55 断电前有效），再 `play open --ms 3000`。这样张开了，就说明镜像是对的，只是新的 `pose_table.h` 没有编进固件：确认它盖掉的是 Keil 工程里 `main.c` 旁边的那一个，再用 Rebuild（不是 Build）。
 
-`--mirror` 是整只手一起对调。只有个别手指反的时候不要用，告诉 Claude 是哪根。
+`--mirror` 对调哪些电机：
+
+| 写法 | 对调 | 不动 |
+|---|---|---|
+| `--mirror` | 弯曲的关节：mcp、pip、dip（8、9、17、2、4、3、15、16、12、11 号） | 左右分开 / 并拢的关节 abd（7、6、5、14、13 号） |
+| `--mirror all` | 全部 15 个 | 无 |
+| `--mirror 8,9,17` | 只有写出来的这几个电机号 | 其余 |
+
+`--mirror` 写在命令的最后。真手上的结果（12-14）：`--mirror all` 之后张开握拳方向对了，但四指并得很紧、指缝没了，所以默认改成只对调弯曲的关节。拇指看起来不对时，把 13 号加进去或拿出来试：`--mirror 2,3,4,8,9,11,12,13,15,16,17`。
+
+哪个电机是哪个关节：新做的表（`download <config.yaml>`）里存了关节名；12-14 之前存的表没有，脚本按 orca_core v2 左手的电机号来认。
 
 ## orca_core 的哪一部分搬进了 M55
 
@@ -393,7 +403,7 @@ python m55_poses.py button 1
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
 | `python m55_poses.py make-header` | 把上次存的表生成 `pose_table.h`，用来编进固件（B2 步；不需要 M55） |
-| 上面三条命令后面加 `--mirror`（`check`、`download`、`make-header`） | 手的方向和 orca_core 配置相反时用：每个姿势在电机的标定范围里对调 |
+| 上面三条命令后面加 `--mirror`（`check`、`download`、`make-header`） | 手的方向和 orca_core 配置相反时用：弯曲关节的每个姿势在电机的标定范围里对调（`--mirror all` = 全部关节） |
 
 M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办法）；想指定就加 `--port COM7`。
 

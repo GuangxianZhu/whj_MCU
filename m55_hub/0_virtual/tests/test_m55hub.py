@@ -1032,7 +1032,7 @@ def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim
     servo.table[132:136] = (2048 + 2 * 4096).to_bytes(4, "little")              # two turns: nobody corrects that
     out = _poses_cli("check", "--demo", "--port", device)
     assert out.returncode == 1 and "NOT READY" in out.stdout, out.stdout
-    assert "motor 8 (board 0, index) reads 10240: that is 2 whole turns away" in out.stdout
+    assert "motor 8 (board 0, index_mcp) reads 10240: that is 2 whole turns away" in out.stdout
     out = _poses_cli("play", "grasp", "--port", device)         # the firmware agrees
     assert out.returncode == 1 and "outside its calibrated range" in out.stdout
     assert "m55_poses.py check" in out.stdout
@@ -1040,31 +1040,32 @@ def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim
 
     hub.boards[4].servos[12].table[11] = 5                      # another control mode than the table
     out = _poses_cli("check", "--demo", "--port", device)
-    assert out.returncode == 1 and "motor 12 (board 4, thumb) is in control mode 5" in out.stdout
+    assert out.returncode == 1 and "motor 12 (board 4, thumb_mcp) is in control mode 5" in out.stdout
     hub.boards[4].servos[12].table[11] = 3
 
     hub.boards[4].servos[12].table[70] = 0x20                   # overload: the servo will not move
     out = _poses_cli("check", "--demo", "--port", device)
-    assert out.returncode == 1 and "[WARN] motor 12 (board 4, thumb) reports a hardware error (0x20" in out.stdout
+    assert out.returncode == 1 and "[WARN] motor 12 (board 4, thumb_mcp) reports a hardware error (0x20" in out.stdout
     assert "READY: a move would start now. But see the warnings" in out.stdout
     hub.boards[4].servos[12].table[70] = 0
 
     hub.boards[2].dead = True
     out = _poses_cli("check", "--demo", "--port", device)
     assert out.returncode == 1 and out.stdout.count("does not answer") == 3, out.stdout
-    assert "(board 2, ring) does not answer" in out.stdout
+    assert "(board 2, ring_abd) does not answer" in out.stdout
     assert "board 2 ring    damaged packets 0, stray bytes 0, lost bytes 0, unanswered questions in this check 9" in out.stdout
     hub.boards[2].dead = False
 
     out = _poses_cli("check", "--demo", "--port", "COM7")
     assert out.returncode == 1 and "simulator only" in out.stdout
-    out = _poses_cli("check", "--demo", "--mirror", "--port", device)       # what a mirrored table would be
+    out = _poses_cli("check", "--demo", "--port", device, "--mirror", "all")    # what a mirrored table would be
     assert "MIRRORED" in out.stdout and "nearest to the pose: grasp" in out.stdout, out.stdout
-    out = _poses_cli("download", "--demo", "--mirror", "--port", device)
-    assert out.returncode == 0
+    out = _poses_cli("download", "--demo", "--port", device, "--mirror")        # bending joints only
+    assert out.returncode == 0 and "13 thumb_abd" in out.stdout
     assert _poses_cli("play", "open", "--ms", "100", "--port", device).returncode == 0
-    assert {int.from_bytes(s.table[132:136], "little")
-            for b in hub.boards[:5] for s in b.servos.values()} == {1900 + 3200 - 2048}
+    ends = {m: int.from_bytes(s.table[132:136], "little") for b in hub.boards[:5] for m, s in b.servos.items()}
+    assert {m for m, p in ends.items() if p == 2048} == {7, 6, 5, 14, 13}       # abd: as orca_core says
+    assert {p for m, p in ends.items() if m not in (7, 6, 5, 14, 13)} == {1900 + 3200 - 2048}
     assert _poses_cli("torque-off", "--port", device).returncode == 0
     assert all(s.table[64] == 0 for b in hub.boards[:5] for s in b.servos.values())
 
@@ -1534,15 +1535,29 @@ def test_make_header_from_the_command_line(tmp_path):
     # --mirror: for a hand that closes on "open": every position swaps ends inside its own range
     out = run("make-header", "--mirror", "--out", str(tmp_path / "m.h"))
     assert out.returncode == 0 and "MIRRORED" in out.stdout, out.stdout
-    flipped = m55_poses.mirrored(BUILTIN)
+    flipped = m55_poses.mirrored(BUILTIN, "flex")           # plain --mirror: the bending joints only
     assert open(tmp_path / "m.h", encoding="ascii").read() == m55_poses.header_text(flipped)
-    assert "MIRRORED" in m55_poses.header_text(flipped) and "MIRRORED" not in text
+    assert "MIRRORED motors: 2, 3, 4, 8, 9, 11, 12, 15, 16, 17)" in m55_poses.header_text(flipped) and "MIRRORED" not in text
+    assert "left as orca_core worked them out:                7 index_abd, 6 middle_abd, 5 ring_abd, " \
+           "14 pinky_abd, 13 thumb_abd" in out.stdout, out.stdout
+    spread = {7, 6, 5, 14, 13}                               # the *_abd motors: fingers apart / together
     for name, positions in BUILTIN["poses"].items():
-        for i, (low, high) in enumerate(BUILTIN["limits"]):
-            assert flipped["poses"][name][i] - low == high - positions[i]
-            assert low <= flipped["poses"][name][i] <= high or not low <= positions[i] <= high
-    assert m55_poses.mirrored(flipped)["poses"] == BUILTIN["poses"]         # twice = the original
+        for i, ((low, high), (_, motor_id, _)) in enumerate(zip(BUILTIN["limits"], BUILTIN["motors"])):
+            if motor_id in spread:
+                assert flipped["poses"][name][i] == positions[i]
+            else:
+                assert flipped["poses"][name][i] - low == high - positions[i]
+    assert m55_poses.mirrored(flipped, "flex")["poses"] == BUILTIN["poses"]     # twice = the original
     assert m55_poses.check_table(flipped) == ""
+    everything = m55_poses.mirrored(BUILTIN, "all")
+    assert all(everything["poses"][n][i] == low + high - BUILTIN["poses"][n][i]
+               for n in BUILTIN["poses"] for i, (low, high) in enumerate(BUILTIN["limits"]))
+    two = m55_poses.mirrored(BUILTIN, "8,9")
+    assert two["mirrored"] == [8, 9]
+    out = run("make-header", "--mirror", "99", "--out", str(tmp_path / "bad.h"))
+    assert out.returncode == 1 and "not in the table" in out.stderr and not os.path.exists(tmp_path / "bad.h")
+    out = run("make-header", "--out", str(tmp_path / "bad.h"), "--mirror", "config.yaml")
+    assert out.returncode == 1 and "Put --mirror last" in out.stderr
     assert json.load(open(tmp_path / "m55_poses_saved.json", encoding="utf-8"))["poses"] == BUILTIN["poses"]
     with open(tmp_path / "m55_poses_saved.json", "w", encoding="utf-8") as handle:
         json.dump(dict(BUILTIN, limits=[[3100, 1400]] * 15), handle)
