@@ -1015,6 +1015,7 @@ def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim
     out = _poses_cli("check", "--demo", "--port", device)
     assert out.returncode == 0 and "[ OK ] READY" in out.stdout, out.stdout
     assert "Lines to the boards: no damaged packets" in out.stdout
+    assert "Torque is off in every motor that answered" in out.stdout
     assert [bytes(s.table[64:120]) for b in hub.boards for s in b.servos.values()] == before   # read only
     assert "nearest to the pose: open" in out.stdout            # the pretend servos start at 2048
 
@@ -1024,6 +1025,9 @@ def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim
     assert out.returncode == 0 and "reads one turn low: corrected" in out.stdout, out.stdout
     assert _poses_cli("play", "grasp", "--ms", "100", "--port", device).returncode == 0   # and it does move
     assert _poses_cli("play", "open", "--ms", "100", "--port", device).returncode == 0
+    out = _poses_cli("check", "--demo", "--port", device)       # after a move the servos hold
+    assert "Torque is ON in motors [7, 8, 9, 6, 17, 2, 5, 4, 3, 14, 15, 16, 13, 12, 11]" in out.stdout, out.stdout
+    assert _poses_cli("torque-off", "--port", device).returncode == 0
 
     servo.table[132:136] = (2048 + 2 * 4096).to_bytes(4, "little")              # two turns: nobody corrects that
     out = _poses_cli("check", "--demo", "--port", device)

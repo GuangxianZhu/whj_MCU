@@ -58,6 +58,7 @@ POS_SCALE = 2.0 * math.pi / 4096           # radians per raw position unit
 WRAP_MARGIN = 512                          # 1/8 turn, same as MOTION_WRAP_MARGIN in motion.h
 TURN = 4096                                # one turn of a servo, same as MOTION_TURN in motion.c
 ADDR_OPERATING_MODE = 11
+ADDR_TORQUE_ENABLE = 64
 ADDR_HARDWARE_ERROR = 70
 ADDR_PRESENT_POSITION = 132
 # Which finger hangs on which board (1_phase1_pc_control/pc/buses_m55.yaml); only used in messages.
@@ -290,7 +291,7 @@ def check_hand(link: HubLink, table: dict) -> bool:
     if st["motion"]["state"] != "idle":
         print("[FAIL] a move is running. Wait a moment (or: stop), then run check again.")
         return False
-    problems, warnings, rows = [], [], []
+    problems, warnings, rows, holding = [], [], [], []
     if st["motion"]["motors"] != len(table["motors"]):
         problems.append(f"the table inside the M55M1 has {st['motion']['motors']} motors, the table "
                         f"saved on this PC has {len(table['motors'])}: they are not the same table. "
@@ -304,13 +305,17 @@ def check_hand(link: HubLink, table: dict) -> bool:
         mode = read_register(link, board, motor_id, ADDR_OPERATING_MODE, 1)
         position = None if mode is None else read_register(link, board, motor_id, ADDR_PRESENT_POSITION, 4)
         if mode is None or position is None:
-            rows.append((board, motor_id, None, percent, "NO ANSWER"))
+            rows.append((board, motor_id, None, percent, "?", "NO ANSWER"))
             problems.append(f"{where} does not answer. Is the 12 V servo power on? Is that board "
                             f"wired and powered? (python hub_test.py scan shows which IDs answer)")
             continue
         if position >= 1 << 31:
             position -= 1 << 32
         shift, turns = judge_position(low, high, position)
+        torque = read_register(link, board, motor_id, ADDR_TORQUE_ENABLE, 1)
+        torque = "?" if torque is None else ("on" if torque else "off")
+        if torque == "on":
+            holding.append(motor_id)
         result = "ok"
         if mode != table["modes"][i]:
             result = f"MODE {mode}, table says {table['modes'][i]}"
@@ -327,7 +332,7 @@ def check_hand(link: HubLink, table: dict) -> bool:
                 problems.append(f"{where} reads {position}: that is {abs(turns)} whole turns away from its "
                                 f"calibrated range {low} .. {high}. One turn is corrected (as orca_core "
                                 f"does), {abs(turns)} are not. Tell Claude this line.")
-            rows.append((board, motor_id, None, percent, result))
+            rows.append((board, motor_id, None, percent, torque, result))
             continue
         now = round(100 * (position - shift - low) / (high - low))
         if shift and result == "ok":
@@ -337,16 +342,21 @@ def check_hand(link: HubLink, table: dict) -> bool:
             result = f"SERVO ERROR 0x{fault:02X}"
             warnings.append(f"{where} reports a hardware error (0x{fault:02X}, e.g. overload): it will "
                             f"not move until the 12 V servo power is switched off and on again.")
-        rows.append((board, motor_id, now, percent, result))
+        rows.append((board, motor_id, now, percent, torque, result))
         for name, value in zip(names, percent):
             distance[name].append(abs(now - value))
 
     print(f"check: {len(table['motors'])} motors. 0 % = calibrated low end of a motor, 100 % = its high end.")
-    print(f"  {'board':<14}{'motor':>6}  {'now':>6}   " + " ".join(f"{name:>7}" for name in names) + "   result")
-    for board, motor_id, now, percent, result in rows:
+    print(f"  {'board':<14}{'motor':>6}  {'now':>6}   " + " ".join(f"{name:>7}" for name in names)
+          + "   torque  result")
+    for board, motor_id, now, percent, torque, result in rows:
         print(f"  {board} {FINGERS.get(board, '?'):<7}      {motor_id:5d}  "
               + (f"{now:4d} %" if now is not None else "     -")
-              + "   " + " ".join(f"{value:5d} %" for value in percent) + "   " + result)
+              + "   " + " ".join(f"{value:5d} %" for value in percent) + f"   {torque:<6}  " + result)
+    if holding:
+        print(f"Torque is ON in motors {holding}: those hold their position (torque-off lets them go).")
+    else:
+        print("Torque is off in every motor that answered: no motor is holding the hand.")
     if all(distance[name] for name in names):
         mean = {name: sum(distance[name]) / len(distance[name]) for name in names}
         nearest = min(mean, key=mean.get)
