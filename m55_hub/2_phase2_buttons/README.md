@@ -118,6 +118,8 @@ python m55_poses.py make-header --mirror
 
 用串口下载的做法（不编进固件）：`python m55_poses.py download --from-file --mirror`。
 
+重烧以后方向还是反的：先用上面这条串口下载的命令试（不用 Keil，表直接进 M55 的内存，M55 断电前有效），再 `play open --ms 3000`。这样张开了，就说明镜像是对的，只是新的 `pose_table.h` 没有编进固件：确认它盖掉的是 Keil 工程里 `main.c` 旁边的那一个，再用 Rebuild（不是 Build）。
+
 `--mirror` 是整只手一起对调。只有个别手指反的时候不要用，告诉 Claude 是哪根。
 
 ## orca_core 的哪一部分搬进了 M55
