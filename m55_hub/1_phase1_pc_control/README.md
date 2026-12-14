@@ -90,6 +90,9 @@ cd m55_hub\1_phase1_pc_control\pc
 |---|---|
 | `0 Error(s)` | 编译通过，波浪线不用管，直接 Download |
 | 有 Error | 看第一条 error。`'hub.h' file not found` 或 `use of undeclared identifier 'HUB_NUM_BUS'` = `hub.h` 没在 `main.c` 旁边，回到第 2 步把 4 个文件重新复制一遍 |
+| 只有 Warning，`0 Error(s)` | 能下载。`discards qualifiers`（main.c 的 `UART_Write` 那两行）是旧版 BSP 才有的无害警告，12-14 起的 `main.c` 已经不再出现；别的警告把文件名和行号告诉我 |
+
+文件一定要用 `git pull` 或网页上 Code → Download ZIP 拿到的原件，不要从网页或聊天里复制文字再粘贴成文件：引号和缩进会被改掉，Python 会报 `invalid syntax`，Keil 会出奇怪的警告。
 
 `HUB_NUM_BUS` 写在 `hub.h` 第 24 行（`#define HUB_NUM_BUS 6u`，意思是一共 6 路）。
 

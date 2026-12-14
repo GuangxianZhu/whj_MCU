@@ -1154,7 +1154,9 @@ int hub_port_pc_getc(void)
 
 void hub_port_pc_write(const uint8_t *data, uint16_t n)
 {
-    UART_Write(UART0, data, n);
+    /* The cast: older BSP versions declare the buffer of UART_Write() without
+     * "const" (it is only read there). With the cast both versions build clean. */
+    UART_Write(UART0, (uint8_t *)data, n);
 }
 
 int hub_port_bus_getc(uint8_t ch)
@@ -1164,7 +1166,7 @@ int hub_port_bus_getc(uint8_t ch)
 
 void hub_port_bus_write(uint8_t ch, const uint8_t *data, uint16_t n)
 {
-    UART_Write(s_bus_uart[ch], data, n);
+    UART_Write(s_bus_uart[ch], (uint8_t *)data, n);
 }
 
 uint32_t hub_port_millis(void)
