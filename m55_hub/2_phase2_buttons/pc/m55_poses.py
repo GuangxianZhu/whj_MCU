@@ -13,6 +13,7 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py download --demo --port socket://127.0.0.1:7655
                                                    # made-up poses, for the simulator ONLY
     python m55_poses.py status
+    python m55_poses.py check                      # would a move start now? which motor is in the way?
     python m55_poses.py play grasp                 # open | grasp | pinch | neutral
     python m55_poses.py button 0                   # same as pressing BTN0 (0 = grasp/open, 1 = pinch/open)
     python m55_poses.py stop                       # stop stepping, servos hold
@@ -53,7 +54,12 @@ from m55hub import (CMD_BUTTON, CMD_FORGET, CMD_PLAY, CMD_SAVE, CMD_SET_MOTORS, 
 SAVED = os.path.join(HERE, "m55_poses_saved.json")
 POS_SCALE = 2.0 * math.pi / 4096           # radians per raw position unit
 WRAP_MARGIN = 512                          # 1/8 turn, same as MOTION_WRAP_MARGIN in motion.h
+TURN = 4096                                # one turn of a servo, same as MOTION_TURN in motion.c
 ADDR_OPERATING_MODE = 11
+ADDR_HARDWARE_ERROR = 70
+ADDR_PRESENT_POSITION = 132
+# Which finger hangs on which board (1_phase1_pc_control/pc/buses_m55.yaml); only used in messages.
+FINGERS = {0: "index", 1: "middle", 2: "ring", 3: "pinky", 4: "thumb", 5: "wrist"}
 ADDR_GOAL_CURRENT = 102
 
 # Fraction of each joint's range, 0 = one end, 1 = the other. Same numbers as
@@ -204,6 +210,9 @@ def compute_table(config_path: str) -> dict:
     return table
 
 
+MISSES = {}         # board -> questions that got no proper answer (every try counts)
+
+
 def read_register(link: HubLink, board: int, motor_id: int, address: int, size: int):
     """One Dynamixel read through the hub; None if the servo did not answer properly."""
     params = address.to_bytes(2, "little") + size.to_bytes(2, "little")
@@ -213,6 +222,7 @@ def read_register(link: HubLink, board: int, motor_id: int, address: int, size: 
             body = unstuff(got[0][7:-2])
             if len(body) == 2 + size and body[0] == 0x55:
                 return int.from_bytes(body[2:], "little")
+        MISSES[board] = MISSES.get(board, 0) + 1
     return None
 
 
@@ -234,6 +244,126 @@ def check_table(table: dict) -> str:
                 return (f"motor {motor_id}: pose '{name}' wants position {positions[i]}, far outside "
                         f"its calibrated range {low} .. {high}.")
     return ""
+
+
+def judge_position(low: int, high: int, position: int):
+    """The rule of work_out_shifts() in motion.c, for one motor.
+
+    Returns ``(shift, turns_away)``: ``shift`` is what the M55M1 adds to every
+    goal of this motor (0 or one turn up/down), or None when it would refuse
+    to move; ``turns_away`` is how many whole turns the reading is from the
+    calibrated range (None when no number of whole turns fits)."""
+    shift = 0
+    if position < low - WRAP_MARGIN:
+        shift = -TURN
+    elif position > high + WRAP_MARGIN:
+        shift = TURN
+    if not low + shift - WRAP_MARGIN <= position <= high + shift + WRAP_MARGIN:
+        shift = None
+    turns = round((position - (low + high) / 2) / TURN)
+    if not low + turns * TURN - WRAP_MARGIN <= position <= high + turns * TURN + WRAP_MARGIN:
+        turns = None
+    return shift, turns
+
+
+def check_hand(link: HubLink, table: dict) -> bool:
+    """Read every servo of the table through the M55M1 and say whether a move
+    would start now. Nothing is written to a servo. True = ready."""
+    st = link.hub_status()
+    if st is None or "motion" not in st:
+        print("[FAIL] the M55M1 did not answer (or its firmware has no motion player).")
+        return False
+    if st["motion"]["state"] != "idle":
+        print("[FAIL] a move is running. Wait a moment (or: stop), then run check again.")
+        return False
+    problems, warnings, rows = [], [], []
+    if st["motion"]["motors"] != len(table["motors"]):
+        problems.append(f"the table inside the M55M1 has {st['motion']['motors']} motors, the table "
+                        f"saved on this PC has {len(table['motors'])}: they are not the same table. "
+                        f"Make the header again (make-header), rebuild, download.")
+    names = list(table["poses"])
+    distance = {name: [] for name in names}
+    for i, (board, motor_id, _) in enumerate(table["motors"]):
+        low, high = table["limits"][i]
+        where = f"motor {motor_id} (board {board}, {FINGERS.get(board, '?')})"
+        percent = [round(100 * (table["poses"][name][i] - low) / (high - low)) for name in names]
+        mode = read_register(link, board, motor_id, ADDR_OPERATING_MODE, 1)
+        position = None if mode is None else read_register(link, board, motor_id, ADDR_PRESENT_POSITION, 4)
+        if mode is None or position is None:
+            rows.append((board, motor_id, None, percent, "NO ANSWER"))
+            problems.append(f"{where} does not answer. Is the 12 V servo power on? Is that board "
+                            f"wired and powered? (python hub_test.py scan shows which IDs answer)")
+            continue
+        if position >= 1 << 31:
+            position -= 1 << 32
+        shift, turns = judge_position(low, high, position)
+        result = "ok"
+        if mode != table["modes"][i]:
+            result = f"MODE {mode}, table says {table['modes'][i]}"
+            problems.append(f"{where} is in control mode {mode}, the table was made for mode "
+                            f"{table['modes'][i]}. Run orca_core once on this hand "
+                            f"(it sets the mode), or make the table again.")
+        if shift is None:
+            result = "OUT OF RANGE"
+            if turns is None:
+                problems.append(f"{where} reads {position}: outside its calibrated range {low} .. {high}, "
+                                f"and no whole number of turns fits. The finger was moved past its "
+                                f"calibrated end, or the calibration is old: calibrate this hand again.")
+            else:
+                problems.append(f"{where} reads {position}: that is {abs(turns)} whole turns away from its "
+                                f"calibrated range {low} .. {high}. One turn is corrected (as orca_core "
+                                f"does), {abs(turns)} are not. Tell Claude this line.")
+            rows.append((board, motor_id, None, percent, result))
+            continue
+        now = round(100 * (position - shift - low) / (high - low))
+        if shift and result == "ok":
+            result = "ok (reads one turn " + ("low" if shift < 0 else "high") + ": corrected)"
+        fault = read_register(link, board, motor_id, ADDR_HARDWARE_ERROR, 1)
+        if fault:
+            result = f"SERVO ERROR 0x{fault:02X}"
+            warnings.append(f"{where} reports a hardware error (0x{fault:02X}, e.g. overload): it will "
+                            f"not move until the 12 V servo power is switched off and on again.")
+        rows.append((board, motor_id, now, percent, result))
+        for name, value in zip(names, percent):
+            distance[name].append(abs(now - value))
+
+    print(f"check: {len(table['motors'])} motors. 0 % = calibrated low end of a motor, 100 % = its high end.")
+    print(f"  {'board':<14}{'motor':>6}  {'now':>6}   " + " ".join(f"{name:>7}" for name in names) + "   result")
+    for board, motor_id, now, percent, result in rows:
+        print(f"  {board} {FINGERS.get(board, '?'):<7}      {motor_id:5d}  "
+              + (f"{now:4d} %" if now is not None else "     -")
+              + "   " + " ".join(f"{value:5d} %" for value in percent) + "   " + result)
+    if all(distance[name] for name in names):
+        mean = {name: sum(distance[name]) / len(distance[name]) for name in names}
+        nearest = min(mean, key=mean.get)
+        print("The hand is now nearest to the pose: " + nearest + "   (average distance: "
+              + ", ".join(f"{name} {mean[name]:.0f} %" for name in names) + ")")
+    # The lines to the boards: what the M55M1 has counted since it was switched on.
+    after = link.hub_status()
+    noisy = []
+    for board in sorted({board for board, _, _ in table["motors"]}):
+        bus = after["bus"][board] if after and board < len(after["bus"]) else {}
+        counts = (bus.get("bad_crc", 0), bus.get("junk", 0), bus.get("lost", 0), MISSES.get(board, 0))
+        if any(counts):
+            noisy.append(f"  board {board} {FINGERS.get(board, '?'):<7} damaged packets {counts[0]}, "
+                         f"stray bytes {counts[1]}, lost bytes {counts[2]}, "
+                         f"unanswered questions in this check {counts[3]}")
+    if noisy:
+        print("Lines to the boards (counted since the M55M1 was switched on; all 0 on a clean line):")
+        print("\n".join(noisy))
+        print("  Numbers that grow from one check to the next = that line is loose or noisy "
+              "(its 3 wires, its ground).")
+    else:
+        print("Lines to the boards: no damaged packets, no stray bytes, nothing lost.")
+    for line in warnings:
+        print("[WARN] " + line)
+    if problems:
+        print(f"[FAIL] NOT READY: a move would be refused (nothing would move). {len(problems)} reason(s):")
+        for line in problems:
+            print("   - " + line)
+        return False
+    print("[ OK ] READY: a move would start now." + (" But see the warnings above." if warnings else ""))
+    return not warnings
 
 
 # ------------------------------------------------------------------------------
@@ -368,14 +498,14 @@ def saved_device() -> str | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["download", "status", "play", "button", "stop", "torque-off",
-                                     "save", "forget", "make-header"])
+    ap.add_argument("what", choices=["download", "status", "check", "play", "button", "stop",
+                                     "torque-off", "save", "forget", "make-header"])
     ap.add_argument("arg", nargs="?", help="config.yaml (download), pose name (play), 0 or 1 (button)")
     ap.add_argument("--port", help="COM port of the M55M1 (default: find it)")
     ap.add_argument("--from-file", action="store_true",
                     help="download: send the table saved last time, without orca_core")
     ap.add_argument("--demo", action="store_true",
-                    help="download: made-up poses for the simulator (needs --port socket://...)")
+                    help="download, check: made-up poses for the simulator (needs --port socket://...)")
     ap.add_argument("--ms", type=int, default=1000, help="play: how long the move takes (default 1000)")
     ap.add_argument("--no-save", action="store_true",
                     help="download: phase 3 firmware: do not keep this table over power-off")
@@ -405,12 +535,12 @@ def main() -> int:
         return 0
 
     table = None
-    if args.what == "download":
+    if args.what in ("download", "check"):
         if args.demo:
             if not (args.port or "").startswith("socket://"):
                 return fail("--demo is for the simulator only: add --port socket://127.0.0.1:7655")
             table = dict(DEMO_TABLE, device=args.port)
-        elif args.from_file:
+        elif args.from_file or args.what == "check":
             if not os.path.isfile(SAVED):
                 return fail(f"no saved table yet ({SAVED}). Run: download <config.yaml>")
             with open(SAVED, encoding="utf-8") as handle:
@@ -470,6 +600,8 @@ def main() -> int:
             return 0 if print_status(link) else 1
         if args.what == "status":
             return 0 if print_status(link) else 1
+        if args.what == "check":
+            return 0 if check_hand(link, table) else 1
         if args.what == "play":
             if args.arg not in POSE_NUMBERS:
                 return fail("play what? " + " | ".join(POSE_NUMBERS))
@@ -489,6 +621,7 @@ def main() -> int:
             st = wait_idle(link)
             if st is None or st["motion"]["error"] != 0:
                 print_status(link)
+                print("To see which motor is in the way:  python m55_poses.py check")
                 return fail("the move did not finish: "
                             + (st["motion"]["error_text"] if st else "no answer"))
         print_status(link)

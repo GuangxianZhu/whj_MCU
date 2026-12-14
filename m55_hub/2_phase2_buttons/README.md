@@ -17,6 +17,62 @@
 
 这一阶段的固件 = 第一阶段的固件 + 动作播放器。电脑控手照样能用，M7C 的固件不改，标定留在 PC。
 
+## 每次照着做的流程（固件和姿势表都烧好以后）
+
+**硬件**：5 块 M7C 和舵机接好，舵机 12 V 电源，M55 用 USB 接电脑。
+
+```
+ ① 上电（3.3 V 和 12 V 谁先都行），等 3 秒
+        │
+        ▼
+ ② 停掉 orca_core 的程序，关掉串口助手（COM 口只能一个程序用）
+        │
+        ▼
+ ③ python m55_poses.py status ──── 要看到 motors in table: 15
+        │
+        ▼
+ ④ python m55_poses.py check ───── 要看到 [ OK ] READY
+        │                          （只读，不会让手动）
+        ▼
+ ⑤ python m55_poses.py play open --ms 3000      手放在 12 V 开关上
+        │
+        ▼
+ ⑥ play grasp --ms 3000 → play open --ms 3000 → play pinch --ms 3000
+        │
+        ▼
+ ⑦ 按板上的 BTN0、BTN1
+        │
+        ▼
+ ⑧ 结束：python m55_poses.py torque-off（手放松），再断电
+```
+
+卡在哪一步，照这张表做：
+
+| 卡在 | 看到 | 做法 |
+|---|---|---|
+| ③ | `the M55M1 did not answer` | USB 线、COM 口被别的程序占着（②）、M55 没上电 |
+| ③ | `motors in table: 0` | 固件里没有姿势表。做 B2（把表编进固件），或运行 `download --from-file` |
+| ④ | `... does not answer` | 那块板的 12 V 没开或线松了。`python hub_test.py scan` 看那块板的 3 个 ID 在不在 |
+| ④ | `... is in control mode ...` | 用 orca_core 连一次这只手（它会把控制模式设好），再回到 ③ |
+| ④ | `... whole turns away ...` 或 `OUT OF RANGE` | 把这一行原样发给 Claude |
+| ④ | `[WARN] ... hardware error` | 那个舵机过载保护了。12 V 断电，等 3 秒再上电，回到 ③ |
+| ⑤⑥⑦ | `nothing was moved` | 回到 ④ 再跑一次 `check`，它会写出是哪个电机挡住了 |
+| ⑤⑥⑦ | `busy: a move is already running` | 上一个动作还没做完，等它完再按 |
+
+`nothing was moved` 的意思：动之前的检查有一项没过，M55 一个舵机都没有写，手保持原样。这是保护，不是故障。
+
+`check` 的表怎么看：每个电机一行，0 % = 标定的低端，100 % = 高端。`now` 是现在的位置，后面几列是每个姿势要去的位置。`The hand is now nearest to the pose: ...` 是现在的手最像哪个姿势。
+
+`Lines to the boards` 是 M55 上电以来每条线的出错计数（坏包、杂字节、丢字节、这次体检里没回答的次数）。全是 0 才是干净的线；某块板的数字一次比一次大，就是那块板的 3 根线或地线松了、受干扰。
+
+有时好有时坏的时候（比如 `open` 正常、接着 `grasp` 报某块板没回答）：出错以后**不要断电**，马上跑一次 `check`，看是哪块板的数字不是 0。
+
+| 现象 | 判断 |
+|---|---|
+| 手摊平放着，`check` 说最像 `open` | 方向是对的 |
+| `play open` 时手指往里收了一点 | `open` 是 orca_core 演示里的 open_hand：四指在量程的 10–15 % 处，拇指在 70–85 % 处，不是完全伸直。看方向用 `grasp`：`grasp` 要比 `open` 握得紧 |
+| `grasp` 反而比 `open` 张得开 | 方向反了。把 `check` 的表发给 Claude |
+
 ## orca_core 的哪一部分搬进了 M55
 
 搬的是“执行动作”那一段，“算位置”那一段留在 PC。
@@ -281,6 +337,7 @@ python m55_poses.py button 1
 | 命令 | 作用 |
 |---|---|
 | `python m55_poses.py status` | 现在是什么状态、表里有几个电机、上一次的结果 |
+| `python m55_poses.py check` | 只读：现在按键手会不会动；不会动时写出是哪个电机、为什么。还列出现在的位置和每个姿势的位置（%） |
 | `python m55_poses.py stop` | 停止走步，舵机保持在当前位置 |
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
@@ -314,10 +371,10 @@ orca_core 的程序和按键不要同时用：要用按键时先把 orca_core �
 | `board N did not answer the control mode read (asked 3 times); nothing was moved`，或 `board N did not answer the position read ...` | 板 N 那一路的 M7C 或舵机没电 / 没接 / 少一个舵机。用第一阶段的 `hub_test.py scan` 看板 N 上是不是 3 个 ID 都在 |
 | `a servo did not answer the position read; nothing was moved`（不带板号） | M55 里还是 12-14 下午之前的旧固件。重新 `git pull`，换新的 `main.c` 再 Rebuild、Download |
 | `a servo is not in the control mode of the table; nothing was moved` | 下载以后有程序改过舵机的控制模式（比如跑过标定）。重新运行 `download <config.yaml>` |
-| `a motor is outside its calibrated range; nothing was moved` | 电机的位置和标定对不上：腱绳脱了、电机被拆装过、或标定是别的手的。用 orca_core 检查，必要时重新标定，再 `download <config.yaml>` |
+| `a motor is outside its calibrated range; nothing was moved` | 电机的位置和标定对不上。先运行 `python m55_poses.py check` 看是哪个电机、差多少。常见原因：腱绳脱了、电机被拆装过、标定是别的手的。用 orca_core 检查，必要时重新标定，再 `download <config.yaml>` |
 | `download refused: bad command` | 电脑端脚本和 M55 固件不是同一版。两边都更新到仓库最新 |
 | 按键没反应，命令行的 `button 0` 正常 | 按键的引脚和板子不一致，告诉我 |
-| 姿势方向不对或幅度不对 | 把 `download` 打印的那张表发给我 |
+| 姿势方向不对或幅度不对 | 运行 `python m55_poses.py check`，把打印的表发给我 |
 
 ## 没在真机上验证的
 

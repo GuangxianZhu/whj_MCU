@@ -1004,6 +1004,60 @@ def test_poses_tool_from_the_command_line(sim):
     assert out.returncode == 1 and "STOP" in out.stdout
 
 
+def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim):
+    """`m55_poses.py check` reads every servo through the hub (writes nothing)
+    and applies the rules of the firmware, so the reason of a refusal has a name."""
+    hub, device = sim
+    hub.core.mask = hub.core.motion.mask = 0x1F
+    assert _poses_cli("download", "--demo", "--port", device).returncode == 0
+    before = [bytes(s.table[64:120]) for b in hub.boards for s in b.servos.values()]
+
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 0 and "[ OK ] READY" in out.stdout, out.stdout
+    assert "Lines to the boards: no damaged packets" in out.stdout
+    assert [bytes(s.table[64:120]) for b in hub.boards for s in b.servos.values()] == before   # read only
+    assert "nearest to the pose: open" in out.stdout            # the pretend servos start at 2048
+
+    servo = hub.boards[0].servos[8]
+    servo.table[132:136] = (2048 - 4096).to_bytes(4, "little", signed=True)     # woke up one turn low
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 0 and "reads one turn low: corrected" in out.stdout, out.stdout
+    assert _poses_cli("play", "grasp", "--ms", "100", "--port", device).returncode == 0   # and it does move
+    assert _poses_cli("play", "open", "--ms", "100", "--port", device).returncode == 0
+
+    servo.table[132:136] = (2048 + 2 * 4096).to_bytes(4, "little")              # two turns: nobody corrects that
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 1 and "NOT READY" in out.stdout, out.stdout
+    assert "motor 8 (board 0, index) reads 10240: that is 2 whole turns away" in out.stdout
+    out = _poses_cli("play", "grasp", "--port", device)         # the firmware agrees
+    assert out.returncode == 1 and "outside its calibrated range" in out.stdout
+    assert "m55_poses.py check" in out.stdout
+    servo.table[132:136] = (2048).to_bytes(4, "little")
+
+    hub.boards[4].servos[12].table[11] = 5                      # another control mode than the table
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 1 and "motor 12 (board 4, thumb) is in control mode 5" in out.stdout
+    hub.boards[4].servos[12].table[11] = 3
+
+    hub.boards[4].servos[12].table[70] = 0x20                   # overload: the servo will not move
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 1 and "[WARN] motor 12 (board 4, thumb) reports a hardware error (0x20" in out.stdout
+    assert "READY: a move would start now. But see the warnings" in out.stdout
+    hub.boards[4].servos[12].table[70] = 0
+
+    hub.boards[2].dead = True
+    out = _poses_cli("check", "--demo", "--port", device)
+    assert out.returncode == 1 and out.stdout.count("does not answer") == 3, out.stdout
+    assert "(board 2, ring) does not answer" in out.stdout
+    assert "board 2 ring    damaged packets 0, stray bytes 0, lost bytes 0, unanswered questions in this check 9" in out.stdout
+    hub.boards[2].dead = False
+
+    out = _poses_cli("check", "--demo", "--port", "COM7")
+    assert out.returncode == 1 and "simulator only" in out.stdout
+    assert _poses_cli("torque-off", "--port", device).returncode == 0
+    assert all(s.table[64] == 0 for b in hub.boards[:5] for s in b.servos.values())
+
+
 @pytest.fixture
 def sim3():
     """A simulator with the phase 3 firmware (5 boards); yields (SimHub, device string)."""
