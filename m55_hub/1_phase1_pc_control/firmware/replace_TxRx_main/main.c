@@ -379,7 +379,7 @@ void hub_poll(void)
  *   board 1           <-->  UART7   J7.8 = PE2  RX   J7.7 = PE3  TX
  *   board 2           <-->  UART3   D2   = PC9  RX   D3   = PC10 TX
  *   board 3           <-->  UART4   D8   = PI13 RX   D9   = PI12 TX
- *   board 4           <-->  UART5   D6   = PB4  RX   D7   = PB5  TX
+ *   board 4           <-->  UART5   J7.4 = PE6  RX   J7.3 = PE7  TX
  *   board 5           <-->  UART6   D4   = PC11 RX   D5   = PC12 TX   (OFF for now)
  *   (Dx / Ax = the Arduino UNO headers NU2 / NU3 / NU4 of the NuMaker-M55M1,
  *    J7.x = pin x of the header J7.)
@@ -554,20 +554,20 @@ static void SYS_Init(void)
     SET_UART7_RXD_PE2();    SET_UART7_TXD_PE3();    /* board 1: J7.8 / J7.7 */
     SET_UART3_RXD_PC9();    SET_UART3_TXD_PC10();   /* board 2: D2 / D3     */
     SET_UART4_RXD_PI13();   SET_UART4_TXD_PI12();   /* board 3: D8 / D9     */
-    SET_UART5_RXD_PB4();    SET_UART5_TXD_PB5();    /* board 4: D6 / D7     */
+    SET_UART5_RXD_PE6();    SET_UART5_TXD_PE7();    /* board 4: J7.4 / J7.3 */
 #if (HUB_BUS_MASK & 0x20u)
     SET_UART6_RXD_PC11();   SET_UART6_TXD_PC12();   /* board 5: D4 / D5     */
     GPIO_SetPullCtl(PC, BIT11, GPIO_PUSEL_PULL_UP);
 #endif
 
     /* The PB pins are analog-capable: make sure the digital input is on. */
-    GPIO_ENABLE_DIGITAL_PATH(PB, BIT3 | BIT4 | BIT5 | BIT6);
+    GPIO_ENABLE_DIGITAL_PATH(PB, BIT3 | BIT6);
 
     /* A UART line idles high. An RX pin with nothing connected would float
      * and deliver random bytes, so pull every RX pin up. */
-    GPIO_SetPullCtl(PB, BIT6 | BIT4, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PB, BIT6, GPIO_PUSEL_PULL_UP);
     GPIO_SetPullCtl(PC, BIT9, GPIO_PUSEL_PULL_UP);
-    GPIO_SetPullCtl(PE, BIT2, GPIO_PUSEL_PULL_UP);
+    GPIO_SetPullCtl(PE, BIT2 | BIT6, GPIO_PUSEL_PULL_UP);
     GPIO_SetPullCtl(PI, BIT13, GPIO_PUSEL_PULL_UP);
 }
 
