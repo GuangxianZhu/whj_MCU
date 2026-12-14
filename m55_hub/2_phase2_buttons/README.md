@@ -15,6 +15,8 @@
 | BTN0 | 握拳 | 张开 |
 | BTN1 | 捏 | 张开 |
 
+BTN0、BTN1 是 M55M1 板上丝印写着 BTN0、BTN1 的两个小按键（RESET 是复位，不是它们）。命令行的 `python m55_poses.py button 0`、`button 1` 和按这两个键是同一件事。
+
 按键是“切换”：做什么取决于手现在在哪个姿势（命令行的 `play`、`button` 也算在内）。
 
 | 手现在 | 按 BTN0 | 按 BTN1 |
@@ -83,7 +85,40 @@
 |---|---|
 | 手摊平放着，`check` 说最像 `open` | 方向是对的 |
 | `play open` 时手指往里收了一点 | `open` 是 orca_core 演示里的 open_hand：四指在量程的 10–15 % 处，拇指在 70–85 % 处，不是完全伸直。看方向用 `grasp`：`grasp` 要比 `open` 握得紧 |
-| `grasp` 反而比 `open` 张得开 | 方向反了。把 `check` 的表发给 Claude |
+| `grasp` 反而比 `open` 张得开 | 方向反了，照下面“方向反了”做 |
+
+### 方向反了（`open` 握拳、`grasp` 张开）
+
+M55 走的位置就是 orca_core 按 `config.yaml` 和标定算出来的位置（模拟器里逐个电机对过）。`open` 反而握拳，最可能的原因是这只手的关节方向和 `config.yaml` 里写的相反；这样的话用 orca_core 的 `main_demo.py` 也会是反的。真手上还没确认。
+
+先确认，再改：
+
+```bat
+python m55_poses.py torque-off
+```
+
+用手把手指摆成张开，然后：
+
+```bat
+python m55_poses.py check
+```
+
+| `The hand is now nearest to the pose:` | 意思 | 做法 |
+|---|---|---|
+| `grasp` | 表和手是反的 | 做下面 3 步 |
+| `open` | 表是对的 | 不要镜像，把 `check` 的结果发给 Claude |
+
+```bat
+python m55_poses.py make-header --mirror
+```
+
+1. 上面这条命令生成镜像过的 `pose_table.h`（每个电机的每个姿势在自己的标定范围里对调：离低端多远，改成离高端多远。位置不会超出标定范围）。
+2. 把 `pose_table.h` 复制到 Keil 工程里盖掉原来的，Rebuild，Download。
+3. 手摆成张开，运行 `python m55_poses.py check --mirror`，这次要显示最像 `open`。然后 `play open --ms 3000`。
+
+用串口下载的做法（不编进固件）：`python m55_poses.py download --from-file --mirror`。
+
+`--mirror` 是整只手一起对调。只有个别手指反的时候不要用，告诉 Claude 是哪根。
 
 ## orca_core 的哪一部分搬进了 M55
 
@@ -354,6 +389,7 @@ python m55_poses.py button 1
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
 | `python m55_poses.py make-header` | 把上次存的表生成 `pose_table.h`，用来编进固件（B2 步；不需要 M55） |
+| 上面三条命令后面加 `--mirror`（`check`、`download`、`make-header`） | 手的方向和 orca_core 配置相反时用：每个姿势在电机的标定范围里对调 |
 
 M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办法）；想指定就加 `--port COM7`。
 

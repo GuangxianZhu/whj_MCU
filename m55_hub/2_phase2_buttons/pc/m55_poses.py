@@ -22,6 +22,8 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py forget                     # phase 3 firmware: erase the kept table
     python m55_poses.py make-header                # write pose_table.h from the saved table (no M55M1
                                                    # needed): the table is then built into the firmware
+    python m55_poses.py make-header --mirror       # the same, for a hand that closes on "open" and opens
+                                                   # on "grasp" (also: check --mirror, download --from-file --mirror)
 
 The M55M1 is found by itself; ``--port COM7`` names it instead.
 
@@ -226,6 +228,18 @@ def read_register(link: HubLink, board: int, motor_id: int, address: int, size: 
     return None
 
 
+def mirrored(table: dict) -> dict:
+    """The same table with every pose position mirrored inside the calibrated
+    range of its motor (low end <-> high end). For a hand whose joints run the
+    other way round than its orca_core config says: "open" then really opens.
+    Every position stays inside the calibrated range."""
+    out = dict(table, mirrored=True)
+    out["poses"] = {name: [low + high - position
+                           for position, (low, high) in zip(positions, table["limits"])]
+                    for name, positions in table["poses"].items()}
+    return out
+
+
 def check_table(table: dict) -> str:
     """Empty string if the table makes sense, otherwise what is wrong with it.
     The M55M1 refuses the same things; here the reason can be spelled out."""
@@ -422,7 +436,8 @@ def header_text(table: dict) -> str:
              " * the M55M1 checks the control mode and the position of every motor and",
              " * refuses to move if they do not fit this table.",
              " *",
-             f" * {len(table['motors'])} motors, poses: {', '.join(names)}",
+             f" * {len(table['motors'])} motors, poses: {', '.join(names)}"
+             + ("   (MIRRORED: made with --mirror)" if table.get("mirrored") else ""),
              " *   board  motor  mode  current      low     high   "
              + "  ".join(f"{n:>7}" for n in names)]
     for i, (board, motor_id, current) in enumerate(table["motors"]):
@@ -509,6 +524,9 @@ def main() -> int:
     ap.add_argument("--ms", type=int, default=1000, help="play: how long the move takes (default 1000)")
     ap.add_argument("--no-save", action="store_true",
                     help="download: phase 3 firmware: do not keep this table over power-off")
+    ap.add_argument("--mirror", action="store_true",
+                    help="make-header, check, download: mirror every pose inside the calibrated range "
+                         "of its motor (for a hand that closes on 'open' and opens on 'grasp')")
     ap.add_argument("--out", help="make-header: where to write the file (default: pose_table.h "
                                   "beside this script)")
     args = ap.parse_args()
@@ -524,6 +542,9 @@ def main() -> int:
         problem = check_table(table)
         if problem:
             return fail(problem)
+        if args.mirror:
+            table = mirrored(table)
+            print("MIRRORED: every pose is mirrored inside the calibrated range of its motor.")
         out = args.out or os.path.join(HERE, "pose_table.h")
         with open(out, "w", encoding="ascii", newline="\n") as handle:
             handle.write(header_text(table))
@@ -558,6 +579,10 @@ def main() -> int:
             with open(SAVED, "w", encoding="utf-8") as handle:
                 json.dump(table, handle, indent=1)
             print(f"Saved the table to {SAVED}")
+
+    if table is not None and args.mirror:
+        table = mirrored(table)                 # the saved file stays as orca_core worked it out
+        print("MIRRORED: every pose is mirrored inside the calibrated range of its motor.")
 
     device = args.port or (table or {}).get("device") or saved_device() or "auto"
     try:

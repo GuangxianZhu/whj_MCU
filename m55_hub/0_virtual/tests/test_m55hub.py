@@ -1054,6 +1054,13 @@ def test_check_says_whether_a_move_would_start_and_which_motor_is_in_the_way(sim
 
     out = _poses_cli("check", "--demo", "--port", "COM7")
     assert out.returncode == 1 and "simulator only" in out.stdout
+    out = _poses_cli("check", "--demo", "--mirror", "--port", device)       # what a mirrored table would be
+    assert "MIRRORED" in out.stdout and "nearest to the pose: grasp" in out.stdout, out.stdout
+    out = _poses_cli("download", "--demo", "--mirror", "--port", device)
+    assert out.returncode == 0
+    assert _poses_cli("play", "open", "--ms", "100", "--port", device).returncode == 0
+    assert {int.from_bytes(s.table[132:136], "little")
+            for b in hub.boards[:5] for s in b.servos.values()} == {1900 + 3200 - 2048}
     assert _poses_cli("torque-off", "--port", device).returncode == 0
     assert all(s.table[64] == 0 for b in hub.boards[:5] for s in b.servos.values())
 
@@ -1520,6 +1527,19 @@ def test_make_header_from_the_command_line(tmp_path):
     text = open(tmp_path / "pose_table.h", encoding="ascii").read()
     assert text == m55_poses.header_text(BUILTIN)
     assert f"#define POSE_TABLE_LEN {len(m55_poses.table_block(BUILTIN))}\n" in text
+    # --mirror: for a hand that closes on "open": every position swaps ends inside its own range
+    out = run("make-header", "--mirror", "--out", str(tmp_path / "m.h"))
+    assert out.returncode == 0 and "MIRRORED" in out.stdout, out.stdout
+    flipped = m55_poses.mirrored(BUILTIN)
+    assert open(tmp_path / "m.h", encoding="ascii").read() == m55_poses.header_text(flipped)
+    assert "MIRRORED" in m55_poses.header_text(flipped) and "MIRRORED" not in text
+    for name, positions in BUILTIN["poses"].items():
+        for i, (low, high) in enumerate(BUILTIN["limits"]):
+            assert flipped["poses"][name][i] - low == high - positions[i]
+            assert low <= flipped["poses"][name][i] <= high or not low <= positions[i] <= high
+    assert m55_poses.mirrored(flipped)["poses"] == BUILTIN["poses"]         # twice = the original
+    assert m55_poses.check_table(flipped) == ""
+    assert json.load(open(tmp_path / "m55_poses_saved.json", encoding="utf-8"))["poses"] == BUILTIN["poses"]
     with open(tmp_path / "m55_poses_saved.json", "w", encoding="utf-8") as handle:
         json.dump(dict(BUILTIN, limits=[[3100, 1400]] * 15), handle)
     out = run("make-header", "--out", str(tmp_path / "x.h"))
