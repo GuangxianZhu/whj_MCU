@@ -272,6 +272,41 @@ orca_core\orca_core\hardware_hand.py   ← 不动（11 月改的 3 处保留）
 | 2 | `multibus_client.py` | 仓库根目录 `tools\orca\multibus\` | 先把旧的复制一份留底，再覆盖 |
 | 3 | `buses.yaml` | 这里的 `pc\buses_m55.yaml` | 旧的改名 `buses_6com.yaml`；新的复制到 `config.yaml` 旁边，改名 `buses.yaml` |
 
+**不复制整个文件、直接在自己的文件上改（`setup_orca.py` 跑不了时用）**：一共 3 处。
+
+改动 1：把 `pc\m55hub.py` 复制到 `orca_core\orca_core\hardware\` 里，和 `multibus_client.py` 放在一起。这个文件是新增的，不用改内容。
+
+改动 2：打开 `orca_core\orca_core\hardware\multibus_client.py`，找到这一行（在文件开头的 import 后面）：
+
+```python
+logger = logging.getLogger(__name__)
+```
+
+在它下面空一行，加这 5 行（`from` 和 `_m55hub.install()` 前面是 4 个空格）：
+
+```python
+try:
+    from . import m55hub as _m55hub
+    _m55hub.install()
+except ImportError:
+    _m55hub = None
+```
+
+改动 3：打开 `config.yaml` 旁边的 `buses.yaml`（先复制一份留底，叫 `buses_6com.yaml`），把 `buses:` 下面的内容换成这 5 行，`baudrate` 和 `parallel` 两行不动：
+
+```yaml
+buses:
+  index:  {ids: [7, 8, 9],    port: "m55:0@auto"}
+  middle: {ids: [6, 17, 2],   port: "m55:1@auto"}
+  ring:   {ids: [5, 4, 3],    port: "m55:2@auto"}
+  pinky:  {ids: [14, 15, 16], port: "m55:3@auto"}
+  thumb:  {ids: [13, 12, 11], port: "m55:4@auto"}
+```
+
+- 每行开头是 2 个空格，不能用 Tab。手腕那一行（`wrist_cmc`）不写，或者前面加 `#`。
+- `auto` 找不到 M55 时换成 COM 号，比如 `"m55:0@COM7"`，5 行写同一个 COM 号。
+- `config.yaml` 不用改（`port: multibus` 保持原样），`hardware_hand.py` 不用改。
+
 **换好以后验证**：用 4 个现成的脚本由轻到重各跑一遍。
 
 ```
