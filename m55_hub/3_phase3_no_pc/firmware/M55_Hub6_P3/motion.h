@@ -124,9 +124,11 @@ int     motion_button_sample(uint8_t n, uint8_t pressed, uint32_t now);
  * the other. Returns the number of bytes, 0 if there is no table. */
 uint16_t motion_export(uint8_t *out, uint16_t max);
 
-/* Take a block made by motion_export(). Every command in it goes through the
- * same checks as a command from the PC. Returns 1 if the whole block was
- * accepted; otherwise the table is left empty and 0 is returned.
+/* Take a table given as one block of bytes: the same commands the PC sends,
+ * [instruction, length low, length high, parameters] one after the other
+ * (pose_table.h, or the block kept in flash). Every command in it goes
+ * through the same checks as a command from the PC. Returns 1 if the whole
+ * block was accepted; otherwise the table is left empty and 0 is returned.
  * Nothing is sent to the boards. */
 int     motion_import(const uint8_t *in, uint16_t n);
 

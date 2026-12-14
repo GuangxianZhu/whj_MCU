@@ -19,6 +19,8 @@ calibration of your hand); the other commands only need pyserial.
     python m55_poses.py torque-off                 # let the hand go limp
     python m55_poses.py save                       # phase 3 firmware: keep the table over power-off
     python m55_poses.py forget                     # phase 3 firmware: erase the kept table
+    python m55_poses.py make-header                # write pose_table.h from the saved table (no M55M1
+                                                   # needed): the table is then built into the firmware
 
 The M55M1 is found by itself; ``--port COM7`` names it instead.
 
@@ -26,6 +28,8 @@ Phase 2 firmware: the table lives in the M55M1's RAM. After a reset or power
 cycle of the M55M1, run ``download --from-file`` again (it takes a second).
 Phase 3 firmware: ``download`` also saves the table in the M55M1's flash
 (``--no-save`` to skip that), so after power-on the buttons work with no PC.
+Without any download: ``make-header`` turns the saved table into pose_table.h;
+copy it into the firmware folder, rebuild and download the firmware with Keil.
 
 All messages are plain ASCII on purpose.
 """
@@ -255,6 +259,56 @@ def send_table(link: HubLink, table: dict) -> int:
     return 0
 
 
+def table_block(table: dict) -> bytes:
+    """The table as one block of bytes: the commands of send_table() one after
+    the other, each as [instruction, length low, length high, parameters].
+    This is what motion_import() in the firmware reads."""
+    motors = table["motors"]
+    params = bytes([len(motors)]) + b"".join(
+        bytes([board, motor_id]) + int(current).to_bytes(2, "little") + bytes([mode])
+        + int(low).to_bytes(4, "little", signed=True) + int(high).to_bytes(4, "little", signed=True)
+        for (board, motor_id, current), mode, (low, high)
+        in zip(motors, table["modes"], table["limits"]))
+    block = bytes([CMD_SET_MOTORS]) + len(params).to_bytes(2, "little") + params
+    for name in sorted(table["poses"], key=POSE_NUMBERS.get):
+        positions = table["poses"][name]
+        params = bytes([POSE_NUMBERS[name], len(positions)]) + b"".join(
+            int(p).to_bytes(4, "little", signed=True) for p in positions)
+        block += bytes([CMD_SET_POSE]) + len(params).to_bytes(2, "little") + params
+    return block
+
+
+def header_text(table: dict) -> str:
+    """pose_table.h with this table in it (plain ASCII C)."""
+    block = table_block(table)
+    names = sorted(table["poses"], key=POSE_NUMBERS.get)
+    lines = ["/*",
+             " * pose_table.h - the pose table built into the firmware.",
+             " * Made by: python m55_poses.py make-header     Do not edit by hand.",
+             " *",
+             " * It belongs to ONE hand and ONE calibration. After a new calibration run",
+             " * \"download <config.yaml>\" and \"make-header\" again, rebuild, download.",
+             " * Reading it at power-on sends nothing to the boards. Before every move",
+             " * the M55M1 checks the control mode and the position of every motor and",
+             " * refuses to move if they do not fit this table.",
+             " *",
+             f" * {len(table['motors'])} motors, poses: {', '.join(names)}",
+             " *   board  motor  mode  current      low     high   "
+             + "  ".join(f"{n:>7}" for n in names)]
+    for i, (board, motor_id, current) in enumerate(table["motors"]):
+        low, high = table["limits"][i]
+        lines.append(f" *   {board:5d}  {motor_id:5d}  {table['modes'][i]:4d}  {current:7d}  "
+                     f"{low:7d}  {high:7d}   "
+                     + "  ".join(f"{table['poses'][n][i]:7d}" for n in names))
+    lines += [" */", "#ifndef POSE_TABLE_H", "#define POSE_TABLE_H", "",
+              f"#define POSE_TABLE_LEN {len(block)}", "",
+              "static const uint8_t POSE_TABLE[POSE_TABLE_LEN] = {"]
+    for at in range(0, len(block), 12):
+        lines.append("    " + ", ".join(f"0x{b:02X}" for b in block[at:at + 12]) + ",")
+    lines += ["};", "", "#endif", ""]
+    return "\n".join(lines)
+
+
 def explain(error: int) -> str:
     if error == -1:
         return "the M55M1 did not answer"
@@ -315,7 +369,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["download", "status", "play", "button", "stop", "torque-off",
-                                     "save", "forget"])
+                                     "save", "forget", "make-header"])
     ap.add_argument("arg", nargs="?", help="config.yaml (download), pose name (play), 0 or 1 (button)")
     ap.add_argument("--port", help="COM port of the M55M1 (default: find it)")
     ap.add_argument("--from-file", action="store_true",
@@ -325,7 +379,30 @@ def main() -> int:
     ap.add_argument("--ms", type=int, default=1000, help="play: how long the move takes (default 1000)")
     ap.add_argument("--no-save", action="store_true",
                     help="download: phase 3 firmware: do not keep this table over power-off")
+    ap.add_argument("--out", help="make-header: where to write the file (default: pose_table.h "
+                                  "beside this script)")
     args = ap.parse_args()
+
+    if args.what == "make-header":
+        if not os.path.isfile(SAVED):
+            return fail(f"no saved table yet ({SAVED}). Run: download <config.yaml>")
+        with open(SAVED, encoding="utf-8") as handle:
+            table = json.load(handle)
+        if "limits" not in table or "modes" not in table:
+            return fail(f"{SAVED} was saved by an older version of this script. "
+                        f"Run: download <config.yaml>")
+        problem = check_table(table)
+        if problem:
+            return fail(problem)
+        out = args.out or os.path.join(HERE, "pose_table.h")
+        with open(out, "w", encoding="ascii", newline="\n") as handle:
+            handle.write(header_text(table))
+        print(f"Wrote {out}")
+        print(f"  {len(table['motors'])} motors x {len(table['poses'])} poses, "
+              f"{len(table_block(table))} bytes, from {SAVED}")
+        print("Next: copy it over pose_table.h in the firmware folder (beside main.c and hub.c),")
+        print("      Rebuild and Download in Keil. Then:  python m55_poses.py status")
+        return 0
 
     table = None
     if args.what == "download":
@@ -361,6 +438,11 @@ def main() -> int:
     link.pump()
     try:
         if args.what == "download":
+            st = link.hub_status()
+            if st is not None and "motion" not in st:
+                return fail(f"the M55M1 runs firmware version {st['version']} (phase 1): it cannot "
+                            f"take a pose table. Flash the phase 2 firmware (M55_Hub6_P2; "
+                            f"\"hub_test.py status\" must say version 3), then run: download --from-file")
             error = send_table(link, table)
             if error != 0:
                 return fail("download refused: " + explain(error))

@@ -396,9 +396,11 @@ class HubCore:
     making a new HubCore with the same ``flash`` is a power cycle).
     """
 
-    def __init__(self, mask: int = DEFAULT_MASK, phase: int = 2, flash: Optional[Flash] = None):
+    def __init__(self, mask: int = DEFAULT_MASK, phase: int = 2, flash: Optional[Flash] = None,
+                 builtin: bytes = b""):
         self.mask = mask
         self.phase = phase
+        self.builtin = builtin          # POSE_TABLE of pose_table.h (empty = none built in)
         self.pc = Parser(has_ch=True)
         self.bus = [Parser(has_ch=False) for _ in range(NUM_BUS)]
         self.pc_in = bytearray()
@@ -411,6 +413,8 @@ class HubCore:
         self.pc_busy = 0
         self.motion = (Motion(mask, lambda ch, packet: self.bus_out[ch].extend(packet))
                        if phase >= 2 else None)
+        if self.motion is not None and builtin:
+            self.motion.import_table(builtin)
         self.flash = (flash or Flash()) if phase >= 3 else None
         if self.flash is not None:
             self.motion.store = Store(self.flash, self.motion)
@@ -499,8 +503,8 @@ class SimHub:
 
     def __init__(self, layout: Optional[List[List[int]]] = None,
                  clock: Callable[[], float] = time.monotonic, mask: int = DEFAULT_MASK,
-                 phase: int = 2, flash: Optional[Flash] = None):
-        self.core = HubCore(mask, phase, flash)
+                 phase: int = 2, flash: Optional[Flash] = None, builtin: bytes = b""):
+        self.core = HubCore(mask, phase, flash, builtin)
         self.boards = [Board(ids) for ids in (layout or SIX_BOARDS)]
         self._layout = layout
         self._clock = clock
@@ -511,7 +515,7 @@ class SimHub:
         with ``servos_too`` the servos lose torque, force limit and goal as well
         (their position and control mode stay)."""
         old = self.core
-        self.core = HubCore(old.mask, old.phase, old.flash)
+        self.core = HubCore(old.mask, old.phase, old.flash, old.builtin)
         self._t0 = self._clock()
         if servos_too:
             for board in self.boards:

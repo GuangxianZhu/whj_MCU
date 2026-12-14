@@ -232,6 +232,41 @@ static uint8_t set_pose(const uint8_t *p, uint16_t n)
     return MOTION_OK;
 }
 
+int motion_import(const uint8_t *in, uint16_t n)
+{
+    uint16_t at = 0;
+    uint8_t  ok = (uint8_t)(s_state == MOTION_IDLE && n > 0u);
+
+    s_num = 0;
+    s_pose_mask = 0;
+    s_current_pose = MOTION_POSE_NONE;
+    while (ok && at < n) {
+        uint16_t len;
+
+        if ((uint16_t)(n - at) < 3u) {
+            ok = 0;
+            break;
+        }
+        len = (uint16_t)(in[at + 1u] | ((uint16_t)in[at + 2u] << 8));
+        if (len > (uint16_t)(n - at - 3u)) {
+            ok = 0;
+        } else if (in[at] == MOTION_CMD_SET_MOTORS && s_num == 0u) {
+            ok = (uint8_t)(set_motors(&in[at + 3u], len) == MOTION_OK);
+        } else if (in[at] == MOTION_CMD_SET_POSE) {
+            ok = (uint8_t)(set_pose(&in[at + 3u], len) == MOTION_OK);
+        } else {
+            ok = 0;
+        }
+        at = (uint16_t)(at + 3u + len);
+    }
+    if (!ok || s_num == 0u || s_pose_mask == 0u) {
+        s_num = 0;
+        s_pose_mask = 0;
+        return 0;
+    }
+    return 1;
+}
+
 /* Whole-turn shift of every motor, from the positions just read (s_start).
  * Same rule as orca_core: more than 1/8 turn below the low end = the servo
  * reads one turn low, so its targets go one turn down; same upwards.

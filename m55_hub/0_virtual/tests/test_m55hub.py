@@ -102,7 +102,7 @@ def test_phase3_firmware_is_phase2_plus_the_flash_store():
     """Everything that decides whether and how the hand moves must be the same
     code in phase 2 and phase 3: phase 3 only adds lines, it changes none."""
     import difflib
-    for name in ["motion.c", "motion.h", "hub.c", "hub.h", "hub_port.h", "main.c"]:
+    for name in ["motion.c", "motion.h", "hub.c", "hub.h", "hub_port.h", "main.c", "pose_table.h"]:
         two = open(os.path.join(FIRMWARE[2], name), encoding="ascii").read().split("\n")
         three = open(os.path.join(FIRMWARE[3], name), encoding="ascii").read().split("\n")
         removed = [line[2:] for line in difflib.ndiff(two, three) if line.startswith("- ")]
@@ -1125,7 +1125,9 @@ def test_single_file_firmware_is_up_to_date():
     for phase, folder in ((1, "1_phase1_pc_control"), (2, "2_phase2_buttons")):
         text = open(os.path.join(ROOT, folder, "firmware", "replace_TxRx_main", "main.c"),
                     encoding="ascii").read()
-        assert text.count("#include") == 3 and '#include "NuMicro.h"' in text
+        # phase 2 also takes pose_table.h when that file lies beside it
+        assert text.count("#include") == 3 + (phase == 2) and '#include "NuMicro.h"' in text
+        assert ('__has_include("pose_table.h")' in text) == (phase == 2)
         assert f"#define HUB_VERSION        {phase + 1}u" in text
         assert text.count("int main(void)") == 1
         assert ("motion_poll" in text) == (phase == 2)
@@ -1244,3 +1246,230 @@ def test_setup_orca_switches_and_undoes_with_backups(tmp_path):
     out = subprocess.run([sys.executable, tool, str(hand / "nope.yaml")], capture_output=True,
                          text=True, env=env)
     assert out.returncode == 1 and "STOP" in out.stdout
+
+
+# ------------------------------------------------------------------------------
+# 6. The pose table built into the firmware (pose_table.h), no download
+# ------------------------------------------------------------------------------
+
+sys.path.insert(0, os.path.join(ROOT, "2_phase2_buttons", "pc"))
+import m55_poses                                # noqa: E402
+
+BUILTIN = {"motors": [list(m) for m in MOTORS], "modes": [3] * 15,
+           "limits": [list(pair) for pair in LIMITS],
+           "poses": {"open": POSES[0], "grasp": POSES[1], "pinch": POSES[2]}}
+
+
+def _builtin_hub(phase=2, table=BUILTIN, mask=0x1F, flash=None):
+    clock = Clock()
+    return SimHub(clock=clock, phase=phase, mask=mask, flash=flash,
+                  builtin=m55_poses.table_block(table)), clock
+
+
+@pytest.mark.parametrize("phase", [2, 3])
+def test_firmware_ships_without_a_built_in_table(phase):
+    text = open(os.path.join(FIRMWARE[phase], "pose_table.h"), encoding="ascii").read()
+    assert "#define POSE_TABLE_LEN 0\n" in text and "POSE_TABLE[" not in text
+
+
+def test_header_block_is_the_download_commands_one_after_the_other():
+    """What make-header writes is byte for byte what the firmware would export
+    after a download of the same table."""
+    hub, _ = _hub3()
+    assert hub.feed(_table_frames()).count(b"\x55\x00") == 4
+    assert m55_poses.table_block(BUILTIN) == hub.core.motion.export_table()
+
+
+@pytest.mark.parametrize("phase", [2, 3])
+def test_built_in_table_is_there_at_power_on_and_the_button_works_with_no_pc(phase):
+    hub, clock = _builtin_hub(phase)
+    motion = hub.core.motion
+    assert len(motion.motors) == 15 and sorted(motion.poses) == [0, 1, 2]
+    assert motion.modes == [3] * 15 and motion.limits == list(LIMITS)
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0          # as if BTN0 was pressed
+    _run(hub, clock, 1200)
+    assert motion.error == motion.OK and motion.current_pose == 1
+    assert _positions(hub) == POSES[1]
+    hub.power_cycle()                                           # still there, nothing downloaded
+    assert len(hub.core.motion.motors) == 15
+    assert hub.feed(_frame(0xA5, bytes([1])))[9] == 0
+    _run(hub, clock, 1200)
+    assert hub.core.motion.error == 0 and _positions(hub) == POSES[2]
+
+
+@pytest.mark.parametrize("phase", [2, 3])
+def test_power_on_with_a_built_in_table_sends_nothing_to_the_boards(phase):
+    hub, clock = _builtin_hub(phase)
+    for _ in range(3):
+        _run(hub, clock, 5000)
+        assert hub.core.motion.state == hub.core.motion.IDLE
+        hub.power_cycle()
+    assert _packets_to_boards(hub) == 0
+    assert all(s.table[64] == 0 for board in hub.boards for s in board.servos.values())
+
+
+def test_built_in_table_still_refuses_a_hand_that_does_not_fit_it():
+    """The checks before a move are the same as after a download."""
+    hub, clock = _builtin_hub()
+    _set_position(hub, 7, 2048 + 3 * 4096)                      # three turns away: not this table
+    before = _packets_to_boards(hub)
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 0
+    _run(hub, clock, 1200)
+    assert hub.core.motion.error == hub.core.motion.ERR_RANGE
+    assert all(s.table[64] == 0 for board in hub.boards for s in board.servos.values())
+    assert _packets_to_boards(hub) > before                     # it only read, it wrote nothing
+
+
+@pytest.mark.parametrize("damage", ["wrist board is off", "low above high", "cut short", "pose far outside"])
+def test_built_in_table_that_fails_the_checks_is_not_used(damage):
+    table = {key: [list(row) if isinstance(row, (list, tuple)) else row for row in value]
+             if key != "poses" else {name: list(p) for name, p in value.items()}
+             for key, value in BUILTIN.items()}
+    block = None
+    if damage == "wrist board is off":
+        table["motors"][0][0] = 5
+    elif damage == "low above high":
+        table["limits"][3] = [3100, 1400]
+    elif damage == "pose far outside":
+        table["poses"]["grasp"][2] = 90000
+    else:
+        block = m55_poses.table_block(table)[:-7]
+    clock = Clock()
+    hub = SimHub(clock=clock, phase=2, mask=0x1F,
+                 builtin=block if block is not None else m55_poses.table_block(table))
+    assert hub.core.motion.motors == [] and hub.core.motion.poses == {}
+    assert hub.feed(_frame(0xA5, bytes([0])))[9] == 1           # no table
+    _run(hub, clock, 300)
+    assert _packets_to_boards(hub) == 0
+
+
+def test_a_download_replaces_the_built_in_table_until_power_off():
+    hub, clock = _builtin_hub()
+    other = dict(BUILTIN, poses={"open": [p + 5 for p in POSES[0]]})
+    frames = _frame(0xA0, m55_poses.table_block(other)[3:3 + 1 + 15 * 13])
+    frames += _frame(0xA1, bytes([0, 15]) + b"".join(
+        p.to_bytes(4, "little", signed=True) for p in other["poses"]["open"]))
+    assert hub.feed(frames).count(b"\x55\x00") == 2
+    assert sorted(hub.core.motion.poses) == [0]
+    hub.power_cycle()
+    assert sorted(hub.core.motion.poses) == [0, 1, 2]           # the built-in one again
+
+
+def test_phase3_flash_table_wins_over_the_built_in_one_and_bad_flash_keeps_it():
+    hub, clock = _builtin_hub(3)
+    assert hub.core.motion.store.state == 0 and len(hub.core.motion.motors) == 15
+    other = dict(BUILTIN, poses={"open": POSES[0]})
+    hub2 = SimHub(clock=clock, phase=3, mask=0x1F, flash=hub.core.flash)
+    assert hub2.feed(_frame(0xA0, m55_poses.table_block(other)[3:3 + 1 + 15 * 13])
+                     + _frame(0xA1, m55_poses.table_block(other)[3 + 1 + 15 * 13 + 3:]))\
+        .count(b"\x55\x00") == 2
+    assert hub2.feed(_frame(0xA6))[9] == 0                      # saved in flash: only "open"
+    hub.power_cycle()
+    assert sorted(hub.core.motion.poses) == [0]                 # flash wins
+    hub.core.flash.data[40] ^= 0x10                             # flash damaged
+    hub.power_cycle()
+    assert sorted(hub.core.motion.poses) == [0, 1, 2]           # back to the built-in table
+
+
+def _build_with_header(tmp_path_factory, phase, mask, header):
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if cc is None:
+        pytest.skip("no C compiler")
+    folder = str(tmp_path_factory.mktemp("fw"))
+    for name in os.listdir(FIRMWARE[phase]):
+        if name.endswith((".c", ".h")):
+            shutil.copy(os.path.join(FIRMWARE[phase], name), folder)
+    with open(os.path.join(folder, "pose_table.h"), "w", encoding="ascii") as handle:
+        handle.write(header)
+    sources = [os.path.join(folder, n) for n in ["hub.c", "motion.c"] + (["store.c"] if phase == 3 else [])]
+    exe = os.path.join(folder, "hub_host_test")
+    subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", f"-DHUB_BUS_MASK={mask}",
+                    "-I", folder, *sources, HOST_TEST, "-o", exe], check=True)
+    return exe
+
+
+@pytest.mark.parametrize("phase,mask", [(2, 0x1F), (2, 0x3F), (3, 0x1F), (3, 0x3F)])
+@pytest.mark.parametrize("good", [True, False], ids=["good-table", "refused-table"])
+def test_c_firmware_with_a_built_in_table_agrees_with_the_python_model(tmp_path_factory, phase, mask, good):
+    """hub.c + motion.c built with a pose_table.h made by the tool: same bytes
+    out as the model, from power-on, with no download."""
+    table = BUILTIN if good else dict(BUILTIN, limits=[[3100, 1400]] + [list(p) for p in LIMITS[1:]])
+    exe = _build_with_header(tmp_path_factory, phase, mask, m55_poses.header_text(table))
+    core = HubCore(mask, phase, builtin=m55_poses.table_block(table))
+    assert (len(core.motion.motors) == 15) == good
+    script, expected = [], []
+
+    def both(line):
+        script.append(line)
+        if line[0] == "P":
+            core.pc_in += bytes.fromhex(line[2:])
+        elif line[0] == "T":
+            core.now_ms += int(line[2:])
+        elif line[0] == "R":
+            expected.extend(_run_python(core))
+
+    def ask(inst, params=b""):
+        both("P " + _frame(inst, params).hex())
+        both("R")
+
+    both("T 50"); both("R")                     # power-on: silence
+    ask(0x01)                                   # status: the table is (not) there
+    ask(0xA5, bytes([0]))                       # button: the reads start (or "no table")
+    for _ in range(6):
+        both("T 30"); both("R")
+    ask(0x01)
+    ask(0xA2, bytes([2]) + (500).to_bytes(2, "little"))
+    for _ in range(6):
+        both("T 30"); both("R")
+    ask(0x01)
+    out = subprocess.run([exe, "--script"], input="\n".join(script) + "\n",
+                         capture_output=True, text=True, check=True)
+    assert out.stdout.split("\n")[:-1] == expected
+    assert len(expected) > 5
+
+
+def test_make_header_from_the_command_line(tmp_path):
+    """Also: the tool works from any folder as long as m55hub.py is beside it."""
+    import json
+    for name, folder in [("m55_poses.py", "2_phase2_buttons"), ("m55hub.py", "1_phase1_pc_control")]:
+        shutil.copy(os.path.join(ROOT, folder, "pc", name), tmp_path)
+    tool = str(tmp_path / "m55_poses.py")
+
+    def run(*args):
+        return subprocess.run([sys.executable, tool, *args], capture_output=True, text=True, timeout=60)
+
+    out = run("make-header")
+    assert out.returncode == 1 and "no saved table yet" in out.stdout
+    with open(tmp_path / "m55_poses_saved.json", "w", encoding="utf-8") as handle:
+        json.dump(dict(BUILTIN, device="COM7"), handle)
+    out = run("make-header")
+    assert out.returncode == 0 and "15 motors x 3 poses" in out.stdout, out.stdout
+    text = open(tmp_path / "pose_table.h", encoding="ascii").read()
+    assert text == m55_poses.header_text(BUILTIN)
+    assert f"#define POSE_TABLE_LEN {len(m55_poses.table_block(BUILTIN))}\n" in text
+    with open(tmp_path / "m55_poses_saved.json", "w", encoding="utf-8") as handle:
+        json.dump(dict(BUILTIN, limits=[[3100, 1400]] * 15), handle)
+    out = run("make-header", "--out", str(tmp_path / "x.h"))
+    assert out.returncode == 1 and not os.path.exists(tmp_path / "x.h"), out.stdout
+
+
+def test_poses_tool_names_the_phase1_firmware_when_a_download_cannot_work():
+    """Seen on the real board 12-14: phase 1 firmware ignores the table, the
+    tool only said "did not answer"."""
+    import socket
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    hub = SimHub(phase=1, mask=0x1F)
+    ready, stop = threading.Event(), threading.Event()
+    thread = threading.Thread(target=serve, args=("127.0.0.1", port, hub),
+                              kwargs=dict(ready=ready.set, stop=stop.is_set), daemon=True)
+    thread.start()
+    assert ready.wait(5)
+    try:
+        out = _poses_cli("download", "--demo", "--port", f"socket://127.0.0.1:{port}")
+        assert out.returncode == 1, out.stdout
+        assert "firmware version 2 (phase 1)" in out.stdout and "download --from-file" in out.stdout
+    finally:
+        stop.set()

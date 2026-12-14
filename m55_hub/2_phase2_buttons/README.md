@@ -223,6 +223,34 @@ motion: idle; motors in table: 15; poses loaded: ['open', 'grasp', 'pinch', 'neu
 
 按键卡住、按着上电、引脚接错导致一直是低电平时，M55 不认为有人按键：必须先看到按键松开，之后的按下才算。
 
+### B2. 另一种办法：把姿势表编进固件，用 Keil 一起下载（不走串口下载）
+
+**硬件**：做表时和 B 相同；编译下载时只要 PC + M55M1 + USB 线。
+
+```
+ B 步的做法：  电脑算表 ──串口──→ M55 内存          M55 断电就没了，要重发
+ B2 的做法：   电脑算表 ─→ pose_table.h ─→ Keil 编译 ─→ Download      表在固件里，上电就有
+```
+
+| 步 | 做什么 | 命令或操作 |
+|---|---|---|
+| 1 | 算表（只做一次，要 orca_core 和整只手） | `python m55_poses.py download <config.yaml 的路径>`。它先把表存成 `pc\m55_poses_saved.json` 再去找 M55，所以就算最后显示 M55 没应答，存下来的表也是好的 |
+| 2 | 把表变成头文件（不需要 M55，不需要 orca_core） | `python m55_poses.py make-header`，在 `pc\` 里生成 `pose_table.h` |
+| 3 | 放进工程 | 把这个 `pose_table.h` 复制到 TxRx 文件夹（`main.c` 旁边），覆盖原来那个空的。它是 `.h`，不用加进 Keil 工程 |
+| 4 | 编译下载 | Rebuild，Download |
+| 5 | 确认 | `python m55_poses.py status`，应该直接看到 `motors in table: 15; poses loaded: ['open', 'grasp', 'pinch', 'neutral']`，没有下载过也有 |
+
+之后 M55 每次上电表都在，按 BTN0、BTN1 就能动，不用电脑。
+
+规则：
+
+- 仓库里的 `pose_table.h` 是空的（没有表）。不换它，固件和原来一样，等串口下载。
+- 表属于这一只手、这一次标定。重新标定以后重做第 1–4 步。换了一只手也要重做，不能把这份固件烧给别的手用。
+- 安全检查和串口下载完全相同：开机读表时走同样的检查，不合格的表不用；读表不给电机发任何东西；每次动之前照样核对控制模式和位置，不符合就不动。
+- 开机后又用串口下载了一张表，就用新下载的，直到断电；再上电回到编进去的那张。
+- 以后从仓库更新固件文件时，不要让仓库里空的 `pose_table.h` 把你自己的那份覆盖掉。
+- 单文件版（`replace_TxRx_main\main.c`）也认：把生成的 `pose_table.h` 放在它旁边就会被编进去。
+
 ### C. 先用命令行试，再按按键
 
 **硬件**：和 B 相同。按键是 M55M1 板上的 BTN0、BTN1。
@@ -254,6 +282,7 @@ python m55_poses.py button 1
 | `python m55_poses.py stop` | 停止走步，舵机保持在当前位置 |
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
+| `python m55_poses.py make-header` | 把上次存的表生成 `pose_table.h`，用来编进固件（B2 步；不需要 M55） |
 
 M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办法）；想指定就加 `--port COM7`。
 

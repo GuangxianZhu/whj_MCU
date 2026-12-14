@@ -107,6 +107,14 @@ uint8_t motion_button(uint8_t button, uint32_t now);
  * a move. */
 int     motion_button_sample(uint8_t n, uint8_t pressed, uint32_t now);
 
+/* Take a table given as one block of bytes: the same commands the PC sends,
+ * [instruction, length low, length high, parameters] one after the other
+ * (pose_table.h, or the block kept in flash). Every command in it goes
+ * through the same checks as a command from the PC. Returns 1 if the whole
+ * block was accepted; otherwise the table is left empty and 0 is returned.
+ * Nothing is sent to the boards. */
+int     motion_import(const uint8_t *in, uint16_t n);
+
 /* 5 bytes for the status reply: state, last error, poses loaded (bit mask),
  * number of motors, current pose (0xFF = unknown). */
 void    motion_status(uint8_t out[5]);

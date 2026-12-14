@@ -10,6 +10,7 @@
 #include "hub.h"
 #include "hub_port.h"
 #include "motion.h"
+#include "pose_table.h"
 #include "store.h"
 
 #include <string.h>
@@ -203,6 +204,12 @@ void hub_init(void)
     memset(s_bus, 0, sizeof s_bus);
     memset(&s_stats, 0, sizeof s_stats);
     motion_init();
+#if POSE_TABLE_LEN > 0
+    /* The pose table built into the firmware (pose_table.h), if there is one.
+     * It goes through the same checks as a download; a table that fails them
+     * is not used. Nothing is sent to the boards. */
+    (void)motion_import(POSE_TABLE, (uint16_t)POSE_TABLE_LEN);
+#endif
     store_load();                   /* phase 3: table saved in flash, if there is a good one */
     s_pc.has_ch = 1u;
     for (ch = 0; ch < HUB_NUM_BUS; ch++) {

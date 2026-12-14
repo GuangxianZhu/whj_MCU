@@ -16,6 +16,18 @@
 #include <stdint.h>
 #include <string.h>
 
+/* The pose table built into the firmware: used when a pose_table.h made by
+ * "m55_poses.py make-header" lies beside this file. Without it: no table,
+ * the M55M1 waits for "m55_poses.py download". */
+#if defined(__has_include)
+#if __has_include("pose_table.h")
+#include "pose_table.h"
+#endif
+#endif
+#ifndef POSE_TABLE_LEN
+#define POSE_TABLE_LEN 0
+#endif
+
 /* ===== from hub.h ============================================================= */
 
 /*
@@ -229,6 +241,14 @@ uint8_t motion_button(uint8_t button, uint32_t now);
  * a move. */
 int     motion_button_sample(uint8_t n, uint8_t pressed, uint32_t now);
 
+/* Take a table given as one block of bytes: the same commands the PC sends,
+ * [instruction, length low, length high, parameters] one after the other
+ * (pose_table.h, or the block kept in flash). Every command in it goes
+ * through the same checks as a command from the PC. Returns 1 if the whole
+ * block was accepted; otherwise the table is left empty and 0 is returned.
+ * Nothing is sent to the boards. */
+int     motion_import(const uint8_t *in, uint16_t n);
+
 /* 5 bytes for the status reply: state, last error, poses loaded (bit mask),
  * number of motors, current pose (0xFF = unknown). */
 void    motion_status(uint8_t out[5]);
@@ -436,6 +456,12 @@ void hub_init(void)
     memset(s_bus, 0, sizeof s_bus);
     memset(&s_stats, 0, sizeof s_stats);
     motion_init();
+#if POSE_TABLE_LEN > 0
+    /* The pose table built into the firmware (pose_table.h), if there is one.
+     * It goes through the same checks as a download; a table that fails them
+     * is not used. Nothing is sent to the boards. */
+    (void)motion_import(POSE_TABLE, (uint16_t)POSE_TABLE_LEN);
+#endif
     s_pc.has_ch = 1u;
     for (ch = 0; ch < HUB_NUM_BUS; ch++) {
         s_bus[ch].has_ch = 0u;
@@ -758,6 +784,41 @@ static uint8_t set_pose(const uint8_t *p, uint16_t n)
     }
     s_pose_mask |= (uint8_t)(1u << p[0]);
     return MOTION_OK;
+}
+
+int motion_import(const uint8_t *in, uint16_t n)
+{
+    uint16_t at = 0;
+    uint8_t  ok = (uint8_t)(s_state == MOTION_IDLE && n > 0u);
+
+    s_num = 0;
+    s_pose_mask = 0;
+    s_current_pose = MOTION_POSE_NONE;
+    while (ok && at < n) {
+        uint16_t len;
+
+        if ((uint16_t)(n - at) < 3u) {
+            ok = 0;
+            break;
+        }
+        len = (uint16_t)(in[at + 1u] | ((uint16_t)in[at + 2u] << 8));
+        if (len > (uint16_t)(n - at - 3u)) {
+            ok = 0;
+        } else if (in[at] == MOTION_CMD_SET_MOTORS && s_num == 0u) {
+            ok = (uint8_t)(set_motors(&in[at + 3u], len) == MOTION_OK);
+        } else if (in[at] == MOTION_CMD_SET_POSE) {
+            ok = (uint8_t)(set_pose(&in[at + 3u], len) == MOTION_OK);
+        } else {
+            ok = 0;
+        }
+        at = (uint16_t)(at + 3u + len);
+    }
+    if (!ok || s_num == 0u || s_pose_mask == 0u) {
+        s_num = 0;
+        s_pose_mask = 0;
+        return 0;
+    }
+    return 1;
 }
 
 /* Whole-turn shift of every motor, from the positions just read (s_start).

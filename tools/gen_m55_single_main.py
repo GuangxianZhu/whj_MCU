@@ -44,6 +44,20 @@ def single_file(title, folder, names):
 #include <stdint.h>
 #include <string.h>
 """]
+    if os.path.isfile(os.path.join(ROOT, folder, "pose_table.h")):
+        out.append("""
+/* The pose table built into the firmware: used when a pose_table.h made by
+ * "m55_poses.py make-header" lies beside this file. Without it: no table,
+ * the M55M1 waits for "m55_poses.py download". */
+#if defined(__has_include)
+#if __has_include("pose_table.h")
+#include "pose_table.h"
+#endif
+#endif
+#ifndef POSE_TABLE_LEN
+#define POSE_TABLE_LEN 0
+#endif
+""")
     for name in names:
         text = open(os.path.join(ROOT, folder, name), encoding="utf-8").read()
         if name == "main.c":                # its "How to build" is about the separate files

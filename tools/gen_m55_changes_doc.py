@@ -379,6 +379,7 @@ PC ──USB──→ hub.c 看板号分发 ──UART──→ M7C     motion.c
 | `firmware/M55_Hub6_P2/hub.h` | 改动 | 版本号 2 → 3；多一个计数 `pc_busy` |
 | `firmware/M55_Hub6_P2/main.c` | 改动 | 两个按键（消抖），黄灯在动作时也亮 |
 | `firmware/M55_Hub6_P2/hub_port.h` | 没变 | |
+| `firmware/M55_Hub6_P2/pose_table.h` | **新增**（12-14） | 编进固件的姿势表。仓库里这份是空的（没有表）；用 `m55_poses.py make-header` 生成你这只手的那份来替换。`hub.c` 开机时把它读进来，走和下载相同的检查 |
 | 你的 TxRx 工程（Keil） | 再加 1 个文件 | User 组里加 `motion.c`（第 5 节） |
 | `pc/m55_poses.py` | **新增** | PC 端：用 orca_core 的标定算出姿势表，下载到 M55；也能从命令行“按按键” |
 | 第一阶段的 `pc/m55hub.py` | 加了几行 | 认识状态应答里多出来的 7 个字节；多一个 `command()` 函数。第一阶段固件照常能用 |
@@ -474,6 +475,7 @@ add("""
 | `hub_port.h` | 没变 | 不用做 |
 | `motion.c` | 新文件 | 加进 User 组 |
 | `motion.h` | 新文件 | 不用做 |
+| `pose_table.h` | 新文件 | 不用做（复制到 `main.c` 旁边即可） |
 
 加完以后工程文件里多出来的就是这一段（忘了加会报 `Undefined symbol motion_poll`）：
 """)
@@ -629,7 +631,7 @@ add("""
 
 | 文件 | 从哪拿 | 在 Keil 里 |
 |---|---|---|
-| `main.c`、`hub.c`、`hub.h`、`hub_port.h`、`motion.c`、`motion.h` | `firmware/M55_Hub6_P3/` | 覆盖第二阶段的同名文件，不用再加 |
+| `main.c`、`hub.c`、`hub.h`、`hub_port.h`、`motion.c`、`motion.h`、`pose_table.h` | `firmware/M55_Hub6_P3/` | 覆盖第二阶段的同名文件，不用再加（`pose_table.h` 已经换成自己那份的话，不要覆盖它） |
 | `store.c` | `firmware/M55_Hub6_P3/` | 右键 User 组 → Add Existing Files → `store.c` |
 | `store.h` | `firmware/M55_Hub6_P3/` | 复制过去即可 |
 | `fmc.c` | BSP 的 `Library\\StdDriver\\src\\` | 右键 Library 组 → Add Existing Files → `fmc.c` |
