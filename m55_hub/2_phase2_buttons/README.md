@@ -110,6 +110,10 @@ cd m55_hub\2_phase2_buttons\pc
 python m55_poses.py download C:\你的路径\config.yaml
 ```
 
+- 这条命令要在平时跑 orca 脚本的那个环境里敲。平时用 `uv run` 的话，在 orca_core 文件夹里写成 `uv run python <whj_MCU>\m55_hub\2_phase2_buttons\pc\m55_poses.py download <config.yaml 的路径>`。
+- `m55_poses.py` 要用到 `m55hub.py`。保持仓库的文件夹结构就能自己找到；想把 `m55_poses.py` 复制到别的文件夹用，就把 `1_phase1_pc_control\pc\m55hub.py` 也复制到它旁边。
+- 第一阶段 F 步对 orca_core 的改动（`m55hub.py`、`multibus_client.py` 的 5 行、`buses.yaml`）保持原样，第二阶段不用再改 orca_core。
+
 **一句话**：让电脑替 M55 写一张“小抄”，发给 M55 存着。之后按按键，M55 照着小抄让手动。你只需要运行上面这一条命令，下面 3 件事是它自己做的。
 
 为什么要有这一步：按键在 M55 上，M55 要知道“握拳时每个电机该转到哪”。这些数字每只手都不一样（取决于这只手的标定），只有电脑上的 orca_core 会算。所以由电脑算一次，把结果发给 M55。
