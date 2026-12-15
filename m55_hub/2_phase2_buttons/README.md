@@ -420,6 +420,18 @@ Keil 里：Project → Rebuild all target files（要 0 Error），再 Flash →
 | 5 | 确认方向 | `python m55_poses.py torque-off`，手摆成张开，`python m55_poses.py check --mirror --trim 7:-10`，要显示最像 `open`；再 `play open --ms 3000`、`play grasp --ms 3000` |
 | 6 | 固定进固件 | `python m55_poses.py make-header --mirror --trim 7:-10` → 复制 `pose_table.h` → Rebuild → Download → 不运行 download，`status` 要是 `motors in table: 15` |
 
+第 3 步写哪根手指，看松的是几号电机的线：
+
+| 电机号 | 手指 | 第 3 步写 |
+|---|---|---|
+| 13、12、11 | 拇指（13 左右摆，12、11 弯曲） | `--fingers thumb` |
+| 7、8、9 | 食指（7 左右摆，8、9 弯曲） | `--fingers index` |
+| 6、17、2 | 中指 | `--fingers middle` |
+| 5、4、3 | 无名指 | `--fingers ring` |
+| 14、15、16 | 小指 | `--fingers pinky` |
+
+例（12-15）：12、13 号的线松了 → 拉线后 `python scripts/calibrate.py <config.yaml> --fingers thumb`。10 号（拇指根部）没接，orca_core 自己跳过。
+
 规则：
 
 - 第 3 步做完到第 6 步烧完之前，不要按板上的 BTN0、BTN1：固件里还是旧标定的表。第 4 步的 `download` 发进内存的新表会盖住它，直到 M55 断电。
