@@ -133,6 +133,25 @@ python m55_poses.py make-header --mirror
 
 `--mirror` 写在命令的最后。真手上的结果（12-14）：`--mirror all` 之后张开握拳方向对了，但四指并得很紧、指缝没了，所以默认改成只对调弯曲的关节。拇指看起来不对时，把 13 号加进去或拿出来试：`--mirror 2,3,4,8,9,11,12,13,15,16,17`。
 
+### 微调某个关节（`--trim`）
+
+姿势大体对、某一根手指偏了一点时用。写法是 `电机号:百分比`，百分比按这个电机的标定范围算，`+` 往高端，`-` 往低端，所有姿势一起挪。位置到了标定的尽头就停，不会出范围。
+
+```bat
+python m55_poses.py download --from-file --mirror --trim 7:+10
+python m55_poses.py play open --ms 3000
+```
+
+| 要调的 | 电机号 |
+|---|---|
+| 食指左右（偏拇指 / 偏中指） | 7 |
+| 中指、无名指、小指左右 | 6、5、14 |
+| 拇指左右 | 13 |
+
+往哪边是 `+`：先看 `python m55_poses.py check --mirror` 表里这个电机 `open` 那一列。想让它少偏一点（往中间回），`open` 是小数字（比如 10 %）就用 `+`，是大数字（比如 90 %）就用 `-`。方向试反了就把符号换过来。一次改 5–10，多个电机用逗号：`--trim 7:+10,13:-5`。
+
+满意以后，`make-header` 要带上同样的两个开关，表才会原样进固件：`python m55_poses.py make-header --mirror --trim 7:+10`。`check` 也带上，显示的才是调过的位置。
+
 哪个电机是哪个关节：新做的表（`download <config.yaml>`）里存了关节名；12-14 之前存的表没有，脚本按 orca_core v2 左手的电机号来认。
 
 ## orca_core 的哪一部分搬进了 M55
@@ -419,6 +438,7 @@ python m55_poses.py button 1
 | `python m55_poses.py torque-off` | 关力矩，手放松 |
 | `python m55_poses.py download --from-file` | M55 复位或断电后，把上次存的表再发一遍（不需要 orca_core） |
 | `python m55_poses.py make-header` | 把上次存的表生成 `pose_table.h`，用来编进固件（B2 步；不需要 M55） |
+| 上面三条命令后面加 `--trim 7:+10` | 微调：7 号电机每个姿势都往高端挪标定范围的 10 %（见“微调某个关节”） |
 | 上面三条命令后面加 `--mirror`（`check`、`download`、`make-header`） | 手的方向和 orca_core 配置相反时用：弯曲关节的每个姿势在电机的标定范围里对调（`--mirror all` = 全部关节） |
 
 M55 的 COM 号不用填，脚本自己找（和第一阶段 B 步同一个办法）；想指定就加 `--port COM7`。

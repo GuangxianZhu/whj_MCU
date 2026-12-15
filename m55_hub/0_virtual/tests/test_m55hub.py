@@ -1554,6 +1554,23 @@ def test_make_header_from_the_command_line(tmp_path):
                for n in BUILTIN["poses"] for i, (low, high) in enumerate(BUILTIN["limits"]))
     two = m55_poses.mirrored(BUILTIN, "8,9")
     assert two["mirrored"] == [8, 9]
+    # --trim: fine tuning of single motors, in percent of their calibrated range, never past an end
+    out = run("make-header", "--mirror", "--trim", "7:+10,13:-5", "--out", str(tmp_path / "t.h"))
+    assert out.returncode == 0 and "TRIMMED" in out.stdout and "7 index_abd +10 %" in out.stdout, out.stdout
+    tuned = m55_poses.trimmed(flipped, "7:+10,13:-5")
+    assert open(tmp_path / "t.h", encoding="ascii").read() == m55_poses.header_text(tuned)
+    assert "(TRIMMED: 7:+10, 13:-5)" in m55_poses.header_text(tuned)
+    for name, positions in flipped["poses"].items():
+        for i, ((low, high), (_, motor_id, _)) in enumerate(zip(BUILTIN["limits"], BUILTIN["motors"])):
+            step = {7: 0.10, 13: -0.05}.get(motor_id, 0) * (high - low)
+            want = min(high, max(low, positions[i] + round(step)))
+            assert tuned["poses"][name][i] == want and low <= want <= high
+    assert m55_poses.check_table(tuned) == ""
+    far = m55_poses.trimmed(BUILTIN, "7:+50")               # stops at the end of the range
+    assert all(far["poses"][n][0] <= BUILTIN["limits"][0][1] for n in far["poses"])
+    for bad, text in [("7:+60", "not fine tuning"), ("99:+5", "not in the table"), ("7+5", "write it like")]:
+        out = run("make-header", "--trim", bad, "--out", str(tmp_path / "bad.h"))
+        assert out.returncode == 1 and text in out.stderr and not os.path.exists(tmp_path / "bad.h")
     out = run("make-header", "--mirror", "99", "--out", str(tmp_path / "bad.h"))
     assert out.returncode == 1 and "not in the table" in out.stderr and not os.path.exists(tmp_path / "bad.h")
     out = run("make-header", "--out", str(tmp_path / "bad.h"), "--mirror", "config.yaml")

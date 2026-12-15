@@ -27,6 +27,10 @@ calibration of your hand); the other commands only need pyserial.
                                                    # the spreading joints (abd) stay. Also: check --mirror,
                                                    # download --from-file --mirror. "--mirror all" = every
                                                    # joint, "--mirror 8,9,17" = these motor IDs only
+    python m55_poses.py download --from-file --mirror --trim 7:+10
+                                                   # fine tuning: motor 7 goes 10 % of its calibrated range
+                                                   # further towards its high end, in every pose
+                                                   # (several: --trim 7:+10,13:-5; also make-header, check)
 
 The M55M1 is found by itself; ``--port COM7`` names it instead.
 
@@ -285,6 +289,54 @@ def mirrored(table: dict, which: str = "all") -> dict:
     return out
 
 
+def trimmed(table: dict, spec: str) -> dict:
+    """The same table with some motors moved a little in every pose.
+    ``spec`` is like "7:+10,13:-5": motor 7 goes 10 % of its calibrated range
+    towards its high end, motor 13 goes 5 % towards its low end. A position
+    never leaves the calibrated range (it stops at the end)."""
+    ids = [motor_id for _, motor_id, _ in table["motors"]]
+    trim = {}
+    try:
+        for part in spec.split(","):
+            motor, percent = part.split(":")
+            trim[int(motor)] = float(percent)
+    except ValueError:
+        raise SystemExit(f"STOP: --trim {spec}: write it like --trim 7:+10 or --trim 7:+10,13:-5 "
+                         f"(motor ID : percent of its calibrated range).")
+    unknown = [motor_id for motor_id in trim if motor_id not in ids]
+    if unknown:
+        raise SystemExit(f"STOP: --trim: motors {unknown} are not in the table (it has {sorted(ids)}).")
+    if any(abs(percent) > 50 for percent in trim.values()):
+        raise SystemExit("STOP: --trim: more than 50 % is not fine tuning. Use a smaller number.")
+    out = dict(table, trim=dict(sorted(trim.items())))
+    out["poses"] = {
+        name: [position if motor_id not in trim else
+               min(max(low, high), max(min(low, high),
+                                       position + int(round(trim[motor_id] * (high - low) / 100))))
+               for position, (low, high), (_, motor_id, _)
+               in zip(positions, table["limits"], table["motors"])]
+        for name, positions in table["poses"].items()}
+    return out
+
+
+def say_trimmed(table: dict) -> None:
+    names = dict(zip((motor_id for _, motor_id, _ in table["motors"]), joint_names(table)))
+    print("TRIMMED (percent of the calibrated range, + = towards the high end): "
+          + ", ".join(f"{motor_id} {names[motor_id]} {percent:+g} %".replace("  ", " ")
+                      for motor_id, percent in table["trim"].items()))
+
+
+def adjusted(table: dict, mirror, trim) -> dict:
+    """--mirror first, then --trim; says what it did."""
+    if mirror:
+        table = mirrored(table, mirror)
+        say_mirrored(table)
+    if trim:
+        table = trimmed(table, trim)
+        say_trimmed(table)
+    return table
+
+
 def say_mirrored(table: dict) -> None:
     names = dict(zip((motor_id for _, motor_id, _ in table["motors"]), joint_names(table)))
     swapped = table["mirrored"]
@@ -505,7 +557,9 @@ def header_text(table: dict) -> str:
              " *",
              f" * {len(table['motors'])} motors, poses: {', '.join(names)}"
              + (f"   (MIRRORED motors: {', '.join(map(str, table['mirrored']))})"
-                if table.get("mirrored") else ""),
+                if table.get("mirrored") else "")
+             + ("   (TRIMMED: " + ", ".join(f"{m}:{p:+g}" for m, p in table["trim"].items()) + ")"
+                if table.get("trim") else ""),
              " *   board  motor  mode  current      low     high   "
              + "  ".join(f"{n:>7}" for n in names)]
     for i, (board, motor_id, current) in enumerate(table["motors"]):
@@ -596,6 +650,9 @@ def main() -> int:
                     help="make-header, check, download: for a hand that closes on 'open' and opens on "
                          "'grasp'. Swaps the ends of the calibrated range for the bending joints "
                          "(default), for 'all' joints, or for motor IDs like 8,9,17. Put it last.")
+    ap.add_argument("--trim", metavar="MOTOR:PERCENT",
+                    help="make-header, check, download: fine tuning, e.g. 7:+10 moves motor 7 by 10 %% of "
+                         "its calibrated range towards its high end in every pose (7:+10,13:-5 for several)")
     ap.add_argument("--out", help="make-header: where to write the file (default: pose_table.h "
                                   "beside this script)")
     args = ap.parse_args()
@@ -611,9 +668,7 @@ def main() -> int:
         problem = check_table(table)
         if problem:
             return fail(problem)
-        if args.mirror:
-            table = mirrored(table, args.mirror)
-            say_mirrored(table)
+        table = adjusted(table, args.mirror, args.trim)
         out = args.out or os.path.join(HERE, "pose_table.h")
         with open(out, "w", encoding="ascii", newline="\n") as handle:
             handle.write(header_text(table))
@@ -649,9 +704,8 @@ def main() -> int:
                 json.dump(table, handle, indent=1)
             print(f"Saved the table to {SAVED}")
 
-    if table is not None and args.mirror:
-        table = mirrored(table, args.mirror)    # the saved file stays as orca_core worked it out
-        say_mirrored(table)
+    if table is not None:
+        table = adjusted(table, args.mirror, args.trim)     # the saved file stays as orca_core worked it out
 
     device = args.port or (table or {}).get("device") or saved_device() or "auto"
     try:

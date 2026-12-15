@@ -17,6 +17,8 @@
 
 第 3 步不对时：只有拇指不对、指缝没有、或别的现象，告诉 Claude 是哪一种，先不要做第 4 步。
 
+某根手指偏了一点：用 `--trim` 微调（`2_phase2_buttons/README.md` 的“微调某个关节”）。用了 `--trim` 以后，第 2 步的 `download` 和第 4 步的 `make-header` 后面都要带上同样的 `--mirror --trim ...`。
+
 顺带要回答的两件事：
 
 - `torque-off` 以后食指第二指节还发硬：第 2 步 `check` 的表里，7、8、9 号的 `torque` 一列是 `on` 还是 `off`。
