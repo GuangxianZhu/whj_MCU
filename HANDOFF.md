@@ -80,6 +80,7 @@ PC ──USB── KM1M7C（Nuvoton，3.3V IO）⇄ TXB0104（Adafruit 1875 模�
 - **2026-12-14 `m55_poses.py check`（用户要求一个固定流程，真手上经常 `nothing was moved`）。** 规则：`check` 只读不写，用保存的 `m55_poses_saved.json` 对每个舵机读控制模式、位置、硬件错误，按固件同一条规则判断会不会动；`judge_position()` 必须和 `motion.c` 的 `work_out_shifts()` 一致，改一边就改另一边；`--demo` 只给 `socket://` 端口；固定流程写在 `2_phase2_buttons/README.md` 的“每次照着做的流程”，流程有变就改那里。
 - **2026-12-14 `--mirror`（用户在真手上看到 `open` 握拳、`grasp` 张开）。** 规则：`m55_poses.py` 的 `make-header`、`check`、`download` 加 `--mirror` = 姿势位置在该电机标定范围内对调（`low + high - 位置`）；不带值 = 只对调弯曲关节（关节名不以 `_abd` 结尾的电机），`--mirror all` = 全部，`--mirror 8,9,17` = 指定电机号；关节名取表里的 `joints`，旧表没有时按 `V2_LEFT_JOINTS`（orca_core v2 左手的电机号）；真手 12-14 的结果：全部对调后方向对但四指并紧，所以默认只对调弯曲关节；保存的 `m55_poses_saved.json` 永远是 orca_core 算出来的原表，不存镜像后的；固件不知道镜像，只收到表。先用 `check`（手摆成张开）确认最像 `grasp` 再用。原因（配置方向和手相反）是推断，用户未确认 orca_core 的 `main_demo.py` 方向。
 - **2026-12-15 `--trim`（用户要把食指往中指那边挪一点）。** 规则：`m55_poses.py` 的 `make-header`、`check`、`download` 加 `--trim 电机号:百分比[,…]` = 该电机每个姿势挪标定范围的这个百分比（`+` 往高端），到尽头就停，超过 50 拒绝；先 `--mirror` 后 `--trim`；保存的 `m55_poses_saved.json` 不变，调整只在命令行上，所以 `download` 和 `make-header` 要带同样的开关；头文件注释里写明 MIRRORED / TRIMMED。
+- **2026-12-15 第二阶段在真手上验收通过**（表编进固件，全部断电再上电、电脑上不运行任何程序，BTN0/BTN1 能动）。这只手的表要用 `--mirror --trim 7:-10` 生成（`trim` 的数字以用户最后用的为准）。第三阶段不做（用户同意）。重新拉线或重新标定以后的做法：`m55_hub/2_phase2_buttons/README.md` 的 B3；规则：只标定动过的手指，标定后到新表烧进固件之前不按板上的按键。
 - 以后：根据传感器数据更新指令包（设计在 `firmware/应用通信流程.md` 第 6 节，用 `bridge_submit()`）。
 
 ## 仓库里有什么

@@ -405,6 +405,28 @@ Keil 里：Project → Rebuild all target files（要 0 Error），再 Flash →
 - 以后从仓库更新固件文件时，不要让仓库里空的 `pose_table.h` 把你自己的那份覆盖掉。
 - 单文件版（`replace_TxRx_main\main.c`）也认：把生成的 `pose_table.h` 放在它旁边就会被编进去。
 
+### B3. 重新拉线（tension）或重新标定以后
+
+**硬件**：和 B 相同（整只手、舵机 12 V、M55 用 USB 接电脑）。
+
+固件不用改，只有姿势表要重做。只对重新标定过的手指作废，所以只标定动过的那根手指。
+
+| 步 | 做什么 | 命令或操作 |
+|---|---|---|
+| 1 | 备份 | 把 `config.yaml` 旁边的 `calibration.yaml`、`pc\m55_poses_saved.json`、Keil 工程里的 `pose_table.h` 复制到一个新文件夹 |
+| 2 | 拉线 | orca_core 的 `scripts/tension.py`，和平时一样 |
+| 3 | 只标定动过的手指 | `python scripts/calibrate.py <config.yaml> --fingers index`（`thumb` / `index` / `middle` / `ring` / `pinky`；没写到的手指保留原来的标定） |
+| 4 | 重新算表，发进 M55 | `python m55_poses.py download <config.yaml> --mirror --trim 7:-10`（开关用这只手现在的） |
+| 5 | 确认方向 | `python m55_poses.py torque-off`，手摆成张开，`python m55_poses.py check --mirror --trim 7:-10`，要显示最像 `open`；再 `play open --ms 3000`、`play grasp --ms 3000` |
+| 6 | 固定进固件 | `python m55_poses.py make-header --mirror --trim 7:-10` → 复制 `pose_table.h` → Rebuild → Download → 不运行 download，`status` 要是 `motors in table: 15` |
+
+规则：
+
+- 第 3 步做完到第 6 步烧完之前，不要按板上的 BTN0、BTN1：固件里还是旧标定的表。第 4 步的 `download` 发进内存的新表会盖住它，直到 M55 断电。
+- 线重新拉紧以后，那根手指的旧标定不能再用；备份只对没动过的手指有用。
+- 第 5 步如果不加 `--mirror` 才显示最像 `open`，说明这次标定以后方向不反了，后面的命令都去掉 `--mirror`。
+- tension 和标定经过 M55 这条路没在真手上验证过（orca_core 经 M55 控手验证过，走的是同一条路）。
+
 ### C. 先用命令行试，再按按键
 
 **硬件**：和 B 相同。按键是 M55M1 板上的 BTN0、BTN1。
