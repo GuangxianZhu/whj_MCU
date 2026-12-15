@@ -374,7 +374,7 @@ Keil 里：Project → Rebuild all target files（要 0 Error），再 Flash →
 
 这只手方向和 orca_core 配置相反，第 2 步要写成 `python m55_poses.py make-header --mirror`（见前面“方向反了”）。
 
-确认表真的编进去了：Download 以后 M55 重启，内存里串口下载的表已经清掉，这时**不要**运行 download，直接 `python m55_poses.py play open --ms 3000`。动作对，就是固件里的表；动作还是旧的，就是第 3 步没盖对文件夹。
+确认表真的编进去了：Download 以后 M55 重启，内存里串口下载的表已经清掉，这时**不要**运行 download，先 `python m55_poses.py status`：`motors in table: 15` = 表在固件里；`motors in table: 0` = 第 3 步没盖对文件夹（在 Keil 里右键点 `main.c` 的标签页 → Open Containing Folder，弹出来的就是要放的文件夹）。再 `python m55_poses.py play open --ms 3000` 看动作。
 
 规则：
 

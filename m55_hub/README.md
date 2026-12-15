@@ -9,10 +9,10 @@
 | 步 | 做什么 | 命令或操作 | 过关标准 |
 |---|---|---|---|
 | 1 | 更新 | `git pull` | — |
-| 2 | 上电后体检 | `python m55_poses.py status`，再 `python m55_poses.py check --mirror` | `motors in table: 15`；`[ OK ] READY` |
-| 3 | 先不烧，试方向 | `python m55_poses.py download --from-file --mirror`，再依次 `play open --ms 3000`、`play grasp --ms 3000`、`play open --ms 3000`、`play pinch --ms 3000` | 张开握拳方向对，四指之间有指缝，拇指正常 |
-| 4 | 把表固定进固件 | `python m55_poses.py make-header --mirror` → 把 `pc\pose_table.h` 复制到 Keil 工程里 `main.c` 旁边（替换）→ Project → Rebuild all target files → Flash → Download | 0 Error |
-| 5 | 确认编进去了 | **不要**运行 download，直接 `python m55_poses.py play open --ms 3000` | 手张开 |
+| 2 | 上电后把表发进内存 | `python m55_poses.py status`（刚上电是 `motors in table: 0`，正常：固件里还没有表）→ `python m55_poses.py download --from-file --mirror` → 再 `status` | `motors in table: 15` |
+| 3 | 体检，试方向 | `python m55_poses.py check --mirror`，再依次 `play open --ms 3000`、`play grasp --ms 3000`、`play open --ms 3000`、`play pinch --ms 3000` | `[ OK ] READY`；张开握拳方向对，四指之间有指缝，拇指正常 |
+| 4 | 把表固定进固件 | `python m55_poses.py make-header --mirror` → 把 `pc\pose_table.h` 复制到 Keil 工程里 `main.c` 旁边（替换）→ Project → Rebuild all target files → Flash → Download。找对文件夹：在 Keil 里右键点 `main.c` 的标签页 → Open Containing Folder | 0 Error |
+| 5 | 确认编进去了 | **不要**运行 download，先 `python m55_poses.py status`，再 `python m55_poses.py play open --ms 3000` | `motors in table: 15`（还是 0 = `pose_table.h` 没放对文件夹）；手张开 |
 | 6 | 验收 | 全部断电再上电，电脑上什么都不运行。按 BTN0、再按；按 BTN1、再按 | 握拳 / 张开；捏 / 张开 |
 
 第 3 步不对时：只有拇指不对、指缝没有、或别的现象，告诉 Claude 是哪一种，先不要做第 4 步。
