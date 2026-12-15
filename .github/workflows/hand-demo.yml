@@ -1,0 +1,48 @@
+name: ORCA hand demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hand-demo.yml'
+      - 'm55_hub/0_virtual/**'
+      - 'm55_hub/1_phase1_pc_control/pc/m55hub.py'
+      - 'm55_hub/2_phase2_buttons/pc/m55_poses.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test SimHub and package the browser runtime
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install pyserial==3.5
+          "$RUNNER_TEMP/venv/bin/python" m55_hub/0_virtual/tests/test_web_sim.py
+          npm install --prefix "$RUNNER_TEMP/web" --ignore-scripts --no-audit --no-fund pyodide@0.27.7
+          python3 m55_hub/0_virtual/build_pages.py "$RUNNER_TEMP/web/node_modules/pyodide" _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

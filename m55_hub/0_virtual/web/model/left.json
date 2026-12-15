@@ -1,0 +1,1269 @@
+{
+  "source": "78580a550c30cf03e3d984380227eeeca4d06b26",
+  "root": {
+    "name": "base",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "quat": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "visuals": [],
+    "children": [
+      {
+        "name": "forearm",
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visuals": [
+          {
+            "mesh": "left_ForeArmStructure-Model_Logo",
+            "color": "white",
+            "pos": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "mesh": "left_ForeArmStructure-Model",
+            "color": "black",
+            "pos": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "children": [
+          {
+            "name": "tower",
+            "pos": [
+              10.0,
+              52.3,
+              -0.0
+            ],
+            "quat": [
+              -0.5,
+              0.5,
+              0.5,
+              0.5
+            ],
+            "visuals": [
+              {
+                "mesh": "left_TopTower-Model",
+                "color": "black",
+                "pos": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "quat": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "children": [
+              {
+                "name": "carpals",
+                "pos": [
+                  1.877078063,
+                  3.35,
+                  89.500000671
+                ],
+                "quat": [
+                  -0.707106781,
+                  0.0,
+                  0.0,
+                  -0.707106781
+                ],
+                "visuals": [
+                  {
+                    "mesh": "left_L-Carpals_Skin",
+                    "color": "black",
+                    "pos": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "quat": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  },
+                  {
+                    "mesh": "left_L-Carpals",
+                    "color": "black",
+                    "pos": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "quat": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                ],
+                "joint": {
+                  "name": "wrist",
+                  "axis": [
+                    -1.0,
+                    0.0,
+                    -0.0
+                  ],
+                  "pivot": [
+                    -5.0,
+                    1.877078063,
+                    -49.500000671
+                  ],
+                  "limits": [
+                    -1.134464014,
+                    0.610865238
+                  ]
+                },
+                "children": [
+                  {
+                    "name": "thumb_tp",
+                    "pos": [
+                      21.213412276,
+                      14.332469454,
+                      -21.724815447
+                    ],
+                    "quat": [
+                      0.659119378,
+                      0.3595106,
+                      0.07247312,
+                      0.656552679
+                    ],
+                    "visuals": [
+                      {
+                        "mesh": "left_T-TP-L",
+                        "color": "black",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          1.0,
+                          0.0,
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    ],
+                    "joint": {
+                      "name": "thumb_cmc",
+                      "axis": [
+                        -0.0,
+                        -0.0,
+                        1.0
+                      ],
+                      "pivot": [
+                        -0.0,
+                        0.0,
+                        3.85
+                      ],
+                      "limits": [
+                        -0.785398163,
+                        0.575958653
+                      ]
+                    },
+                    "children": [
+                      {
+                        "name": "thumb_ap",
+                        "pos": [
+                          36.0,
+                          0.0,
+                          -0.0
+                        ],
+                        "quat": [
+                          0.819152044,
+                          -0.573576436,
+                          0.0,
+                          0.0
+                        ],
+                        "visuals": [
+                          {
+                            "mesh": "left_L-T-AP",
+                            "color": "black",
+                            "pos": [
+                              0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              0.0,
+                              0.0
+                            ]
+                          }
+                        ],
+                        "joint": {
+                          "name": "thumb_abd",
+                          "axis": [
+                            -0.0,
+                            -0.342020143,
+                            -0.939692621
+                          ],
+                          "pivot": [
+                            -28.0,
+                            -0.0,
+                            0.0
+                          ],
+                          "limits": [
+                            -0.314159265,
+                            0.959931089
+                          ]
+                        },
+                        "children": [
+                          {
+                            "name": "thumb_pp",
+                            "pos": [
+                              -0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              0.0,
+                              0.707106781,
+                              0.0,
+                              0.707106781
+                            ],
+                            "visuals": [
+                              {
+                                "mesh": "left_T-PP_Skin",
+                                "color": "white",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  0.0,
+                                  0.0,
+                                  -0.0
+                                ]
+                              },
+                              {
+                                "mesh": "left_T-PP_PP",
+                                "color": "black",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  0.0,
+                                  0.0,
+                                  -0.0
+                                ]
+                              }
+                            ],
+                            "joint": {
+                              "name": "thumb_mcp",
+                              "axis": [
+                                -0.0,
+                                1.0,
+                                -0.0
+                              ],
+                              "pivot": [
+                                0.0,
+                                0.0,
+                                0.0
+                              ],
+                              "limits": [
+                                -0.436332313,
+                                1.745329252
+                              ]
+                            },
+                            "children": [
+                              {
+                                "name": "thumb_dp",
+                                "pos": [
+                                  -1.0,
+                                  0.0,
+                                  32.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "visuals": [
+                                  {
+                                    "mesh": "left_T-DP_Skin",
+                                    "color": "white",
+                                    "pos": [
+                                      -0.0,
+                                      -0.0,
+                                      0.0
+                                    ],
+                                    "quat": [
+                                      1.0,
+                                      0.0,
+                                      0.0,
+                                      0.0
+                                    ]
+                                  },
+                                  {
+                                    "mesh": "left_T-DP_T-DP",
+                                    "color": "black",
+                                    "pos": [
+                                      -0.0,
+                                      0.0,
+                                      0.0
+                                    ],
+                                    "quat": [
+                                      1.0,
+                                      0.0,
+                                      0.0,
+                                      -0.0
+                                    ]
+                                  }
+                                ],
+                                "joint": {
+                                  "name": "thumb_dip",
+                                  "axis": [
+                                    0.0,
+                                    1.0,
+                                    -0.0
+                                  ],
+                                  "pivot": [
+                                    0.0,
+                                    0.0,
+                                    -0.0
+                                  ],
+                                  "limits": [
+                                    -0.261799388,
+                                    1.8675023
+                                  ]
+                                },
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "index_ap",
+                    "pos": [
+                      25.575481691,
+                      0.680925303,
+                      38.357326329
+                    ],
+                    "quat": [
+                      0.519646788,
+                      0.566724033,
+                      -0.431730342,
+                      0.471593042
+                    ],
+                    "visuals": [
+                      {
+                        "mesh": "left_I-AP-L",
+                        "color": "black",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          1.0,
+                          0.0,
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    ],
+                    "joint": {
+                      "name": "index_abd",
+                      "axis": [
+                        -0.0,
+                        -0.0,
+                        -1.0
+                      ],
+                      "pivot": [
+                        -18.75,
+                        0.0,
+                        1.0
+                      ],
+                      "limits": [
+                        -0.436332313,
+                        0.523598776
+                      ]
+                    },
+                    "children": [
+                      {
+                        "name": "index_pp",
+                        "pos": [
+                          0.0,
+                          -0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          0.707106781,
+                          0.0,
+                          0.707106781,
+                          0.0
+                        ],
+                        "visuals": [
+                          {
+                            "mesh": "left_I-PP_Skin",
+                            "color": "white",
+                            "pos": [
+                              0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              0.0,
+                              0.0
+                            ]
+                          },
+                          {
+                            "mesh": "left_I-PP_PP",
+                            "color": "black",
+                            "pos": [
+                              0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              0.0,
+                              0.0
+                            ]
+                          }
+                        ],
+                        "joint": {
+                          "name": "index_mcp",
+                          "axis": [
+                            0.0,
+                            1.0,
+                            -0.0
+                          ],
+                          "pivot": [
+                            0.0,
+                            0.0,
+                            -0.0
+                          ],
+                          "limits": [
+                            -0.436332313,
+                            1.745329252
+                          ]
+                        },
+                        "children": [
+                          {
+                            "name": "index_dp",
+                            "pos": [
+                              -1.5,
+                              0.0,
+                              37.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              -0.0
+                            ],
+                            "visuals": [
+                              {
+                                "mesh": "left_I-IP_IP",
+                                "color": "black",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  0.0,
+                                  0.0
+                                ]
+                              },
+                              {
+                                "mesh": "left_I-FingerTipAssembly_I-DP-Skin",
+                                "color": "white",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  -0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  0.0,
+                                  0.0
+                                ]
+                              }
+                            ],
+                            "joint": {
+                              "name": "index_pip",
+                              "axis": [
+                                -0.0,
+                                1.0,
+                                -0.0
+                              ],
+                              "pivot": [
+                                0.0,
+                                -0.0,
+                                -0.0
+                              ],
+                              "limits": [
+                                -0.261799388,
+                                1.8675023
+                              ]
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "middle_ap",
+                    "pos": [
+                      0.756730052,
+                      -1.146326009,
+                      48.251826788
+                    ],
+                    "quat": [
+                      -0.50065407,
+                      -0.50065407,
+                      0.499345073,
+                      -0.499345073
+                    ],
+                    "visuals": [
+                      {
+                        "mesh": "left_M-AP",
+                        "color": "black",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          1.0,
+                          0.0,
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    ],
+                    "joint": {
+                      "name": "middle_abd",
+                      "axis": [
+                        0.0,
+                        0.0,
+                        -1.0
+                      ],
+                      "pivot": [
+                        -19.25,
+                        -0.0,
+                        1.0
+                      ],
+                      "limits": [
+                        -0.471238898,
+                        0.471238898
+                      ]
+                    },
+                    "children": [
+                      {
+                        "name": "middle_pp",
+                        "pos": [
+                          0.0,
+                          -0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          -0.707106781,
+                          -0.0,
+                          -0.707106781,
+                          -0.0
+                        ],
+                        "visuals": [
+                          {
+                            "mesh": "left_M-PP_Skin",
+                            "color": "white",
+                            "pos": [
+                              0.0,
+                              -0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              -0.0,
+                              0.0,
+                              -0.0
+                            ]
+                          },
+                          {
+                            "mesh": "left_M-PP_PP",
+                            "color": "black",
+                            "pos": [
+                              0.0,
+                              -0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              -0.0,
+                              0.0,
+                              -0.0
+                            ]
+                          }
+                        ],
+                        "joint": {
+                          "name": "middle_mcp",
+                          "axis": [
+                            0.0,
+                            1.0,
+                            0.0
+                          ],
+                          "pivot": [
+                            0.0,
+                            -0.0,
+                            -0.0
+                          ],
+                          "limits": [
+                            -0.436332313,
+                            1.745329252
+                          ]
+                        },
+                        "children": [
+                          {
+                            "name": "middle_dp",
+                            "pos": [
+                              -2.0,
+                              -0.0,
+                              40.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              -0.0
+                            ],
+                            "visuals": [
+                              {
+                                "mesh": "left_M-FingerTipAssembly_M-DP-Skin",
+                                "color": "white",
+                                "pos": [
+                                  0.0,
+                                  -0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  0.0,
+                                  0.0,
+                                  -0.0
+                                ]
+                              },
+                              {
+                                "mesh": "left_M-IP_IP",
+                                "color": "black",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  -0.0,
+                                  0.0
+                                ]
+                              }
+                            ],
+                            "joint": {
+                              "name": "middle_pip",
+                              "axis": [
+                                -0.0,
+                                1.0,
+                                -0.0
+                              ],
+                              "pivot": [
+                                0.0,
+                                -0.0,
+                                -0.0
+                              ],
+                              "limits": [
+                                -0.261799388,
+                                1.8675023
+                              ]
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "ring_ap",
+                    "pos": [
+                      -23.005407413,
+                      -0.101449886,
+                      40.850735536
+                    ],
+                    "quat": [
+                      -0.485171304,
+                      -0.438492044,
+                      0.554729418,
+                      -0.514401405
+                    ],
+                    "visuals": [
+                      {
+                        "mesh": "left_M-AP",
+                        "color": "black",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          1.0,
+                          0.0,
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    ],
+                    "joint": {
+                      "name": "ring_abd",
+                      "axis": [
+                        0.0,
+                        0.0,
+                        -1.0
+                      ],
+                      "pivot": [
+                        -19.25,
+                        0.0,
+                        1.0
+                      ],
+                      "limits": [
+                        -0.471238898,
+                        0.471238898
+                      ]
+                    },
+                    "children": [
+                      {
+                        "name": "ring_pp",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          -0.707106781,
+                          -0.0,
+                          -0.707106781,
+                          -0.0
+                        ],
+                        "visuals": [
+                          {
+                            "mesh": "left_M-PP_Skin",
+                            "color": "white",
+                            "pos": [
+                              0.0,
+                              0.0,
+                              -0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              0.0
+                            ]
+                          },
+                          {
+                            "mesh": "left_M-PP_PP",
+                            "color": "black",
+                            "pos": [
+                              0.0,
+                              0.0,
+                              -0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              0.0
+                            ]
+                          }
+                        ],
+                        "joint": {
+                          "name": "ring_mcp",
+                          "axis": [
+                            0.0,
+                            1.0,
+                            -0.0
+                          ],
+                          "pivot": [
+                            -0.0,
+                            0.0,
+                            -0.0
+                          ],
+                          "limits": [
+                            -0.436332313,
+                            1.745329252
+                          ]
+                        },
+                        "children": [
+                          {
+                            "name": "ring_dp",
+                            "pos": [
+                              -2.0,
+                              -0.0,
+                              40.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              -0.0
+                            ],
+                            "visuals": [
+                              {
+                                "mesh": "left_M-FingerTipAssembly_M-DP-Skin",
+                                "color": "white",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  -0.0,
+                                  0.0
+                                ]
+                              },
+                              {
+                                "mesh": "left_M-IP_IP",
+                                "color": "black",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  -0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  0.0,
+                                  -0.0
+                                ]
+                              }
+                            ],
+                            "joint": {
+                              "name": "ring_pip",
+                              "axis": [
+                                -0.0,
+                                1.0,
+                                -0.0
+                              ],
+                              "pivot": [
+                                0.0,
+                                0.0,
+                                -0.0
+                              ],
+                              "limits": [
+                                -0.261799388,
+                                1.8675023
+                              ]
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "pinky_ap",
+                    "pos": [
+                      -46.66877715,
+                      5.000983958,
+                      29.101417459
+                    ],
+                    "quat": [
+                      -0.457318461,
+                      -0.340198801,
+                      0.613869065,
+                      -0.546158742
+                    ],
+                    "visuals": [
+                      {
+                        "mesh": "left_P-AP",
+                        "color": "black",
+                        "pos": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "quat": [
+                          1.0,
+                          0.0,
+                          0.0,
+                          0.0
+                        ]
+                      }
+                    ],
+                    "joint": {
+                      "name": "pinky_abd",
+                      "axis": [
+                        0.0,
+                        -0.0,
+                        -1.0
+                      ],
+                      "pivot": [
+                        -17.75,
+                        0.0,
+                        1.0
+                      ],
+                      "limits": [
+                        -0.523598776,
+                        0.523598776
+                      ]
+                    },
+                    "children": [
+                      {
+                        "name": "pinky_pp",
+                        "pos": [
+                          0.0,
+                          -0.0,
+                          -0.0
+                        ],
+                        "quat": [
+                          -0.707106781,
+                          -0.0,
+                          -0.707106781,
+                          -0.0
+                        ],
+                        "visuals": [
+                          {
+                            "mesh": "left_P-PP_Skin",
+                            "color": "white",
+                            "pos": [
+                              -0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              -0.0,
+                              0.0,
+                              -0.0
+                            ]
+                          },
+                          {
+                            "mesh": "left_P-PP_PP",
+                            "color": "black",
+                            "pos": [
+                              -0.0,
+                              0.0,
+                              0.0
+                            ],
+                            "quat": [
+                              1.0,
+                              -0.0,
+                              0.0,
+                              -0.0
+                            ]
+                          }
+                        ],
+                        "joint": {
+                          "name": "pinky_mcp",
+                          "axis": [
+                            0.0,
+                            1.0,
+                            -0.0
+                          ],
+                          "pivot": [
+                            0.0,
+                            0.0,
+                            0.0
+                          ],
+                          "limits": [
+                            -0.436332313,
+                            1.745329252
+                          ]
+                        },
+                        "children": [
+                          {
+                            "name": "pinky_dp",
+                            "pos": [
+                              -1.0,
+                              0.0,
+                              31.0
+                            ],
+                            "quat": [
+                              1.0,
+                              0.0,
+                              -0.0,
+                              -0.0
+                            ],
+                            "visuals": [
+                              {
+                                "mesh": "left_P-IP_IP",
+                                "color": "black",
+                                "pos": [
+                                  0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  -0.0,
+                                  -0.0
+                                ]
+                              },
+                              {
+                                "mesh": "left_P-FingerTipAssembly_P-DP-Skin",
+                                "color": "white",
+                                "pos": [
+                                  -0.0,
+                                  0.0,
+                                  0.0
+                                ],
+                                "quat": [
+                                  1.0,
+                                  -0.0,
+                                  -0.0,
+                                  -0.0
+                                ]
+                              }
+                            ],
+                            "joint": {
+                              "name": "pinky_pip",
+                              "axis": [
+                                -0.0,
+                                1.0,
+                                -0.0
+                              ],
+                              "pivot": [
+                                -0.0,
+                                0.0,
+                                -0.0
+                              ],
+                              "limits": [
+                                -0.261799388,
+                                1.8675023
+                              ]
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "meshes": {
+    "left_ForeArmStructure-Model_Logo": {
+      "file": "ForeArmStructure-Model_Logo.stl",
+      "offset": 0,
+      "vertices": 3004,
+      "indices": 8580
+    },
+    "left_ForeArmStructure-Model": {
+      "file": "ForeArmStructure-Model.stl",
+      "offset": 70368,
+      "vertices": 581,
+      "indices": 2790
+    },
+    "left_TopTower-Model": {
+      "file": "TopTower-Model.stl",
+      "offset": 88500,
+      "vertices": 25192,
+      "indices": 131727
+    },
+    "left_L-Carpals_Skin": {
+      "file": "L-Carpals_Skin.stl",
+      "offset": 917712,
+      "vertices": 4765,
+      "indices": 22425
+    },
+    "left_L-Carpals": {
+      "file": "L-Carpals.stl",
+      "offset": 1064592,
+      "vertices": 39939,
+      "indices": 188850
+    },
+    "left_T-TP-L": {
+      "file": "T-TP-L.stl",
+      "offset": 2299260,
+      "vertices": 7292,
+      "indices": 31053
+    },
+    "left_L-T-AP": {
+      "file": "L-T-AP.stl",
+      "offset": 2510976,
+      "vertices": 4207,
+      "indices": 17298
+    },
+    "left_T-PP_Skin": {
+      "file": "T-PP_Skin.stl",
+      "offset": 2630652,
+      "vertices": 693,
+      "indices": 3024
+    },
+    "left_T-PP_PP": {
+      "file": "T-PP_PP.stl",
+      "offset": 2651064,
+      "vertices": 2906,
+      "indices": 10764
+    },
+    "left_T-DP_Skin": {
+      "file": "T-DP_Skin.stl",
+      "offset": 2728992,
+      "vertices": 659,
+      "indices": 3312
+    },
+    "left_T-DP_T-DP": {
+      "file": "T-DP_T-DP.stl",
+      "offset": 2750148,
+      "vertices": 982,
+      "indices": 3864
+    },
+    "left_I-AP-L": {
+      "file": "I-AP-L.stl",
+      "offset": 2777388,
+      "vertices": 8162,
+      "indices": 37266
+    },
+    "left_I-PP_Skin": {
+      "file": "I-PP_Skin.stl",
+      "offset": 3024396,
+      "vertices": 778,
+      "indices": 3444
+    },
+    "left_I-PP_PP": {
+      "file": "I-PP_PP.stl",
+      "offset": 3047508,
+      "vertices": 2825,
+      "indices": 10098
+    },
+    "left_I-IP_IP": {
+      "file": "I-IP_IP.stl",
+      "offset": 3121800,
+      "vertices": 1345,
+      "indices": 5553
+    },
+    "left_I-FingerTipAssembly_I-DP-Skin": {
+      "file": "I-FingerTipAssembly_I-DP-Skin.stl",
+      "offset": 3160152,
+      "vertices": 1136,
+      "indices": 5880
+    },
+    "left_M-AP": {
+      "file": "M-AP.stl",
+      "offset": 3197304,
+      "vertices": 8340,
+      "indices": 38283
+    },
+    "left_M-PP_Skin": {
+      "file": "M-PP_Skin.stl",
+      "offset": 3450516,
+      "vertices": 808,
+      "indices": 3504
+    },
+    "left_M-PP_PP": {
+      "file": "M-PP_PP.stl",
+      "offset": 3474228,
+      "vertices": 2875,
+      "indices": 10182
+    },
+    "left_M-FingerTipAssembly_M-DP-Skin": {
+      "file": "M-FingerTipAssembly_M-DP-Skin.stl",
+      "offset": 3549456,
+      "vertices": 1071,
+      "indices": 5484
+    },
+    "left_M-IP_IP": {
+      "file": "M-IP_IP.stl",
+      "offset": 3584244,
+      "vertices": 1356,
+      "indices": 5571
+    },
+    "left_P-AP": {
+      "file": "P-AP.stl",
+      "offset": 3622800,
+      "vertices": 8370,
+      "indices": 37878
+    },
+    "left_P-PP_Skin": {
+      "file": "P-PP_Skin.stl",
+      "offset": 3874752,
+      "vertices": 723,
+      "indices": 3162
+    },
+    "left_P-PP_PP": {
+      "file": "P-PP_PP.stl",
+      "offset": 3896076,
+      "vertices": 2785,
+      "indices": 9924
+    },
+    "left_P-IP_IP": {
+      "file": "P-IP_IP.stl",
+      "offset": 3969192,
+      "vertices": 1269,
+      "indices": 5082
+    },
+    "left_P-FingerTipAssembly_P-DP-Skin": {
+      "file": "P-FingerTipAssembly_P-DP-Skin.stl",
+      "offset": 4004748,
+      "vertices": 1283,
+      "indices": 6768
+    }
+  }
+}

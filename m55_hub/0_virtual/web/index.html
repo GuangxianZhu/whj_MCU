@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN" data-runtime="local">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ORCA · 灵巧手仿真台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="lesson.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" d="M0 29 11 7h7L7 29zm11 0L25 1h7L18 29zm11 0L33 7h7L29 29z"/></svg>ORCA</div>
+  <span class="divider"></span><h1>灵巧手仿真台</h1>
+  <span id="connection"><i></i>载入模拟器…</span>
+  <span class="divider"></span>
+  <button class="icon" id="help" title="使用说明" aria-label="使用说明"><svg><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.5Q12 12.4 12 14m0 3v.1"/></svg></button>
+</header>
+<main>
+  <section id="stage" aria-label="左手三维视图">
+    <canvas id="hand"></canvas>
+    <div id="fallback" hidden></div>
+    <div class="caption">
+      <div class="mono"><b></b>ORCA V2 &nbsp;/&nbsp; LEFT</div>
+      <div class="pose"><h2 id="pose">张开</h2><span id="motion">待机</span></div>
+    </div>
+    <button id="full" class="icon" title="切换全屏" aria-label="切换全屏"><svg><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+    <div class="viewbar">
+      <button data-view="front">掌心</button>
+      <button data-view="back">手背</button>
+      <button data-view="side">侧面</button>
+      <span class="divider"></span>
+      <button class="icon" data-view="home" title="恢复初始视角" aria-label="恢复初始视角"><svg><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
+    </div>
+    <div class="hint"><svg><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></svg>拖动旋转 &nbsp;·&nbsp; 滚轮缩放</div>
+  </section>
+  <aside>
+    <section class="actions">
+      <div class="heading"><h2>动作控制</h2><span id="torque">力矩关闭</span></div>
+      <div class="poses">
+        <button data-action="open"><svg viewBox="0 0 32 32"><path d="M6 18V9a1.8 1.8 0 0 1 3.6 0v6-9a1.8 1.8 0 0 1 3.6 0v8V4a1.8 1.8 0 0 1 3.6 0v10-8a1.8 1.8 0 0 1 3.6 0v12.5l4.4-4.4c2.2-2 4.6.6 3 2.8L21 26a8 8 0 0 1-6.5 3C9 29 6 25 6 18Z"/></svg>张开</button>
+        <button data-action="grasp"><svg viewBox="0 0 32 32"><path d="M5 17v-6a2.2 2.2 0 0 1 4.4 0v3-6a2.2 2.2 0 0 1 4.4 0v6-7a2.2 2.2 0 0 1 4.4 0v6-5a2.2 2.2 0 0 1 4.4 0v5M5 15c0 3 4.4 3 4.4 0 0 2.8 4.4 2.8 4.4 0m9-2h-6.4c-3.6 0-3.6 4.5.2 4.5h3.5L18 20M5 16v3c0 6 4 9 10 9s11-3 11-10q0-5-3.5-5"/></svg>握拳</button>
+        <button data-action="pinch"><svg viewBox="0 0 32 32"><path d="M5 18V9a1.8 1.8 0 0 1 3.6 0v6-9a1.8 1.8 0 0 1 3.6 0v8V4a1.8 1.8 0 0 1 3.6 0v12l3-6q1.2-2 3.3-1l4.1 2.2c2.5 1.4 1 4.6-1.3 3.7l-3-1.1-2.5 5.1 4-1.9c3.9-1.7 5.1 1.6 3 3.4L21 26c-2 2.3-4 3-7 3-5.5 0-9-4-9-11Z"/></svg>捏取</button>
+        <button data-action="neutral"><svg viewBox="0 0 32 32"><path d="M6 19v-7a1.9 1.9 0 0 1 3.8 0v4-7a1.9 1.9 0 0 1 3.8 0v6-8a1.9 1.9 0 0 1 3.8 0v8-6a1.9 1.9 0 0 1 3.8 0v10l2.9-2.6c2.2-2 4.8.2 3.4 2.5L22 26a9 9 0 0 1-7 3c-5 0-9-4-9-10Z"/><path d="M10 20q4-2 7 0"/></svg>中立</button>
+      </div>
+      <div class="playback">
+        <button id="auto"><svg><path fill="currentColor" d="M6 4 20 12 6 20Z"/></svg><span>自动演示</span></button>
+        <button id="off" title="中止动作并关闭力矩"><svg><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>释放力矩</button>
+      </div>
+      <div class="timing">
+        <label title="改变 PLAY 帧的时长，按键固定为 1 秒">动作时长<select id="duration">
+          <option value="500">0.5 s</option><option value="1000" selected>1 s</option><option value="2000">2 s</option><option value="4000">4 s</option>
+        </select></label>
+        <label title="只改变虚拟时钟速度">教学速度<select id="speed">
+          <option>0.05</option><option>0.1</option><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option>
+        </select>×</label>
+      </div>
+    </section>
+    <section class="monitor">
+      <div class="heading tabs">
+        <button id="positions" aria-pressed="true">舵机位置</button>
+        <button id="teach" aria-pressed="false">指令教学</button>
+        <span class="mono" id="count"></span>
+      </div>
+      <div id="readings">
+      <div class="table-head row"><span>通道</span><span>手指</span><span>侧摆</span><span>近端</span><span>远端</span></div>
+      <div id="boards"></div>
+      <p id="detail">选择通道可高亮手指并查看舵机 ID</p>
+      </div>
+      <div id="lesson" hidden>
+        <div class="lesson-controls">
+          <button id="pause">暂停</button><button id="step">下一步</button>
+          <label><input type="checkbox" id="breakpoint" checked>首帧暂停</label>
+        </div>
+        <div id="progress"></div>
+        <p id="guide">先点一个动作，再用「下一步」推进到下一次总线收发。每步可含多帧，点字节看 UART 位序。</p>
+        <div id="inspector" hidden>
+          <div class="frames">
+            <button id="prev" aria-label="上一帧">‹</button>
+            <select id="packets" aria-label="已捕获的帧"></select>
+            <button id="next" aria-label="下一帧">›</button>
+          </div>
+          <div class="heading"><strong id="route"></strong><button id="follow">跟随最新帧</button></div>
+          <div id="bytes"></div>
+          <p id="meaning"></p>
+          <div id="field"></div>
+          <div id="bits"></div>
+          <p id="wire"></p>
+        </div>
+        <details><summary>怎样读懂一次握拳？</summary>
+          <p>先选 1 s 和 0.1×。PC 发送 A2，姿势 01，时长 E8 03 按低字节在前还原为 1000 ms。M55 的 55 应答只表示是否接收指令。</p>
+          <p>M55 用 82 逐板读 11（模式）和 132（位置），每板期待三个 55 应答。试试 B3 断电，观察每隔 50 ms 重试，三次未应答则中止。</p>
+          <p>83 先写 102（电流目标），再写 116（保持起点），然后写 64（开力矩）。之后每 20 ms 写一组目标。广播同步写没有逐个应答。</p>
+          <p>从张开 2048 到握拳 3000，1 s 分 50 步。第一步为 2048 + 取整(952 ÷ 50) = 2067。改成 2 s 就有 100 步。教学倍速只改变观看速度。</p>
+          <p>帧列表用于回看本次通信，模型反映当前模拟位置。串口位宽按固件默认波特率估算，模拟器本身即时应答。</p>
+        </details>
+      </div>
+    </section>
+    <section class="diagnostics">
+      <button id="more" aria-expanded="false">模拟器调试<svg><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="tools" hidden>
+        <div><button data-action="btn0">BTN0 · 握拳</button><button data-action="btn1">BTN1 · 捏取</button></div>
+        <button id="fault">模拟 B3 断电</button>
+      </div>
+      <div id="notice" role="status" hidden></div>
+    </section>
+  </aside>
+</main>
+<dialog>
+  <form method="dialog">
+    <div class="heading"><h2>使用说明</h2><button class="icon" aria-label="关闭"><svg><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <p>这里运行的是独立的第二阶段 SimHub，已加载演示姿势表。仅操作虚拟舵机，不连接串口或真手。</p>
+    <p>点击姿势切换动作，自动演示会循环播放握拳、张开、捏取、张开。释放力矩会立即停止运动，下一次动作会重新开启力矩。</p>
+    <p>拖动旋转，滚轮或双指缩放。模型来自 <a href="https://github.com/orcahand/orcahand_description/tree/78580a550c30cf03e3d984380227eeeca4d06b26/v2" target="_blank" rel="noopener">ORCA 官方 v2 左手</a>。零位含前臂高约 333 mm，掌部组件宽约 92 mm。表中是 15 个虚拟舵机的原值，角度映射仅供演示。B5 未启用，腕和拇指 CMC 固定。</p>
+    <p>在「指令教学」选择首帧暂停，再点动作。可逐步看收发、逐帧查寄存器，点单个字节看 8N1 位序。切回舵机位置会继续播放。动作时长影响下一条 PLAY，板上按键固定 1 s。</p>
+    <p>展开调试可模拟板上按键，重复按同一键会张开。让 B3 断电后再发动作，观察读板失败。恢复供电后重新发动作即可。</p>
+    <p><a href="https://github.com/GuangxianZhu/whj_MCU/tree/main/m55_hub/0_virtual" target="_blank" rel="noopener">M55M1 模拟器源码与许可说明</a></p>
+  </form>
+</dialog>
+<script>if(location.protocol==='file:') document.getElementById('connection').textContent='请双击项目根目录的 Start-Hand-Demo.bat 启动'</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

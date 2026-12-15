@@ -1,5 +1,23 @@
 # 0 虚拟：没有硬件，在电脑上先练一遍
 
+## 3D 仿真台
+
+**[直接打开 GitHub Pages 在线演示](https://guangxianzhu.github.io/whj_MCU/)**。浏览器首次加载需要下载 Python 运行时和模型。用支持 WebGL 2 的 Chrome 或 Edge 即可。Windows 本地版双击根目录的 [Start-Hand-Demo.bat](../../Start-Hand-Demo.bat)，已有 Python 3.9+ 和 pyserial 时可离线运行。也可以在本目录执行 `python web_demo.py`，关闭终端或按 Ctrl+C 停止。
+
+1. 点「自动演示」循环握拳、张开、捏取、张开。拖动模型旋转，滚轮缩放。点舵机表的一行，查看对应手指和三个舵机 ID。
+2. 切到「指令教学」，勾选「首帧暂停」，点「握拳」。首个时刻已包括 PLAY 和第一次读板。用「下一步」推进到下次收发，左右箭头只回看已捕获的帧。点任一十六进制字节查看字段解释、8N1 位序和整帧理论线时。PC 帧开头额外的 F0 是通道号，CRC 从 FF FF FD 00 开始。
+3. 对比「动作时长」和「教学速度」。前者改变 PLAY 指令的毫秒数和插值步数，后者只改变虚拟时间推进速度。BTN0、BTN1 按固件固定 1 秒。默认 1 秒握拳用 50 步，含读板与准备共 1090 ms、307 帧。模拟器即时应答，时间不等于真机实测。
+4. 在「模拟器调试」断开 B3，再按 BTN0。可看到 B3 读模式重试，恢复供电后重新发送动作。释放力矩会中止动作，下一次动作会重新使能力矩。
+
+### 模型尺寸与仿真边界
+
+- 模型取自 [ORCA 官方左手 v2](https://github.com/orcahand/orcahand_description/tree/78580a550c30cf03e3d984380227eeeca4d06b26/v2/models)（[MIT](web/model/ORCA-LICENSE.txt)）。[pack_orca.py](pack_orca.py) 读取 MJCF 层级、关节轴、限位和 26 个可视 STL，保留三角面和毫米坐标。复现时将官方仓库切到脚本内指定的提交，再执行 `python pack_orca.py 官方仓库目录`。浏览器对材质重新配色，并校正原左手模型侧面字标的镜像。
+- 按关节零位的可视网格测量，含前臂的轴对齐包围盒约为 120.1 × 333.1 × 161.4 mm（X、Y、Z，Y 为高度），掌部组件约为 91.9 × 100.1 × 38.0 mm。食指、中指、无名指、小指的 MCP 到 PIP 轴心间距依次约为 37.0、40.0、40.0、31.0 mm。这些是数字模型尺寸。
+- 两个版本均由 [web_sim.py](web_sim.py) 调用原来的 [SimHub](sim_hub.py)、[虚拟舵机](dxl_sim.py) 和 [DEMO_TABLE](../2_phase2_buttons/pc/m55_poses.py)。页面读 132 寄存器的位置，以 2048、2600、3000 为演示关键点映射到关节角度。捏取对齐官方 MJCF 的食指、拇指尖。B5 关闭，腕和拇指 CMC 固定。无真实腱绳标定、碰撞或力学计算，不连接任何串口。网页和原有 TCP 菜单各用独立实例。
+- 在线版用 [Pyodide 0.27.7](https://github.com/pyodide/pyodide/tree/0.27.7)（[MPL 2.0](web/vendor/PYODIDE-LICENSE.txt)）在浏览器 Worker 内运行 Python。渲染用 [Three.js r167](https://github.com/mrdoob/three.js/tree/r167)（[MIT](web/vendor/LICENSE)）。发布由 [GitHub Actions](../../.github/workflows/hand-demo.yml) 构建，只打包页面、运行时与五个仿真相关 Python 模块。回归测试执行 `python tests/test_web_sim.py`。
+
+## 命令行模拟器
+
 ```
 窗口 1（一直开着）                          窗口 2（敲命令）
 ┌─────────────────────────────┐           ┌──────────────────────────┐

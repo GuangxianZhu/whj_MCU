@@ -1,0 +1,72 @@
+"""Regression checks for the teaching UI's shared simulator adapter."""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from web_sim import Demo
+from m55hub import crc_ok
+
+
+class WebSimTest(unittest.TestCase):
+    def setUp(self):
+        self.demo = Demo()
+        self.frames = []
+
+    def send(self, action, value=0):
+        result = json.loads(self.demo.dispatch(action, value))
+        self.frames.extend(result["events"])
+        self.assertEqual(result["rejected"], 0)
+        return result
+
+    def finish(self):
+        for _ in range(30):
+            result = self.send("tick", 200)
+            if not result["state"]:
+                return result
+        self.fail("simulated motion timed out")
+
+    @staticmethod
+    def positions(result):
+        return [m["pos"] for b in result["boards"] for m in b["motors"]]
+
+    def test_play_frames_and_interpolation(self):
+        start = self.send("grasp", 1000)
+        self.assertEqual(start["events"][0]["hex"].split()[7:11], ["A2", "01", "E8", "03"])
+        self.assertEqual(self.send("step")["elapsed"], 5)
+        self.assertEqual(self.positions(self.send("tick", 104)), [2048]*15)
+        self.assertEqual(self.positions(self.send("tick", 1)), [2067]*15)
+        done = self.finish()
+        self.assertEqual((done["step"], done["elapsed"]), (50, 1090))
+        self.assertEqual(self.positions(done), [3000]*15)
+        self.assertEqual(len(self.frames), 307)
+        self.assertTrue(all(crc_ok(bytes.fromhex(e["hex"])) for e in self.frames))
+
+    def test_short_pinch_and_torque_off(self):
+        self.send("pinch", 500)
+        done = self.finish()
+        self.assertEqual(done["steps"], 25)
+        self.assertEqual(self.positions(done), [2600]*3 + [2048]*9 + [2600]*3)
+        self.send("open", 2000)
+        moving = self.send("tick", 180)
+        self.assertEqual(moving["steps"], 100)
+        stopped = self.send("off")
+        self.assertFalse(any(m["torque"] for b in stopped["boards"] for m in b["motors"]))
+        self.assertEqual(self.positions(self.send("tick", 200)), self.positions(moving))
+
+    def test_dead_board_then_buttons(self):
+        self.send("disconnect")
+        self.send("btn0")
+        failed = self.finish()
+        self.assertEqual(failed["error"], 0x13)
+        self.assertEqual(self.positions(failed), [2048]*15)
+        self.assertEqual([e["t"] for e in self.frames if e["ch"] == 3], [15, 65, 115])
+        self.send("connect")
+        for btn, pose in [("btn0", "grasp"), ("btn0", "open"), ("btn1", "pinch")]:
+            self.send(btn)
+            self.assertEqual(self.finish()["pose"], pose)
+
+
+if __name__ == "__main__":
+    unittest.main()

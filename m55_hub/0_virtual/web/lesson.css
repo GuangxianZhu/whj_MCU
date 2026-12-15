@@ -1,0 +1,49 @@
+select {font:inherit;background:#f4f6f8;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px;cursor:pointer}
+.timing,.timing label,.lesson-controls,.frames,#bits {display:flex;align-items:center}
+.timing,.lesson-controls {justify-content:space-between;color:var(--muted);font-size:12px;margin-top:14px}
+.timing label {gap:6px}
+.timing select {width:65px;height:29px}
+#speed {width:60px}
+.tabs {justify-content:start;gap:16px}
+.tabs button {font-size:15px;font-weight:600;color:var(--muted);position:relative}
+.tabs button[aria-pressed=true] {color:var(--ink)}
+.tabs button[aria-pressed=true]:after {content:"";position:absolute;height:2px;bottom:-7px;left:0;width:100%;background:var(--accent)}
+.tabs button:hover,#follow,a {color:#cd460f}
+#count {margin-left:auto}
+.lesson-controls {margin:21px 0 10px}
+.lesson-controls button,.frames button {background:#f5f6f8;border:1px solid var(--line);border-radius:7px;padding:6px;min-width:26%}
+.lesson-controls button {color:var(--ink);font-weight:600}
+.lesson-controls button:enabled:hover,.frames button:hover {color:var(--accent)}
+input {accent-color:var(--accent);vertical-align:middle}
+#lesson {font-size:12px;line-height:1.65}
+#lesson p,#guide {margin:10px 0;color:#525e6d}
+#lesson summary {cursor:pointer;font-weight:600}
+#lesson details {margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+#progress,#field,#wire {color:var(--muted);font:12px/1.6 var(--mono)}
+.frames {gap:6px;margin:8px 0 10px}
+.frames button {min-width:30px;padding:0;font:21px/28px Arial}
+.frames select {flex:1;min-width:0;height:30px;font:12px var(--mono)}
+#bytes {display:grid;grid-template-columns:repeat(10,1fr);margin-top:7px;gap:3px}
+#bytes button {border-radius:4px;background:#edf1f5;color:#253140;font:13px/25px var(--mono)}
+#bytes button:hover,#bytes button.chosen {background:var(--accent);color:white}
+#bits {margin-top:6px}
+#bits span {flex:1;text-align:center;background:#eef2f5;font:12px/18px var(--mono)}
+#bits .bit1 {background:#344459;color:white}
+#bits small {display:block;color:var(--muted);background:white;padding-top:2px}
+#bits span:first-child {border-radius:6px 0 0 0}
+#bits span:last-child {border-radius:0 6px 0 0}
+#lesson #wire {margin:4px 0}
+@media(min-width:821px) {
+  .actions,.monitor {padding-block:clamp(14px,2.25vh,24px)}
+  .poses {margin:16px 0 12px}
+  .poses button {height:clamp(64px,9vh,82px)}
+  button.row {height:clamp(38px,5.7vh,58px)}
+  #more {height:clamp(40px,5.8vh,55px)}
+}
+@media(max-width:410px) {
+  .timing label {gap:3px}
+  .tabs {gap:11px}
+  .tabs button {font-size:14px}
+  #count {font-size:11px}
+  .monitor {padding:16px}
+}

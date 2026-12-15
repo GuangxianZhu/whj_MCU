@@ -1,5 +1,7 @@
 # M55M1 六路分发：四个文件夹
 
+**[打开 ORCA v2 左手在线仿真台](https://guangxianzhu.github.io/whj_MCU/)**。用 3D 模型看第二阶段动作，展开「指令教学」可暂停、单步、检查寄存器、CRC 和 UART 位序。[本地启动和操作说明](0_virtual/README.md)
+
 ## 现在做到哪了（12-15）
 
 | 阶段 | 状态 |
