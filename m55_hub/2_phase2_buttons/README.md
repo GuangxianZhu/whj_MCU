@@ -68,7 +68,8 @@ BTN0、BTN1 是 M55M1 板上丝印写着 BTN0、BTN1 的两个小按键（RESET 
 | ③ | `motors in table: 0` | 固件里没有姿势表。做 B2（把表编进固件），或运行 `download --from-file` |
 | ④ | `... does not answer` | 那块板的 12 V 没开或线松了。`python hub_test.py scan` 看那块板的 3 个 ID 在不在 |
 | ④ | `... is in control mode ...` | 用 orca_core 连一次这只手（它会把控制模式设好），再回到 ③ |
-| ④ | `... whole turns away ...` 或 `OUT OF RANGE` | 把这一行原样发给 Claude |
+| ④ | `OUT OF RANGE`，原因是 `outside its calibrated range ... no whole number of turns fits` | 放松的手指顶在了标定尽头的外面（真手 12-15：拇指左右摆的关节）。用手把那根手指摆回中间，再跑一次 `check`。摆回中间还是这样，才是标定对不上，告诉 Claude |
+| ④ | `... whole turns away ...` | 把这一行原样发给 Claude |
 | ④ | `[WARN] ... hardware error` | 那个舵机过载保护了。12 V 断电，等 3 秒再上电，回到 ③ |
 | ⑤⑥⑦ | `nothing was moved` | 回到 ④ 再跑一次 `check`，它会写出是哪个电机挡住了 |
 | ⑤⑥⑦ | `busy: a move is already running` | 上一个动作还没做完，等它完再按 |
@@ -448,7 +449,7 @@ orca_core 的程序和按键不要同时用：要用按键时先把 orca_core �
 | `board N did not answer the control mode read (asked 3 times); nothing was moved`，或 `board N did not answer the position read ...` | 板 N 那一路的 M7C 或舵机没电 / 没接 / 少一个舵机。用第一阶段的 `hub_test.py scan` 看板 N 上是不是 3 个 ID 都在 |
 | `a servo did not answer the position read; nothing was moved`（不带板号） | M55 里还是 12-14 下午之前的旧固件。重新 `git pull`，换新的 `main.c` 再 Rebuild、Download |
 | `a servo is not in the control mode of the table; nothing was moved` | 下载以后有程序改过舵机的控制模式（比如跑过标定）。重新运行 `download <config.yaml>` |
-| `a motor is outside its calibrated range; nothing was moved` | 电机的位置和标定对不上。先运行 `python m55_poses.py check` 看是哪个电机、差多少。常见原因：腱绳脱了、电机被拆装过、标定是别的手的。用 orca_core 检查，必要时重新标定，再 `download <config.yaml>` |
+| `a motor is outside its calibrated range; nothing was moved` | 先运行 `python m55_poses.py check` 看是哪个电机。最常见：放松时那根手指顶在了尽头外面，用手摆回中间再试。摆回中间还不行，才是电机的位置和标定对不上，原因有：腱绳脱了、电机被拆装过、标定是别的手的。用 orca_core 检查，必要时重新标定，再 `download <config.yaml>` |
 | `download refused: bad command` | 电脑端脚本和 M55 固件不是同一版。两边都更新到仓库最新 |
 | 按键没反应，命令行的 `button 0` 正常 | 按键的引脚和板子不一致，告诉我 |
 | 姿势方向不对或幅度不对 | 运行 `python m55_poses.py check`，把打印的表发给我 |

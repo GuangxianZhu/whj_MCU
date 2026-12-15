@@ -380,8 +380,9 @@ def check_hand(link: HubLink, table: dict) -> bool:
             result = "OUT OF RANGE"
             if turns is None:
                 problems.append(f"{where} reads {position}: outside its calibrated range {low} .. {high}, "
-                                f"and no whole number of turns fits. The finger was moved past its "
-                                f"calibrated end, or the calibration is old: calibrate this hand again.")
+                                f"and no whole number of turns fits. Most often the limp finger rests "
+                                f"past its calibrated end: move it back to the middle by hand and run "
+                                f"check again. Only if it stays: the calibration no longer fits this joint.")
             else:
                 problems.append(f"{where} reads {position}: that is {abs(turns)} whole turns away from its "
                                 f"calibrated range {low} .. {high}. One turn is corrected (as orca_core "
