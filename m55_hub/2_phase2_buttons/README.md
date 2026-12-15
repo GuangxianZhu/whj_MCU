@@ -409,13 +409,20 @@ Keil 里：Project → Rebuild all target files（要 0 Error），再 Flash →
 
 **硬件**：和 B 相同（整只手、舵机 12 V、M55 用 USB 接电脑）。
 
-固件不用改，只有姿势表要重做。只对重新标定过的手指作废，所以只标定动过的那根手指。
+固件不用改，只有姿势表要重做。
+
+标定哪些手指：
+
+| 做了什么 | 标定 |
+|---|---|
+| 跑过 tension（`tension.py`） | 整只手：`python scripts/calibrate.py <config.yaml>`，不加 `--fingers`。tension 会把所有手指的线都重新收紧，每根手指的松紧都可能变（真手 12-15：只标定了拇指，之后中指 pip 走不到位） |
+| 没跑 tension，只动了一根手指的线 | 只标定那根手指：加 `--fingers 手指名` |
 
 | 步 | 做什么 | 命令或操作 |
 |---|---|---|
 | 1 | 备份 | 把 `config.yaml` 旁边的 `calibration.yaml`、`pc\m55_poses_saved.json`、Keil 工程里的 `pose_table.h` 复制到一个新文件夹 |
 | 2 | 拉线 | orca_core 的 `scripts/tension.py`，和平时一样 |
-| 3 | 只标定动过的手指 | `python scripts/calibrate.py <config.yaml> --fingers index`（`thumb` / `index` / `middle` / `ring` / `pinky`；没写到的手指保留原来的标定） |
+| 3 | 标定 | 跑过 tension：`python scripts/calibrate.py <config.yaml>`（整只手）。只动了一根手指：后面加 `--fingers index`（`thumb` / `index` / `middle` / `ring` / `pinky`；没写到的手指保留原来的标定） |
 | 4 | 重新算表，发进 M55 | `python m55_poses.py download <config.yaml> --mirror --trim 7:-10`（开关用这只手现在的） |
 | 5 | 确认方向 | `python m55_poses.py torque-off`，手摆成张开，`python m55_poses.py check --mirror --trim 7:-10`，要显示最像 `open`；再 `play open --ms 3000`、`play grasp --ms 3000` |
 | 6 | 固定进固件 | `python m55_poses.py make-header --mirror --trim 7:-10` → 复制 `pose_table.h` → Rebuild → Download → 不运行 download，`status` 要是 `motors in table: 15` |
@@ -442,7 +449,9 @@ tension 运行时：先 `Winding tendons taut...`（电机把线收紧），再 
 | 5、4、3 | 无名指 | `--fingers ring` |
 | 14、15、16 | 小指 | `--fingers pinky` |
 
-例（12-15）：12、13 号的线松了 → 拉线后 `python scripts/calibrate.py <config.yaml> --fingers thumb`。10 号（拇指根部）没接，orca_core 自己跳过。
+10 号（拇指根部）和 1 号（手腕）没接，orca_core 自己跳过。
+
+某个关节走到一半停住、用手帮它到位以后又能保持：电机的力有上限（表里的 `current`），路上的阻力超过了它。先重新标定那根手指；标定后还是这样，就是那根线太紧或卡住，要在机械上调。
 
 规则：
 
