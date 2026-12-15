@@ -420,6 +420,18 @@ Keil 里：Project → Rebuild all target files（要 0 Error），再 Flash →
 | 5 | 确认方向 | `python m55_poses.py torque-off`，手摆成张开，`python m55_poses.py check --mirror --trim 7:-10`，要显示最像 `open`；再 `play open --ms 3000`、`play grasp --ms 3000` |
 | 6 | 固定进固件 | `python m55_poses.py make-header --mirror --trim 7:-10` → 复制 `pose_table.h` → Rebuild → Download → 不运行 download，`status` 要是 `motors in table: 15` |
 
+第 2 步（tension）和第 3 步（标定）用什么：
+
+| | 用什么 |
+|---|---|
+| **硬件** | 和平时一样，不用改接线：整只手、5 块 M7C、舵机 12 V 开着、M55 用 USB 接电脑 |
+| M55 里的固件 | 就用现在这份第二阶段的固件，不用换。它空闲时把电脑的指令原样转给舵机 |
+| **软件** | 第一阶段 F 步装好的那套 orca_core（`hardware` 里有 `m55hub.py`，`buses.yaml` 是 5 行 `m55:N@auto`）。在 orca_core 的环境里运行 `python scripts/tension.py <config.yaml>`，然后 `python scripts/calibrate.py <config.yaml> --fingers ...` |
+| 不要同时开的 | `m55_poses.py`、`hub_test.py`、串口助手：COM 口只能一个程序用 |
+| 不要碰的 | tension 和标定进行中不要按板上的 BTN0、BTN1（按了 M55 会自己发动作，电脑的指令这段时间被丢掉） |
+
+tension 运行时：先 `Winding tendons taut...`（电机把线收紧），再 `Holding motors for manual tensioning`（电机带着力保持住，这时用手调线），调完按 **Ctrl+C**，电机放松。整只手的电机都会带力，手指别夹在里面。
+
 第 3 步写哪根手指，看松的是几号电机的线：
 
 | 电机号 | 手指 | 第 3 步写 |
