@@ -67,6 +67,30 @@ class WebSimTest(unittest.TestCase):
             self.send(btn)
             self.assertEqual(self.finish()["pose"], pose)
 
+    def test_single_axis_goes_through_commands_and_registers(self):
+        start = self.send("jog-8-3000", 1000)
+        tx = [e for e in start["events"] if e["ch"] == 240 and e["dir"] == "tx"]
+        self.assertEqual([e["hex"].split()[7] for e in tx], ["A1", "A2"])
+        self.assertEqual(tx[0]["ids"][1], 8)
+        self.assertEqual(self.positions(start), [2048]*15)
+        step = self.send("tick", 110)
+        axis = step["boards"][0]["motors"][1]
+        self.assertEqual((axis["goal"], axis["pos"]), (2067, 2067))
+        self.assertEqual(self.positions(self.send("state")), self.positions(step))
+        self.assertEqual(self.positions(self.finish()), [2048, 3000]+[2048]*13)
+        self.send("jog-8-2048", 500)
+        self.assertEqual(self.positions(self.finish()), [2048]*15)
+
+    def test_jog_refuses_missing_board_and_inactive_axes(self):
+        for cmd in ["jog-1-3000", "jog-10-3000", "jog-8-4000"]:
+            with self.assertRaises(ValueError):
+                self.demo.dispatch(cmd)
+        self.send("disconnect")
+        self.send("jog-12-3000")
+        failed = self.finish()
+        self.assertEqual(failed["error"], 0x13)
+        self.assertEqual(self.positions(failed), [2048]*15)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lesson.css">
+  <link rel="stylesheet" href="drives.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -33,7 +34,36 @@
       <span class="divider"></span>
       <button class="icon" data-view="home" title="恢复初始视角" aria-label="恢复初始视角"><svg><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
     </div>
-    <div class="hint"><svg><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></svg>拖动旋转 &nbsp;·&nbsp; 滚轮缩放</div>
+    <div class="hint"><svg><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></svg>拖动旋转 · 点击线轮</div>
+    <div class="drive-panel">
+      <div class="modes">
+        <button data-mode="solid">外观</button><button data-mode="xray" aria-pressed="true">透视</button>
+        <button data-mode="cut">剖切</button><button data-mode="explode">爆炸图</button>
+      </div>
+      <label id="section-control"><span>外壳透明度</span><input type="range" min="0" max="100" value="87" id="section-slider"></label>
+      <label id="isolate"><input type="checkbox" id="solo">只显示选中电机的牵引线</label>
+      <div class="encoder">
+        <select id="motor" aria-label="选择要查看的虚拟电机"></select>
+        <div class="readback"><span>目标 116 <b id="goal">—</b></span><span>位置 132 <b id="actual">—</b></span></div>
+        <div class="drive-graphic">
+          <svg viewBox="0 0 186 90" role="img" aria-label="线轮正视图及两根牵引线的相对位移">
+            <path d="M63 2V53A30 30 0 0 0 123 53V2" stroke="#dbe0e7" stroke-width="6"/>
+            <path d="M63 2V53" id="lineA" stroke="#f35315" stroke-dasharray="10 4" stroke-width="5"/>
+            <path d="M123 2V53" id="lineB" stroke="#008eaa" stroke-dasharray="10 4" stroke-width="5"/>
+            <circle cx="93" cy="53" r="30" fill="#252e3a" stroke="#929ead" stroke-width="2"/>
+            <circle cx="93" cy="53" r="25" stroke="#8896a3" stroke-width="3" stroke-dasharray="1 4.24"/>
+            <g id="wheel"><path d="M93 29v15" stroke="#ff692b" stroke-width="5"/>
+              <circle cx="93" cy="53" r="10" fill="#9eacba" stroke="#111924"/>
+              <path d="M88 53h10" stroke="#263341" stroke-width="3"/>
+            </g>
+          </svg>
+          <span id="ropeA">A</span><span id="ropeB">B</span>
+          <b id="degrees">0.0°</b>
+        </div>
+        <div class="drive-stat"><span id="drive-state">虚拟电机</span><span id="travel">0.00 mm</span></div>
+        <button id="jog" disabled>单轴试转</button>
+      </div>
+    </div>
   </section>
   <aside>
     <section class="actions">
@@ -113,6 +143,9 @@
     <p>这里运行的是独立的第二阶段 SimHub，已加载演示姿势表。仅操作虚拟舵机，不连接串口或真手。</p>
     <p>点击姿势切换动作，自动演示会循环播放握拳、张开、捏取、张开。释放力矩会立即停止运动，下一次动作会重新开启力矩。</p>
     <p>拖动旋转，滚轮或双指缩放。模型来自 <a href="https://github.com/orcahand/orcahand_description/tree/78580a550c30cf03e3d984380227eeeca4d06b26/v2" target="_blank" rel="noopener">ORCA 官方 v2 左手</a>。零位含前臂高约 333 mm，掌部组件宽约 92 mm。表中是 15 个虚拟舵机的原值，角度映射仅供演示。B5 未启用，腕和拇指 CMC 固定。</p>
+    <p>点线轮或选择电机，再点「单轴试转」。先用 A1 写入姿势 04，再由 A2 播放。116 是逐步写入的目标，132 是模拟器的当前位置。原模拟器在力矩开启时立即跟随，两个数通常相同。</p>
+    <p>以 2048 为零位，每转 4096 计数。按半径 9.24 mm 估算线长变化，橙色 A、蓝色 B 反向收放。线上的白标随位置移动。失联时保留最后的几何形状。电机外形与指内导线为示意，未模拟拉力、松弛及打滑。</p>
+    <p>剖切滑块移动外壳切面。爆炸图滑块拉开外壳、电机组、输出轴和线轮，连线随零件展开。此时线长读数仍按收卷量计算。</p>
     <p>在「指令教学」选择首帧暂停，再点动作。可逐步看收发、逐帧查寄存器，点单个字节看 8N1 位序。切回舵机位置会继续播放。动作时长影响下一条 PLAY，板上按键固定 1 s。</p>
     <p>展开调试可模拟板上按键，重复按同一键会张开。让 B3 断电后再发动作，观察读板失败。恢复供电后重新发动作即可。</p>
     <p><a href="https://github.com/GuangxianZhu/whj_MCU/tree/main/m55_hub/0_virtual" target="_blank" rel="noopener">M55M1 模拟器源码与许可说明</a></p>

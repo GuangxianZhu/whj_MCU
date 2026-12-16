@@ -1,6 +1,6 @@
 # whj_MCU
 
-**[打开 ORCA v2 左手 3D 在线演示](https://guangxianzhu.github.io/whj_MCU/)** · 无需硬件。点「自动演示」看动作，或选「指令教学 → 握拳 → 下一步」逐帧查看 M55M1、M7C 和舵机之间的通信。Windows 本地版双击 [Start-Hand-Demo.bat](Start-Hand-Demo.bat)。[使用说明和模型来源](m55_hub/0_virtual/README.md)
+**[打开 ORCA v2 左手 3D 在线演示](https://guangxianzhu.github.io/whj_MCU/)** · 无需硬件。用「透视 / 剖切 / 爆炸图」查看线轮和牵引线，点「单轴试转」跟踪一个虚拟电机，或选「指令教学 → 握拳 → 下一步」逐帧查看 M55M1、M7C 和舵机之间的通信。Windows 本地版双击 [Start-Hand-Demo.bat](Start-Hand-Demo.bat)。[使用说明和模型来源](m55_hub/0_virtual/README.md)
 
 KM1M7C 通过 TXB0104 和 74LVC2G241 控制 XL330 舵机的通信实验。
 

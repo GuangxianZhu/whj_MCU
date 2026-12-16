@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeDrives} from './drives.js';
 
 // Model coordinates are mm. Only the root is scaled to frame the viewport.
 // B5 is disabled. The wrist and thumb CMC stay at MJCF reference angles.
@@ -21,9 +22,10 @@ function transform(object, {pos,quat}) {
 }
 
 export async function makeHand() {
-  const [model,buffer]=await Promise.all([
+  const [model,buffer,config]=await Promise.all([
     fetch('./model/left.json').then(r=>r.json()),
-    fetch('./model/left.bin').then(r=>r.arrayBuffer())
+    fetch('./model/left.bin').then(r=>r.arrayBuffer()),
+    fetch('./model/drives.json').then(r=>r.json())
   ]);
   const geometry={};
   for(const [name,m] of Object.entries(model.meshes)) {
@@ -39,7 +41,7 @@ export async function makeHand() {
     skin:new T.MeshStandardMaterial({color:0x464d57,roughness:.55}),
     logo:new T.MeshStandardMaterial({color:0xff641c,roughness:.4})
   };
-  const joints={},parts=[];
+  const joints={},parts=[],shells=[];
   function build(node) {
     const base=new T.Group();
     transform(base,node);
@@ -71,6 +73,10 @@ export async function makeHand() {
         mesh.scale.z=-1;
         mesh.position.z+=min.z+max.z;
       }
+      if(['forearm','tower','carpals'].includes(node.name)) {
+        mesh.material=mesh.material.clone();
+        shells.push({mesh,name:node.name,home:mesh.position.clone()});
+      }
       body.add(mesh);
     }
     for(const child of node.children) body.add(build(child));
@@ -80,7 +86,9 @@ export async function makeHand() {
   root.scale.setScalar(.60);
   root.rotation.y=Math.PI;
   root.position.set(6,-57.6,0);
-  function update(values) {
+  const drives=makeDrives(root,joints,config);
+  const plane=new T.Plane(new T.Vector3(0,0,-1),0);
+  function update(values,readings,selected,mode,amount,solo) {
     values.forEach((finger,ch)=>finger.forEach((v,i)=>{
       const suffix=['abd','mcp',ch===4?'dip':'pip'][i];
       const {joint,axis,limits}=joints[channels[ch]+'_'+suffix];
@@ -89,6 +97,27 @@ export async function makeHand() {
         : T.MathUtils.lerp(touch,end,(v-contact)/(1-contact));
       joint.quaternion.setFromAxisAngle(axis,T.MathUtils.clamp(T.MathUtils.degToRad(angle),...limits));
     }));
+    const explode=mode==='explode'?amount:0;
+    const side=selected>=10?-1:1;
+    plane.normal.z=side;
+    plane.constant=30-60*amount;
+    for(const {mesh,name,home} of shells) {
+      const mat=mesh.material;
+      const ghost=mode==='xray'||(mode==='explode'&&name==='carpals');
+      mesh.position.copy(home);
+      if(name==='forearm') mesh.position.x-=explode*158;
+      if(name==='tower') {
+        // Displace in the root frame, independent of the MJCF tower axes.
+        mesh.position.add(new T.Vector3(explode*145,0,0).applyQuaternion(mesh.parent.quaternion.clone().invert()));
+      }
+      mat.transparent=ghost;
+      mat.opacity=ghost?(mode==='xray'?amount:.3):1;
+      mat.depthWrite=!ghost;
+      mat.clippingPlanes=mode==='cut'?[plane]:null;
+      mat.clipShadows=mode==='cut';
+      mesh.castShadow=!ghost;
+    }
+    drives.update(readings,selected,explode,mode,solo);
   }
-  return {root,parts,update};
+  return {root,parts,update,drives,radius:config.radius};
 }

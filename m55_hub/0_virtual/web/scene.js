@@ -3,12 +3,13 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { makeHand } from './hand.js';
 
-export async function createViewer(canvas) {
+export async function createViewer(canvas,onMotor) {
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=.95;
   renderer.shadowMap.enabled=true;
+  renderer.localClippingEnabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene();
   const camera=new T.OrthographicCamera(-150,150,150,-150,.1,1600);
@@ -61,19 +62,28 @@ export async function createViewer(canvas) {
   floor.position.y=-93;
   scene.add(floor);
 
-  let dirty=true, transition=null;
-  const current=Array.from({length:5},()=>[0,0,0]);
-  let target=current, selected=null;
-  hand.update(current);
+  let dirty=true, transition=null, reveal=null;
+  let current=Array.from({length:5},()=>[0,0,0]);
+  let selected=null, motor=12, mode='xray', amount=.13, solo=false;
+  let readings=new Map();
+  const paint=()=>{
+    hand.update(current,readings,motor,mode,amount,solo);
+    dirty=true;
+  };
+  paint();
   let aspect=1, shortView=false;
   function frame() {
     // Follow the silhouette as all four fingers curl. A pinch keeps the
     // middle finger extended, so it needs the full vertical frame.
     const closure=Math.min(...current.slice(0,4).map(f=>f[1]));
-    const half=Math.max((shortView ? 141 : 129)-12*closure,85/aspect);
+    const exploded=mode==='explode';
+    const reserve=exploded&&window.innerWidth>950?Math.min(240,canvas.clientWidth*.32):0;
+    const visible=1-reserve/canvas.clientWidth;
+    const half=Math.max((shortView ? 141 : 129)-12*closure,(exploded?135:85)/(aspect*visible));
+    const offset=half*aspect*(1-visible);
     const shift=-15*closure;
     camera.top=half+shift; camera.bottom=-half+shift;
-    camera.left=-half*aspect; camera.right=half*aspect;
+    camera.left=-half*aspect-offset; camera.right=half*aspect-offset;
     camera.updateProjectionMatrix();
   }
   function resize() {
@@ -89,7 +99,8 @@ export async function createViewer(canvas) {
   resize();
 
   function view(which, instant=false) {
-    const [az,el]={home:[34,11],front:[0,0],back:[180,0],side:[-90,0]}[which];
+    const azimuth=mode==='solid'?34:(mode==='explode'?-17:19)+(motor<10?180:0);
+    const [az,el]={home:[azimuth,9],front:[0,0],back:[180,0],side:[-90,0]}[which];
     const start=controls.getAzimuthalAngle();
     let delta=T.MathUtils.degToRad(az)-start;
     if(Math.abs(delta)>Math.PI) delta-=Math.sign(delta)*Math.PI*2;
@@ -113,14 +124,54 @@ export async function createViewer(canvas) {
     dirty=true;
   }
   function update(boards) {
-    // The order on each board follows dxl_sim.SIX_BOARDS (ABD, MCP, PIP/DIP).
-    target=boards.map(board=>board.motors.map(m=>T.MathUtils.clamp((m.pos-2048)/952,0,1)));
+    // No animation clock or easing on the encoders. Stopped motors must
+    // remain at the exact step that was last written through SimHub.
+    const motors=boards.flatMap(b=>b.motors.map(m=>({...m,online:b.online})));
+    if(motors.every(m=>{
+      const prev=readings.get(m.id);
+      return prev?.pos===m.pos&&prev.torque===m.torque&&prev.online===m.online;
+    })) return;
+    readings=new Map(motors.map(m=>[m.id,m]));
+    current=boards.map(board=>board.motors.map(m=>T.MathUtils.clamp((m.pos-2048)/952,0,1)));
+    paint();
+    frame();
   }
+  function display(nextMode,nextAmount,id,onlyPair,orient=true) {
+    const reset=mode!==nextMode||(motor<10)!==(id<10);
+    const animate=mode!==nextMode&&['explode','cut'].includes(nextMode)&&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    reveal=animate?{at:performance.now(),end:nextAmount}:null;
+    mode=nextMode; amount=nextAmount; motor=id; solo=onlyPair;
+    if(reveal) amount=0;
+    paint();
+    frame();
+    if(reset&&orient) view('home');
+  }
+  const ray=new T.Raycaster();
+  let down;
+  canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+  canvas.addEventListener('pointerup',e=>{
+    if(!down||mode==='solid'||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4) return;
+    const r=canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera);
+    for(const hit of ray.intersectObject(hand.drives.group)) {
+      const id=hit.object.parent.userData.drive??hit.object.parent.parent?.userData.drive;
+      if(id&&id!==10) {onMotor(id);break;}
+    }
+  });
   view('home',true);
   controls.addEventListener('change',()=>{dirty=true;});
   controls.addEventListener('start',()=>{transition=null;});
   function draw(now) {
     requestAnimationFrame(draw);
+    // Only the disassembly distance or cutting plane is time-animated.
+    // The output shafts and tendon travel remain register driven.
+    if(reveal) {
+      const t=T.MathUtils.smootherstep(now-reveal.at,0,700);
+      amount=t*reveal.end;
+      paint();
+      if(t===1) reveal=null;
+    }
     if(transition) {
       const a=transition;
       const t=a.instant?1:T.MathUtils.smootherstep(now-a.at,0,420);
@@ -132,21 +183,10 @@ export async function createViewer(canvas) {
       if(t===1) transition=null;
       dirty=true;
     }
-    let moving=false;
-    current.forEach((finger,i)=>finger.forEach((v,j)=>{
-      const diff=target[i][j]-v;
-      if(!diff) return;
-      finger[j]=Math.abs(diff)<.001?target[i][j]:v+.52*diff;
-      moving=true;
-    }));
-    if(moving) {
-      hand.update(current);
-      frame();
-    }
-    floor.visible=camera.position.y>controls.target.y+1;
-    if(dirty||moving) renderer.render(scene,camera);
+    floor.visible=mode!=='explode'&&camera.position.y>controls.target.y+1;
+    if(dirty) renderer.render(scene,camera);
     dirty=false;
   }
   requestAnimationFrame(draw);
-  return {view,update,highlight};
+  return {view,update,highlight,display,radius:hand.radius};
 }

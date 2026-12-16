@@ -2,7 +2,8 @@ const $=selector=>document.querySelector(selector);
 const uart=[1,7,3,4,5];
 const opNames={0x82:'Sync Read',0x83:'Sync Write',0x55:'Status',0xa2:'PLAY',0xa3:'STOP',0xa4:'力矩关',0xa5:'BUTTON'};
 const regs={11:'控制模式',132:'当前位置',102:'目标电流',116:'目标位置',64:'力矩开关'};
-const poses=['张开','握拳','捏取','中立'];
+opNames[0xa1]='SET_POSE';
+const poses=['张开','握拳','捏取','中立','单轴'];
 const list=$('#packets');
 let frames=[], following=true;
 const little=bytes=>bytes.reduceRight((n,b)=>n*256+b,0);
@@ -51,6 +52,11 @@ function decode(event) {
       info=`ID ${data[4]} 返回${register} ${value}，错误码 ${p[0]}。`;
       label(9,p.length-1,register+'原值 '+value);
     }
+  } else if(op===0xa1) {
+    info='写入临时姿势 04，保留另外 14 个电机的位置。随后由 PLAY 执行。';
+    label(8,1,'临时姿势编号 '+p[0]);
+    label(9,1,'舵机数量 '+p[1]);
+    event.ids.forEach((id,i)=>label(10+4*i,4,'ID '+id+' · 目标 '+little(p.slice(2+4*i,6+4*i))));
   } else if(op===0xa2) {
     const duration=little(p.slice(1));
     info=`播放「${poses[p[0]]}」· ${duration} ms ÷ 20 ms = ${duration/20} 个插值步。`;

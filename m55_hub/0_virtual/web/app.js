@@ -9,11 +9,85 @@ let viewer, latest, selected=null, online=false, pending=false, timer;
 let sequence=-1, paused=false, previous=0, fraction=0;
 let queued=null;
 const teaching=()=>!$('#lesson').hidden;
+let mode='xray', motor=12;
+const settings={solid:0,xray:87,cut:52,explode:83};
+const modes={xray:'外壳透明度',cut:'剖切深度',explode:'拆解距离'};
+const motorSelect=$('#motor');
+const findMotor=()=>latest?.boards.find(b=>b.motors.some(m=>m.id===motor));
+
+function display(orient=true) {
+  const amount=settings[mode]/100;
+  viewer?.display(mode,mode==='xray'?1-amount:amount,motor,$('#solo').checked,orient);
+}
+function setMode(next) {
+  mode=next;
+  for(const b of $$('[data-mode]')) b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  $('#section-control').hidden=mode==='solid';
+  $('#isolate').hidden=mode==='solid';
+  $('#section-control span').textContent=modes[mode]||'';
+  $('#section-slider').value=settings[mode];
+  display();
+}
+for(const b of $$('[data-mode]')) b.onclick=()=>setMode(b.dataset.mode);
+$('#solo').onchange=()=>display(false);
+$('#section-slider').oninput=e=>{
+  settings[mode]=Number(e.target.value);
+  display(false);
+};
+function track(id,orient=true) {
+  motor=id;
+  motorSelect.value=id;
+  selected=findMotor()?.channel??null;
+  if(mode==='solid') setMode('xray');
+  display(orient);
+  viewer?.highlight(selected);
+  renderDetail();
+  encoder();
+}
+motorSelect.onchange=()=>track(Number(motorSelect.value));
+function encoder() {
+  if(!latest) return;
+  if(!motorSelect.length) {
+    for(const [i,board] of latest.boards.entries()) board.motors.forEach((m,j)=>{
+      motorSelect.add(new Option(`ID ${m.id} · ${names[i]}${['侧摆','近端','远端'][j]}`,m.id));
+    });
+    motorSelect.value=motor;
+  }
+  const board=findMotor(),m=board.motors.find(m=>m.id===motor);
+  const angle=(m.pos-2048)*360/4096;
+  const mm=viewer?angle*Math.PI/180*viewer.radius:0;
+  $('#goal').textContent=board.online?m.goal:'—';
+  $('#actual').textContent=board.online?m.pos:'—';
+  $('#wheel').setAttribute('transform',`rotate(${-angle} 93 53)`);
+  $('#degrees').textContent=board.online?angle.toFixed(1)+'°':'—';
+  $('#travel').textContent=viewer&&board.online?mm.toFixed(2)+' mm':'—';
+  $('#lineA').setAttribute('stroke-dashoffset',-angle*Math.PI/6);
+  $('#lineB').setAttribute('stroke-dashoffset',angle*Math.PI/6);
+  const previous=encoder.last;
+  const delta=previous?.id===motor?m.pos-previous.pos:0;
+  encoder.last=m;
+  const moving=board.online&&m.torque&&!paused&&latest.state===3;
+  if(!moving||delta||previous?.id!==motor) {
+    $('#ropeA').textContent=moving&&delta?(delta>0?'A 收':'A 放'):'A';
+    $('#ropeB').textContent=moving&&delta?(delta>0?'B 放':'B 收'):'B';
+  }
+  $('#drive-state').textContent=!board.online?'板卡离线':!m.torque?'力矩关闭':paused?'暂停':
+    $('#ropeA').textContent.length>1?'线轮转动':'力矩保持';
+  $('#drive-state').dataset.live=board.online&&m.torque;
+  $('#jog').textContent=m.pos===3000?'单轴回位':'单轴试转';
+}
+$('#jog').onclick=()=>{
+  const m=findMotor().motors.find(m=>m.id===motor);
+  if(mode==='solid') setMode('xray');
+  request(`jog-${motor}-${m.pos===3000?2048:3000}`);
+};
 
 for (const svg of $$('svg:not([viewBox])')) svg.setAttribute('viewBox','0 0 24 24');
 import('./scene.js').then(async ({createViewer})=>{
-  viewer=await createViewer($('#hand'));
+  viewer=await createViewer($('#hand'),id=>track(id,false));
   if(latest) viewer.update(latest.boards);
+  display();
+  encoder();
   viewer.highlight(selected);
 }).catch(error=>{
   console.error(error);
@@ -25,10 +99,14 @@ const rows=names.map((name,i)=>{
   const row=document.createElement('button');
   row.className='row';
   row.innerHTML=`<span><i></i>B${i}</span><span>${name}</span><output></output><output></output><output></output>`;
-  row.onclick=()=>{
-    selected=selected===i?null:i;
-    viewer?.highlight(selected);
-    renderDetail();
+  row.onclick=e=>{
+    if(!latest) return;
+    const index=[...row.querySelectorAll('output')].indexOf(e.target);
+    if(index===-1&&selected===i) {
+      selected=null;
+      viewer?.highlight(null);
+      renderDetail();
+    } else track(latest.boards[i].motors[index===-1?1:index].id);
   };
   $('#boards').append(row);
   return row;
@@ -36,15 +114,17 @@ const rows=names.map((name,i)=>{
 
 function renderDetail() {
   rows.forEach((row,i)=>row.setAttribute('aria-pressed',selected===i));
+  rows.forEach((row,i)=>row.querySelectorAll('output').forEach((o,k)=>
+    o.classList.toggle('tracked',latest?.boards[i].motors[k].id===motor)));
   const board=latest?.boards[selected];
   $('#detail').textContent=board?
     `${names[selected]} · 舵机 ID　${board.motors.map(m=>m.id).join('　/　')}${board.online?'':'　离线'}`:
-    '选择通道可高亮手指并查看舵机 ID';
+    '点位置数值跟踪对应电机，点通道高亮手指';
 }
 
 function controls() {
   const busy=!!latest?.state;
-  for(const btn of $$('[data-action], #fault')) btn.disabled=!online||busy||pending||sequence>=0;
+  for(const btn of $$('[data-action], #fault, #jog')) btn.disabled=!online||busy||pending||sequence>=0;
   $('#off').disabled=!online||pending;
   $('#auto').disabled=!online||pending||(busy&&sequence<0);
   $('#pause').disabled=!busy;
@@ -72,7 +152,7 @@ function render(state) {
   const torque=motors.filter(m=>m.torque).length;
   const pose=state.state?state.target:(state.pose||(
     motors.every(m=>m.pos===2048)?'open':null));
-  $('#pose').textContent=labels[pose]||'已停止';
+  $('#pose').textContent=pose==='jog'?'单轴':labels[pose]||'已停止';
   $('#motion').textContent=error?'动作失败':paused&&state.state?'已暂停':['待机','等待总线','读取中','运动中'][state.state];
   $('#torque').textContent=torque===0?'力矩关闭':torque===motors.length?'力矩开启':'部分开启';
   $('#torque').classList.toggle('on',!!torque);
@@ -97,6 +177,7 @@ function render(state) {
     else show('动作未执行，模拟器错误码 '+(state.rejected||error));
   } else show();
   viewer?.update(boards);
+  encoder();
   renderDetail();
   controls();
 }
@@ -129,8 +210,8 @@ async function request(action,value=0) {
   clearTimeout(timer);
   if(inFlight) { queued=[action,value]; return; }
   inFlight=true;
-  const move=action in labels||action==='btn0'||action==='btn1';
-  if(action in labels) value=Number($('#duration').value);
+  const move=action in labels||action==='btn0'||action==='btn1'||action.startsWith('jog-');
+  if(action in labels||action.startsWith('jog-')) value=Number($('#duration').value);
   if(move) {
     fraction=0;
     paused=teaching()&&$('#breakpoint').checked&&sequence<0;
