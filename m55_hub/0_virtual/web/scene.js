@@ -2,6 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { makeHand } from './hand.js';
+import { makeRig } from './rig.js';
 
 export async function createViewer(canvas,onMotor) {
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
@@ -37,6 +38,18 @@ export async function createViewer(canvas,onMotor) {
   scene.add(rim);
   const hand=await makeHand();
   scene.add(hand.root);
+  const rig=makeRig(document.querySelector('#oled'));
+  rig.root.visible=false;
+  scene.add(rig.root);
+  let wide=false, rigView='wide', screenTap;
+  // x,y,z focus (mm), azimuth, elevation, half-height, half-width.
+  const views={
+    wide:[-8,111,0,3,32,249,403],
+    pc:[-225,86,-17,6,21,155,193],
+    display:[-157,45,149,0,31,45,61],
+    hub:[44,0,0,1,69,193,159],
+    hand:[268,154,-44,25,10,210,121]
+  };
 
   // Soft contact shadow and a fine turntable scale on the horizontal plane.
   const surface=document.createElement('canvas');
@@ -67,12 +80,21 @@ export async function createViewer(canvas,onMotor) {
   let selected=null, motor=12, mode='xray', amount=.13, solo=false;
   let readings=new Map();
   const paint=()=>{
-    hand.update(current,readings,motor,mode,amount,solo);
+    const systemMode=document.querySelector('#see-through input').checked?'xray':'solid';
+    hand.update(current,readings,motor,wide?systemMode:mode,wide ? .16 : amount,solo);
     dirty=true;
   };
   paint();
   let aspect=1, shortView=false;
   function frame() {
+    if(wide) {
+      const preset=views[rigView];
+      const half=Math.max(preset[5],preset[6]/aspect);
+      camera.top=half;camera.bottom=-half;
+      camera.left=-half*aspect;camera.right=half*aspect;
+      camera.updateProjectionMatrix();
+      return;
+    }
     // Follow the silhouette as all four fingers curl. A pinch keeps the
     // middle finger extended, so it needs the full vertical frame.
     const closure=Math.min(...current.slice(0,4).map(f=>f[1]));
@@ -99,6 +121,7 @@ export async function createViewer(canvas,onMotor) {
   resize();
 
   function view(which, instant=false) {
+    if(wide) return;
     const azimuth=mode==='solid'?34:(mode==='explode'?-17:19)+(motor<10?180:0);
     const [az,el]={home:[azimuth,9],front:[0,0],back:[180,0],side:[-90,0]}[which];
     const start=controls.getAzimuthalAngle();
@@ -106,6 +129,37 @@ export async function createViewer(canvas,onMotor) {
     if(Math.abs(delta)>Math.PI) delta-=Math.sign(delta)*Math.PI*2;
     transition={start,delta,from:controls.getPolarAngle(),to:T.MathUtils.degToRad(90-el),
                 at:performance.now(),zoom:camera.zoom,instant};
+    dirty=true;
+  }
+  function rigCamera(which) {
+    rigView=which;
+    document.querySelector('#pc-stage').dataset.view=which;
+    transition=reveal=null;
+    const [x,y,z,az,el]=views[which];
+    controls.target.set(x,y,z);
+    camera.position.setFromSphericalCoords(910,T.MathUtils.degToRad(90-el),T.MathUtils.degToRad(az))
+      .add(controls.target);
+    camera.zoom=1;
+    controls.update();
+    frame();
+    dirty=true;
+  }
+  function system(enabled,tap) {
+    wide=enabled;
+    screenTap=tap;
+    rig.root.visible=enabled;
+    (wide?rig.mount:scene).add(hand.root);
+    key.position.set(...(wide?[-350,670,400]:[-140,220,170]));
+    const s=wide?495:140;
+    Object.assign(key.shadow.camera,{left:-s,right:s,bottom:-s,top:s,far:wide?1550:600});
+    key.shadow.camera.updateProjectionMatrix();
+    resize();
+    if(wide) rigCamera('wide');
+    else view('home',true);
+    paint();
+  }
+  function rigState(state,command) {
+    rig.update(state,command);
     dirty=true;
   }
   function highlight(ch) {
@@ -151,9 +205,15 @@ export async function createViewer(canvas,onMotor) {
   let down;
   canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
   canvas.addEventListener('pointerup',e=>{
-    if(!down||mode==='solid'||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4) return;
+    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4) return;
     const r=canvas.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),camera);
+    if(wide){
+      const hit=ray.intersectObject(rig.oled)[0];
+      if(hit)screenTap(hit.uv.x,1-hit.uv.y);
+      return;
+    }
+    if(mode==='solid')return;
     for(const hit of ray.intersectObject(hand.drives.group)) {
       const id=hit.object.parent.userData.drive??hit.object.parent.parent?.userData.drive;
       if(id&&id!==10) {onMotor(id);break;}
@@ -183,10 +243,11 @@ export async function createViewer(canvas,onMotor) {
       if(t===1) transition=null;
       dirty=true;
     }
-    floor.visible=mode!=='explode'&&camera.position.y>controls.target.y+1;
+    if(wide&&rig.animate(now))dirty=true;
+    floor.visible=!wide&&mode!=='explode'&&camera.position.y>controls.target.y+1;
     if(dirty) renderer.render(scene,camera);
     dirty=false;
   }
   requestAnimationFrame(draw);
-  return {view,update,highlight,display,radius:hand.radius};
+  return {view,update,highlight,display,radius:hand.radius,system,rigCamera,rigState,pulse:rig.pulse,paint};
 }

@@ -1,5 +1,6 @@
 import {dispatch} from './transport.js';
 import {record} from './lesson.js';
+import {createHost} from './host.js';
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 const names=['食指','中指','无名指','小指','拇指'];
@@ -8,7 +9,7 @@ const steps=['grasp','open','pinch','open'];
 let viewer, latest, selected=null, online=false, pending=false, timer;
 let sequence=-1, paused=false, previous=0, fraction=0;
 let queued=null;
-const teaching=()=>!$('#lesson').hidden;
+const teaching=()=>!host.active&&!$('#lesson').hidden;
 let mode='xray', motor=12;
 const settings={solid:0,xray:87,cut:52,explode:83};
 const modes={xray:'外壳透明度',cut:'剖切深度',explode:'拆解距离'};
@@ -89,8 +90,10 @@ import('./scene.js').then(async ({createViewer})=>{
   display();
   encoder();
   viewer.highlight(selected);
+  if(host.active)host.switchView(true);
 }).catch(error=>{
   console.error(error);
+  if(host.active)$('#pc-stage').append($('#fallback'));
   $('#fallback').hidden=false;
   $('#fallback').textContent='三维视图加载失败，请使用支持 WebGL 2 的浏览器。';
 });
@@ -124,6 +127,7 @@ function renderDetail() {
 
 function controls() {
   const busy=!!latest?.state;
+  host.lock(!online||pending||busy||sequence>=0);
   for(const btn of $$('[data-action], #fault, #jog')) btn.disabled=!online||busy||pending||sequence>=0;
   $('#off').disabled=!online||pending;
   $('#auto').disabled=!online||pending||(busy&&sequence<0);
@@ -224,8 +228,9 @@ async function request(action,value=0) {
     if(action!=='tick') previous=performance.now();
     if(!data.state) paused=false;
     pending=false;
-    record(data,move||action==='off'&&!latest?.state,action==='step'||(move&&paused));
+    if(!host.active)record(data,move||action==='off'&&!latest?.state,action==='step'||(move&&paused));
     render(data);
+    host.receive(data,action);
   } catch(error) {
     console.error(error);
     sequence=-1;
@@ -233,6 +238,7 @@ async function request(action,value=0) {
     $('#connection').className='';
     $('#connection').innerHTML='<i></i>连接中断';
     show('模拟器加载失败，请检查网络或本地启动窗口后刷新。');
+    $('#pc-log').textContent='模拟器连接失败，请刷新重试。';
     controls();
   } finally {
     inFlight=false;
@@ -284,4 +290,17 @@ $('#more').onclick=()=>{
 $('#help').onclick=()=>$('dialog').showModal();
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 if(!document.fullscreenEnabled) $('#full').remove();
+const host=createHost(request,()=>viewer);
+function navigate() {
+  const enabled=location.hash!=='#detail-view';
+  if(enabled) {
+    sequence=-1;
+    if(paused)pause(false);
+    else schedule();
+  }
+  host.switchView(enabled);
+  controls();
+}
+window.addEventListener('hashchange',navigate);
+navigate();
 request('state');

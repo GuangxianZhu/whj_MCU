@@ -31,6 +31,46 @@ class WebSimTest(unittest.TestCase):
     def positions(result):
         return [m["pos"] for b in result["boards"] for m in b["motors"]]
 
+    def test_pc_register_round_trip(self):
+        result = self.send("pc-read-0-8-132")
+        self.assertIn("= 2048", result["host"]["log"])
+        self.assertEqual([(e["pc"], e["ch"], e["dir"]) for e in self.frames],
+                         [(True, 0, "tx"), (False, 0, "tx"), (False, 0, "rx"), (True, 0, "rx")])
+        tx, forwarded, response, rx = [bytes.fromhex(e["hex"]) for e in self.frames]
+        self.assertEqual(tx, forwarded)
+        self.assertEqual(response, rx)
+        self.assertEqual(tx[7:-2], bytes([2, 132, 0, 4, 0]))
+        self.assertEqual(int.from_bytes(rx[9:-2], "little"), 2048)
+        self.assertTrue(all(crc_ok(packet) for packet in (tx, rx)))
+
+    def test_pc_scan_and_timeout(self):
+        for count in (15, 12):
+            scan = self.send("pc-scan")
+            replies = [e for e in scan["events"] if e["pc"] and e["dir"] == "rx" and e["ch"] < 5]
+            self.assertEqual(len(replies), count)
+            if count == 15:
+                self.send("disconnect")
+        failed = self.send("pc-read-3-15-132")
+        self.assertFalse(failed["host"]["ok"])
+        self.assertEqual([e["dir"] for e in failed["events"] if e["pc"]], ["tx"] * 3)
+        self.send("connect")
+        self.assertTrue(self.send("pc-read-3-15-132")["host"]["ok"])
+
+    def test_pc_download_motion_and_shared_registers(self):
+        packets = self.send("pc-download")["events"]
+        self.assertEqual([e["hex"].split()[7] for e in packets if e["dir"] == "tx"],
+                         ["A0", "A1", "A1", "A1", "A1", "01"])
+        self.send("pc-play-pinch", 500)
+        self.assertEqual(self.positions(self.send("state")), [2048] * 15)
+        result = self.finish()
+        self.assertTrue(result["host"]["ok"])
+        self.assertEqual(self.positions(result), [2600]*3 + [2048]*9 + [2600]*3)
+        self.assertTrue(any(e["pc"] and e["t"] == 50 for e in self.frames))
+        self.assertIn("= 2600", self.send("pc-read-0-8-132")["host"]["log"])
+        self.assertTrue(all(crc_ok(bytes.fromhex(e["hex"])) for e in self.frames))
+        stopped = self.send("pc-off")
+        self.assertFalse(any(m["torque"] for b in stopped["boards"] for m in b["motors"]))
+
     def test_play_frames_and_interpolation(self):
         start = self.send("grasp", 1000)
         self.assertEqual(start["events"][0]["hex"].split()[7:11], ["A2", "01", "E8", "03"])

@@ -8,17 +8,19 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="lesson.css">
   <link rel="stylesheet" href="drives.css">
+  <link rel="stylesheet" href="host.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
 <header>
   <div class="logo"><svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" d="M0 29 11 7h7L7 29zm11 0L25 1h7L18 29zm11 0L33 7h7L29 29z"/></svg>ORCA</div>
   <span class="divider"></span><h1>灵巧手仿真台</h1>
+  <nav><a href="#detail-view">手部结构</a><a href="#pc">上位机与整机</a></nav>
   <span id="connection"><i></i>载入模拟器…</span>
   <span class="divider"></span>
   <button class="icon" id="help" title="使用说明" aria-label="使用说明"><svg><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.5Q12 12.4 12 14m0 3v.1"/></svg></button>
 </header>
-<main>
+<main id="hand-layout">
   <section id="stage" aria-label="左手三维视图">
     <canvas id="hand"></canvas>
     <div id="fallback" hidden></div>
@@ -137,10 +139,70 @@
     </section>
   </aside>
 </main>
+<div id="pc-layout" hidden>
+  <section id="pc-stage">
+    <div class="pc-title">
+      <div class="mono"><b></b>ORCA V2 &nbsp;/&nbsp; M55M1</div>
+      <h2>上位机控制链路</h2>
+    </div>
+    <label id="see-through"><input type="checkbox" checked>手部透视</label>
+    <div id="rig-views" class="viewbar">
+      <button data-camera="wide">整机</button><button data-camera="pc">电脑</button>
+      <button data-camera="display">OLED</button><button data-camera="hub">板卡</button>
+      <button data-camera="hand">手部</button>
+    </div>
+  </section>
+  <div id="pc-panel">
+    <section>
+      <div class="heading"><h2>3.5″ OLED</h2><span class="mono">480 × 320 · 概念界面</span></div>
+      <canvas width="480" height="320" id="oled" aria-label="OLED 交互屏幕，可切换动作、监视和设置"></canvas>
+      <p class="pc-sub">点击屏幕操作，模型中的屏幕同步显示。</p>
+    </section>
+    <section>
+      <div class="heading"><h2>上位机指令</h2><button id="pc-fault">模拟 B3 断电</button></div>
+      <div id="pc-presets">
+        <button data-cmd="status">主控状态</button><button data-cmd="scan">扫描 ID</button><button data-cmd="ping">Ping</button>
+        <button data-cmd="read">读寄存器</button><button data-cmd="sync">同步读取</button><button data-cmd="stress">压力测试</button>
+        <button data-cmd="download">下载姿势表</button><button data-cmd="play">播放姿势</button><button data-cmd="button">板上按键</button>
+      </div>
+      <div id="pc-options">
+        <select id="pc-board" aria-label="通道"></select>
+        <select id="pc-mid" aria-label="舵机 ID"></select>
+        <select id="pc-reg" aria-label="寄存器">
+          <option value="132">132 当前位置</option><option value="116">116 目标位置</option><option value="64">64 力矩开关</option><option value="11">11 控制模式</option><option value="102">102 目标电流</option>
+        </select>
+        <select id="pc-pose" aria-label="姿势" hidden><option value="grasp">握拳</option><option value="open">张开</option><option value="pinch">捏取</option><option value="neutral">中立</option></select>
+        <select id="pc-button" aria-label="按键" hidden><option value="0">BTN0 · 握拳</option><option value="1">BTN1 · 捏取</option></select>
+        <select id="pc-duration" aria-label="时长" hidden></select>
+      </div>
+      <p id="pc-tip"></p>
+      <div class="pc-actions"><button id="pc-run" disabled>执行指令</button><button id="pc-stop" disabled>停止动作</button></div>
+    </section>
+  </div>
+  <div id="pc-report">
+    <section id="terminal">
+      <div class="heading"><strong>上位机终端</strong><span id="result">SIMHUB</span></div>
+      <code id="command-line"></code>
+      <pre id="pc-log">等待执行</pre>
+    </section>
+    <section id="pc-trace">
+      <div class="heading"><strong>链路回放</strong><span id="pc-index"></span>
+        <button id="pc-back" aria-label="上一帧">‹</button><button id="pc-replay">回放</button><button id="pc-forward" aria-label="下一帧">›</button>
+        <select id="pc-rate" aria-label="回放帧速率"><option value="1">1 帧/s</option><option value="3" selected>3 帧/s</option><option value="15">15 帧/s</option><option value="60">60 帧/s</option></select>
+      </div>
+      <input type="range" id="pc-seek" min="0" max="0" value="0" aria-label="回看已捕获的帧">
+      <div id="pc-route">执行后，可逐帧回看真实的模拟器收发数据。</div>
+      <div id="pc-hex"></div>
+      <p id="pc-explain">橙色表示发出，青色表示返回。回放速度不改变手的动作。</p>
+    </section>
+  </div>
+</div>
 <dialog>
   <form method="dialog">
     <div class="heading"><h2>使用说明</h2><button class="icon" aria-label="关闭"><svg><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <p>这里运行的是独立的第二阶段 SimHub，已加载演示姿势表。仅操作虚拟舵机，不连接串口或真手。</p>
+    <p>「上位机与整机」把电脑、屏幕、M55、五块 M7C 和左手放在同一场景。可直接点击 3D 屏幕或右侧放大界面。3.5 寸 OLED 暂按 480 × 320 横屏设计，接口、触控与接线为概念示意。</p>
+    <p>执行读寄存器，观察通道前缀如何被去掉和补回。链路回放只浏览已捕获的数据，点击字节可看字段含义。终端显示对应脚本命令或 Python 调用，浏览器用内存传输替代串口。压力测试只跑一轮，时间反映仿真环境。</p>
     <p>点击姿势切换动作，自动演示会循环播放握拳、张开、捏取、张开。释放力矩会立即停止运动，下一次动作会重新开启力矩。</p>
     <p>拖动旋转，滚轮或双指缩放。模型来自 <a href="https://github.com/orcahand/orcahand_description/tree/78580a550c30cf03e3d984380227eeeca4d06b26/v2" target="_blank" rel="noopener">ORCA 官方 v2 左手</a>。零位含前臂高约 333 mm，掌部组件宽约 92 mm。表中是 15 个虚拟舵机的原值，角度映射仅供演示。B5 未启用，腕和拇指 CMC 固定。</p>
     <p>点线轮或选择电机，再点「单轴试转」。先用 A1 写入姿势 04，再由 A2 播放。116 是逐步写入的目标，132 是模拟器的当前位置。原模拟器在力矩开启时立即跟随，两个数通常相同。</p>

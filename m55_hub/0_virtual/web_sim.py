@@ -12,6 +12,7 @@ from m55hub import (CH_SELF, CMD_BUTTON, CMD_PLAY, CMD_SET_POSE, CMD_STOP, CMD_T
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "2_phase2_buttons" / "pc"))
 from m55_poses import DEMO_TABLE, V2_LEFT_JOINTS, table_block  # noqa: E402
+import web_host  # noqa: E402
 
 POSES = {value: key for key, value in POSE_NUMBERS.items()}
 JOG_POSE = 4
@@ -41,14 +42,15 @@ class TraceBoard(Board):
 class Demo:
     def __init__(self):
         self.ms = self.start = 0
+        self.host_motion = False
         self.events = []
         # Avoid floating point truncation of 1.001 s to 1000 ms.
         self.hub = SimHub(phase=2, builtin=table_block(DEMO_TABLE),
                           clock=lambda: (self.ms + 0.1) / 1000 if self.ms else 0)
         self.hub.boards = [TraceBoard(ids, i, self.capture) for i, ids in enumerate(SIX_BOARDS)]
 
-    def capture(self, channel, direction, packet):
-        self.events.append(dict(t=self.ms-self.start, ch=channel, dir=direction,
+    def capture(self, channel, direction, packet, pc=False):
+        self.events.append(dict(t=self.ms-self.start, ch=channel, dir=direction, pc=pc or channel == CH_SELF,
                                 hex=packet.hex(" ").upper(), valid=crc_ok(packet)))
 
     def command(self, action, duration):
@@ -117,6 +119,7 @@ class Demo:
     def dispatch(self, action="state", value=0):
         self.events = []
         error = 0
+        host = None
         if action in ("tick", "step"):
             # One teaching step stops at the next bus exchange or motion error.
             for _ in range(200 if action == "step" else min(max(value, 0), 200)):
@@ -124,10 +127,21 @@ class Demo:
                     break
                 self.ms += 1
                 self.hub.idle()
+                if self.host_motion and (self.ms-self.start) % 50 == 0:
+                    web_host.WebLink(self).hub_status()
                 if action == "step" and self.events:
                     break
+            if self.host_motion and not self.hub.core.motion.state:
+                host = web_host.finish(self)
+                self.host_motion = False
         elif action != "state":
             if value not in (0, 500, 1000, 2000, 4000):
                 raise ValueError("Invalid duration")
-            error = self.command(action, value or 1000)
-        return json.dumps(dict(self.snapshot(), rejected=error, events=self.events))
+            if action.startswith("pc-"):
+                host = web_host.run(self, action, value or 1000)
+                self.host_motion = host["move"] or (self.host_motion and bool(self.hub.core.motion.state))
+            else:
+                error = self.command(action, value or 1000)
+                if not self.hub.core.motion.state:
+                    self.host_motion = False
+        return json.dumps(dict(self.snapshot(), rejected=error, events=self.events, host=host))

@@ -7,6 +7,7 @@ on:
       - '.github/workflows/hand-demo.yml'
       - 'm55_hub/0_virtual/**'
       - 'm55_hub/1_phase1_pc_control/pc/m55hub.py'
+      - 'm55_hub/1_phase1_pc_control/pc/hub_test.py'
       - 'm55_hub/2_phase2_buttons/pc/m55_poses.py'
 
 permissions:
