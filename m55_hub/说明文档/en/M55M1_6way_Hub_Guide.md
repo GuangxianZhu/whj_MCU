@@ -567,3 +567,303 @@ Daily use: power on → step 15 `status` → step 11 `check` → buttons or `pla
 After re-tensioning or recalibrating: in `<orca_core>` run `uv run python scripts\tension.py <config.yaml>` and `uv run python scripts\calibrate.py <config.yaml>`, then redo steps 10–15.
 
 To go back to 6 COM ports connected directly to the M7C boards: `uv run python <whj_MCU>\m55_hub\1_phase1_pc_control\pc\setup_orca.py <config.yaml> --undo`.
+
+## 8. Compared with the old architecture: what changed
+
+Old architecture = the wiring of the 11-30 sequence diagrams: the PC connects to 6 M7C boards with 6 USB cables, and all motion logic is in orca_core on the PC. New architecture = an M55M1 in between.
+
+### 8.1 Structure: which side does what
+
+Old (PC directly to 6 × M7C):
+
+```mermaid
+flowchart LR
+    PC["PC orca_core<br/>calibration, pose conversion<br/>read positions, interpolation<br/>write 6 boards every 20 ms<br/>decides which motion"]
+    PC -- "USB" --> M1["M7C 1 pass-through<br/>index 7 8 9"]
+    M1 --> L1["LS level shifter<br/>+ half-duplex DATA"]
+    L1 --> S1["servo ×3"]
+    PC -- "USB" --> M2["M7C 2 pass-through<br/>middle 6 17 2"]
+    M2 --> L2["LS level shifter<br/>+ half-duplex DATA"]
+    L2 --> S2["servo ×3"]
+    PC -- "USB" --> M3["M7C 3 pass-through<br/>ring 5 4 3"]
+    M3 --> L3["LS level shifter<br/>+ half-duplex DATA"]
+    L3 --> S3["servo ×3"]
+    PC -- "USB" --> M4["M7C 4 pass-through<br/>pinky 14 15 16"]
+    M4 --> L4["LS level shifter<br/>+ half-duplex DATA"]
+    L4 --> S4["servo ×3"]
+    PC -- "USB" --> M5["M7C 5 pass-through<br/>thumb 13 12 11"]
+    M5 --> L5["LS level shifter<br/>+ half-duplex DATA"]
+    L5 --> S5["servo ×3"]
+    PC -- "USB" --> M6["M7C 6 pass-through<br/>wrist 1 10"]
+    M6 --> L6["LS level shifter<br/>+ half-duplex DATA"]
+    L6 --> S6["servo ×2"]
+```
+
+New (PC → M55M1 → 5 × M7C, phase 2):
+
+```mermaid
+flowchart LR
+    PC["PC orca_core<br/>calibration, pose conversion<br/>makes the pose table once, downloads it<br/>(not needed when running on buttons)"]
+    PC -- "1 USB<br/>UART0 115200" --> M55["M55M1 (new)<br/>forwarding by board number<br/>motion player: read, check, interpolate<br/>write 5 boards every 20 ms<br/>buttons BTN0 / BTN1 pick the motion"]
+    M55 -- "UART1" --> B0["M7C board 0 pass-through<br/>index 7 8 9"]
+    B0 --> L0["LS level shifter<br/>+ half-duplex DATA"]
+    L0 --> S0["servo ×3"]
+    M55 -- "UART7" --> B1["M7C board 1 pass-through<br/>middle 6 17 2"]
+    B1 --> L1["LS level shifter<br/>+ half-duplex DATA"]
+    L1 --> S1["servo ×3"]
+    M55 -- "UART3" --> B2["M7C board 2 pass-through<br/>ring 5 4 3"]
+    B2 --> L2["LS level shifter<br/>+ half-duplex DATA"]
+    L2 --> S2["servo ×3"]
+    M55 -- "UART4" --> B3["M7C board 3 pass-through<br/>pinky 14 15 16"]
+    B3 --> L3["LS level shifter<br/>+ half-duplex DATA"]
+    L3 --> S3["servo ×3"]
+    M55 -- "UART5" --> B4["M7C board 4 pass-through<br/>thumb 13 12 11"]
+    B4 --> L4["LS level shifter<br/>+ half-duplex DATA"]
+    L4 --> S4["servo ×3"]
+    M55 -. "UART6 (off)" .-> B5["M7C board 5 pass-through<br/>wrist 1 10"]
+    B5 -.-> L5["LS level shifter<br/>+ half-duplex DATA"]
+    L5 -.-> S5["servo ×2"]
+```
+
+| Function | Old | New, phase 1 | New, phase 2 (now) |
+|---|---|---|---|
+| Calibration | PC | PC | PC |
+| Pose → motor position conversion | PC, for every motion | PC, for every motion | PC once, result downloaded to the M55 |
+| Set the servos' control mode | PC | PC | PC (kept in the servos) |
+| Write current limit, torque on | PC | PC | **M55** |
+| Read present positions | PC | PC (forwarded by the M55) | **M55** |
+| Interpolate, write goal every 20 ms | PC | PC (forwarded by the M55) | **M55** |
+| Decide which motion | Script on the PC | Script on the PC | **M55 buttons** (or a PC command) |
+| Checks before moving (mode, range, whole turn) | PC, when orca_core connects | PC, when orca_core connects | **M55, before every move** |
+| Which board a packet goes to | PC (6 COM ports) | **M55** (board number) | **M55** |
+| Pass-through to the servos | M7C | M7C | M7C (firmware unchanged) |
+| Level shifting, half duplex | LS | LS | LS |
+| PC to boards | 6 USB cables | 1 USB cable | 1 USB cable; PC software not needed when running on buttons |
+| Wrist line | board 6 | board 5, off | board 5, off |
+
+Board numbers: old 1–5 = new boards 0–4 (index, middle, ring, pinky, thumb), old 6 = new board 5 (wrist). The "adapter boards" in the old diagram are the LS.
+
+### 8.2 Control cycle: one "close / grasp"
+
+Old (11-30 diagram 4, unchanged): the PC's `set_joint_positions` first reads board by board, then writes the 6 boards in each of 75 steps.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant PC as PC<br/>OrcaHand + MultiBusClient
+    participant M1 as M7C 1<br/>index 7/8/9
+    participant M2 as M7C 2<br/>middle 6/17/2
+    participant M3 as M7C 3<br/>ring 5/4/3
+    participant M4 as M7C 4<br/>pinky 14/15/16
+    participant M5 as M7C 5<br/>thumb 13/12/11
+    participant M6 as M7C 6<br/>wrist+CMC 1/10
+    participant T as Adapter boards ×6
+    participant SA as Servos ×17
+
+    Note over PC: (1) get_joint_position()<br/>read_position_velocity_current() board by board
+    PC->>M1: Fast Sync Read 126 × 3 IDs
+    M1->>T: pass-through
+    T->>SA: DATA of board 1
+    SA-->>T: 50 bytes
+    T-->>M1: RX
+    M1-->>PC: pos/vel/cur of 7/8/9
+    PC->>M2: Fast Sync Read 126 × 3 IDs
+    M2->>T: pass-through
+    T->>SA: DATA of board 2
+    SA-->>T: 50 bytes
+    T-->>M2: RX
+    M2-->>PC: 6/17/2
+    PC->>M3: Fast Sync Read
+    M3->>T: pass-through
+    T->>SA: DATA of board 3
+    SA-->>T: reply
+    T-->>M3: RX
+    M3-->>PC: 5/4/3
+    PC->>M4: Fast Sync Read
+    M4->>T: pass-through
+    T->>SA: DATA of board 4
+    SA-->>T: reply
+    T-->>M4: RX
+    M4-->>PC: 14/15/16
+    PC->>M5: Fast Sync Read
+    M5->>T: pass-through
+    T->>SA: DATA of board 5
+    SA-->>T: reply
+    T-->>M5: RX
+    M5-->>PC: 13/12/11
+    PC->>M6: Fast Sync Read × 2 IDs
+    M6->>T: pass-through
+    T->>SA: DATA of board 6
+    SA-->>T: reply
+    T-->>M6: RX
+    M6-->>PC: 1/10
+    Note over PC: put the 17 values back in motor_ids order<br/>any board missing, last_read_ok = False<br/>compute 75 waypoints (joint angle to motor position)
+
+    loop (2) 75 steps, sleep 20 ms each
+        Note over PC: write_desired_pos() splits IDs by buses.yaml
+        PC-)M1: Sync Write 116 × 7/8/9 (29 bytes)
+        M1-)T: pass-through
+        T-)SA: DATA of board 1, no reply
+        PC-)M2: Sync Write 116 × 6/17/2
+        M2-)T: pass-through
+        T-)SA: DATA of board 2
+        PC-)M3: Sync Write 116 × 5/4/3
+        M3-)T: pass-through
+        T-)SA: DATA of board 3
+        PC-)M4: Sync Write 116 × 14/15/16
+        M4-)T: pass-through
+        T-)SA: DATA of board 4
+        PC-)M5: Sync Write 116 × 13/12/11
+        M5-)T: pass-through
+        T-)SA: DATA of board 5
+        PC-)M6: Sync Write 116 × 1/10
+        M6-)T: pass-through
+        T-)SA: DATA of board 6
+    end
+    Note over SA: each servo tracks its goal in mode 5<br/>current capped at Goal Current
+```
+
+New (phase 2): BTN0 is pressed and the M55 does the whole motion by itself, without the PC.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant BTN as Button BTN0
+    participant M55 as M55M1<br/>motion player
+    participant B0 as M7C board 0<br/>index 7/8/9
+    participant B1 as M7C board 1<br/>middle 6/17/2
+    participant B2 as M7C board 2<br/>ring 5/4/3
+    participant B3 as M7C board 3<br/>pinky 14/15/16
+    participant B4 as M7C board 4<br/>thumb 13/12/11
+    participant T as LS + half-duplex DATA ×5
+    participant SA as Servos ×15
+
+    BTN->>M55: Pressed (hand is open → grasp)
+    Note over M55: No PC involved. Wait until the PC is quiet towards the boards for 20 ms
+    Note over M55: ① Read control mode (address 11), one board at a time
+    M55->>B0: Sync Read 11 × 7/8/9
+    B0->>T: Pass-through
+    T->>SA: board 0 DATA
+    SA-->>T: Status ×3
+    T-->>B0: RX
+    B0-->>M55: 7/8/9 control mode (5 ms before the next board)
+    M55->>B1: Sync Read 11 × 6/17/2
+    B1->>T: Pass-through
+    T->>SA: board 1 DATA
+    SA-->>T: Status ×3
+    T-->>B1: RX
+    B1-->>M55: 6/17/2 control mode (5 ms before the next board)
+    M55->>B2: Sync Read 11 × 5/4/3
+    B2->>T: Pass-through
+    T->>SA: board 2 DATA
+    SA-->>T: Status ×3
+    T-->>B2: RX
+    B2-->>M55: 5/4/3 control mode (5 ms before the next board)
+    M55->>B3: Sync Read 11 × 14/15/16
+    B3->>T: Pass-through
+    T->>SA: board 3 DATA
+    SA-->>T: Status ×3
+    T-->>B3: RX
+    B3-->>M55: 14/15/16 control mode (5 ms before the next board)
+    M55->>B4: Sync Read 11 × 13/12/11
+    B4->>T: Pass-through
+    T->>SA: board 4 DATA
+    SA-->>T: Status ×3
+    T-->>B4: RX
+    B4-->>M55: 13/12/11 control mode (5 ms before the next board)
+    Note over M55: ② Read present position (address 132), one board at a time
+    M55->>B0: Sync Read 132 × 7/8/9
+    B0->>T: Pass-through
+    T->>SA: board 0 DATA
+    SA-->>T: Status ×3
+    T-->>B0: RX
+    B0-->>M55: 7/8/9 position (5 ms before the next board)
+    M55->>B1: Sync Read 132 × 6/17/2
+    B1->>T: Pass-through
+    T->>SA: board 1 DATA
+    SA-->>T: Status ×3
+    T-->>B1: RX
+    B1-->>M55: 6/17/2 position (5 ms before the next board)
+    M55->>B2: Sync Read 132 × 5/4/3
+    B2->>T: Pass-through
+    T->>SA: board 2 DATA
+    SA-->>T: Status ×3
+    T-->>B2: RX
+    B2-->>M55: 5/4/3 position (5 ms before the next board)
+    M55->>B3: Sync Read 132 × 14/15/16
+    B3->>T: Pass-through
+    T->>SA: board 3 DATA
+    SA-->>T: Status ×3
+    T-->>B3: RX
+    B3-->>M55: 14/15/16 position (5 ms before the next board)
+    M55->>B4: Sync Read 132 × 13/12/11
+    B4->>T: Pass-through
+    T->>SA: board 4 DATA
+    SA-->>T: Status ×3
+    T-->>B4: RX
+    B4-->>M55: 13/12/11 position (5 ms before the next board)
+    Note over M55: ③ Checks: all 15 answer, modes match the table, inside the calibrated range after whole-turn correction<br/>any check fails → nothing written, hand does not move
+    Note over M55: ④ Prepare: current limit (102) → 20 ms → goal = present position (116) → 20 ms → torque on (64)<br/>each a Sync Write to all 5 boards at once, passed through to the servos
+    loop ⑤ 50 steps (1 s), one every 20 ms, fixed step time
+        par 5 UARTs send on their own
+            M55-)B0: Sync Write 116 × 7/8/9
+            B0-)T: Pass-through
+            T-)SA: board 0 DATA, no reply
+        and
+            M55-)B1: Sync Write 116 × 6/17/2
+            B1-)T: Pass-through
+            T-)SA: board 1 DATA, no reply
+        and
+            M55-)B2: Sync Write 116 × 5/4/3
+            B2-)T: Pass-through
+            T-)SA: board 2 DATA, no reply
+        and
+            M55-)B3: Sync Write 116 × 14/15/16
+            B3-)T: Pass-through
+            T-)SA: board 3 DATA, no reply
+        and
+            M55-)B4: Sync Write 116 × 13/12/11
+            B4-)T: Pass-through
+            T-)SA: board 4 DATA, no reply
+        end
+    end
+    Note over M55: Current pose = grasp, back to idle
+    Note over SA: Servos track the goal in mode 5<br/>current stays under Goal Current
+```
+
+| Item | Old | New, phase 2 |
+|---|---|---|
+| Started by | Script on the PC | Button on the M55 board (or a `PLAY` from the PC) |
+| What is read | Fast Sync Read 126 (position, velocity, current), once per board | Sync Read 11 (control mode) round + Sync Read 132 (position) round, once per board each |
+| Read order | Board 1 → 6, over USB | Board 0 → 4, over UART; 5 ms after a board's last answer before the next; ask again after 50 ms if incomplete, at most 3 times |
+| Checks before moving | Only when orca_core connects | Before every move: mode, range, whole-turn correction; if one fails nothing is written |
+| Preparation before writing | Done when orca_core connects | Every time: current limit → goal = present position → torque on |
+| Writes per step | PC sends one Sync Write per USB port, 6 in turn | M55 sends one Sync Write per UART, 5 almost at once |
+| Time per step | 20 ms sleep + time of 6 USB writes | Fixed 20 ms |
+| Steps | 75 (demo script setting) | Duration / 20 ms: button 1 s = 50 steps, `play --ms 3000` = 150 steps |
+| PC packets during the move | — | Dropped and counted (`pc_busy`) |
+
+In phase 1 the control cycle is the same as the old one, except that every packet goes to the M55 first and the M55 forwards it to the right M7C by board number (see 3.3).
+
+### 8.3 State machine of the M55 motion player
+
+```mermaid
+stateDiagram-v2
+    state "0 idle" as IDLE
+    state "1 wait for PC to go quiet" as QUIET
+    state "2a read control mode (board 0→4)" as MODE
+    state "2b read position (board 0→4)" as POS
+    state "3 moving (one step every 20 ms)" as MOVE
+    [*] --> IDLE: power-on, table loaded from firmware, nothing sent
+    IDLE --> QUIET: button or PLAY
+    QUIET --> MODE: PC quiet for 20 ms
+    QUIET --> IDLE: timeout 500 ms, error 2
+    MODE --> POS: all answer, modes match
+    MODE --> IDLE: no answer 10+N or wrong mode 7
+    POS --> MOVE: all answer, inside range after whole-turn correction
+    POS --> IDLE: no answer 20+N or out of range 6
+    MOVE --> IDLE: done, current pose updated
+    MOVE --> IDLE: STOP or TORQUE_OFF
+```
+
+A button or PLAY is accepted only when a pose table is loaded and no move is running (else error 1 or 5). The state numbers are the "motion state" of the status reply in 2.4 (2a and 2b are both reported as 2).
