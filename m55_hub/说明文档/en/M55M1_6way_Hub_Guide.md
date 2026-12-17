@@ -39,13 +39,12 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph PC["PC: calibration, pose table, debugging"]
+    subgraph PC["PC: calibration, pose table"]
         P1(["calibrate, make pose table<br/>orca_core"]) --> P2(["download table to the M55"])
         P2 --> P3(["can be switched off<br/>not needed for buttons"])
-        P4(["direct control of the hand<br/>phase 1 / debugging"])
     end
-    subgraph M55["M55M1: forwarding, table, buttons, motion"]
-        M1(["power-on<br/>load table from firmware"]) --> M2(["idle<br/>forward PC packets, wait for a button"])
+    subgraph M55["M55M1: table, buttons, motion"]
+        M1(["power-on<br/>load table from firmware"]) --> M2(["idle<br/>wait for a button"])
         M2 -- "button / PLAY" --> M3(["moving<br/>read → check → write every 20 ms"])
         M3 -- "done or check failed" --> M2
     end
@@ -57,8 +56,6 @@ flowchart TB
         S2 -- "TORQUE_OFF" --> S1
     end
     P2 -- "download table" --> M2
-    P4 -- "packets" --> M2
-    M2 -- "forward" --> C1
     M3 -- "read, write" --> C1
     C1 -- "LS + TTL half-duplex" --> S2
 ```
