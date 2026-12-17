@@ -66,13 +66,13 @@
 <text x="1452" y="539" text-anchor="end" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">TTL half-duplex</text>
 <polyline points="1500,565 1500,495" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
 <text x="1508" y="535" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">current position</text>
-<circle cx="40" cy="690" r="8" fill="#222"/>
-<text x="56" y="695" font-size="14">start</text>
+<circle cx="40" cy="690" r="9" fill="#222"/>
+<text x="56" y="695" font-size="14" fill="#333333" text-anchor="start" xml:space="preserve">start</text>
 <polyline points="150,690 200,690" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
-<text x="210" y="695" font-size="14">request</text>
+<text x="210" y="695" font-size="14" fill="#333333" text-anchor="start" xml:space="preserve">request</text>
 <polyline points="300,690 350,690" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
-<text x="360" y="695" font-size="14">answer</text>
+<text x="360" y="695" font-size="14" fill="#333333" text-anchor="start" xml:space="preserve">answer</text>
 <rect x="450" y="678" width="44" height="24" rx="6" fill="#FFFDF4" stroke="#3E8E3A" stroke-width="2" stroke-dasharray="6 4"/>
-<text x="504" y="695" font-size="14">done by a person</text>
-<text x="30" y="730" font-size="14" fill="#333" xml:space="preserve">Numbers: 1→5 order for one button press, then back to 2 for the next press   A trigger: a board button   no PC needed</text>
+<text x="504" y="695" font-size="14" fill="#333333" text-anchor="start" xml:space="preserve">done by a person</text>
+<text x="30" y="730" font-size="14" fill="#333333" text-anchor="start" xml:space="preserve">Numbers: 1→5 order for one button press, then back to 2 for the next press   A trigger: a board button   no PC needed</text>
 </svg>

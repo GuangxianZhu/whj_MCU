@@ -4,6 +4,8 @@ Run from anywhere:  python gen_overview_states.py
 Needs: Google Chrome or Chromium (headless, only for the PNG). Set CHROME=<path> if it is not on PATH.
 Output (zh): ../img/00b_接PC.svg/.png, ../img/00c_不接PC.svg/.png
 Output (en): ../en/img/00b_with_pc.svg/.png, ../en/img/00c_no_pc.svg/.png
+Also puts both figures as editable pages "0.1 ..." at the front of the two sequence .drawio files
+(run it again after regenerating those files with tools/mermaid_seq_to_drawio.py).
 """
 import os
 import shutil
@@ -38,6 +40,34 @@ class Fig:
                   '<filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-opacity="0.18"/></filter>'
                   '</defs>',
                   f'<rect width="{w}" height="{h}" fill="#fff"/>']
+        self.cells = []  # draw.io cells, same geometry as the SVG
+
+    # ---- draw.io helpers
+    def _v(self, value, style, x, y, w, h):
+        self.cells.append(f'<mxCell id="c{len(self.cells) + 2}" value="{escape(value, quote=True)}" style="{style}" '
+                          f'vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
+
+    def _e(self, pts, dashed):
+        style = ("endArrow=open;endFill=0;dashed=1;strokeColor=#666666;strokeWidth=1.6;html=1;rounded=0;" if dashed
+                 else "endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.8;html=1;rounded=0;")
+        (x0, y0), (x1, y1) = pts[0], pts[-1]
+        mid = "".join(f'<mxPoint x="{x}" y="{y}"/>' for x, y in pts[1:-1])
+        arr = f'<Array as="points">{mid}</Array>' if mid else ''
+        self.cells.append(f'<mxCell id="c{len(self.cells) + 2}" value="" style="{style}" edge="1" parent="1">'
+                          f'<mxGeometry relative="1" as="geometry"><mxPoint x="{x0}" y="{y0}" as="sourcePoint"/>'
+                          f'<mxPoint x="{x1}" y="{y1}" as="targetPoint"/>{arr}</mxGeometry></mxCell>')
+
+    def text(self, x, y, s, anchor="start", size=14, color="#333333"):
+        self.o.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" text-anchor="{anchor}" xml:space="preserve">{escape(s)}</text>')
+        w = max(40, int(len(s) * size * 0.75))
+        x0 = {"start": x, "middle": x - w / 2, "end": x - w}[anchor]
+        al = {"start": "left", "middle": "center", "end": "right"}[anchor]
+        self._v(s, f"text;html=1;align={al};verticalAlign=middle;fontSize={size};fontColor={color};labelBackgroundColor=#ffffff;", x0, y - size, w, size + 6)
+
+    def drawio_page(self, pid, name):
+        return (f'<diagram id="{pid}" name="{escape(name, quote=True)}"><mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" '
+                f'guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">'
+                f'<root><mxCell id="0"/><mxCell id="1" parent="0"/>\n' + "\n".join(self.cells) + '\n</root></mxGraphModel></diagram>')
 
     def lane(self, key, y0, y1, title, sub=""):
         fill, head = COL[key]
@@ -48,6 +78,9 @@ class Fig:
         o.append(f'<text x="85" y="{my - (6 if sub else -6)}" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">{escape(title)}</text>')
         if sub:
             o.append(f'<text x="85" y="{my + 16}" text-anchor="middle" fill="#fff" font-size="13">{escape(sub)}</text>')
+        self._v("", f"rounded=0;whiteSpace=wrap;html=1;fillColor={fill};strokeColor=#c8c8c8;", 20, y0, self.w - 40, y1 - y0)
+        hv = f"<b>{escape(title)}</b>" + (f"<br><span style='font-size:12px'>{escape(sub)}</span>" if sub else "")
+        self._v(hv, f"rounded=0;whiteSpace=wrap;html=1;fillColor={head};strokeColor=none;fontColor=#ffffff;fontSize=17;", 20, y0, 130, y1 - y0)
 
     def box(self, cx, cy, w, h, lane, lines, badge=None, dashed=False):
         o = self.o
@@ -59,6 +92,12 @@ class Fig:
             bx, by = cx - w / 2 + 2, cy - h / 2 + 2
             o.append(f'<circle cx="{bx}" cy="{by}" r="14" fill="{col}" stroke="#fff" stroke-width="2"/>')
             o.append(f'<text x="{bx}" y="{by + 5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">{escape(badge)}</text>')
+        hv = f"<b>{escape(lines[0])}</b>" + "".join(f"<br><span style='font-size:12px;color:#444444'>{escape(x)}</span>" for x in lines[1:])
+        self._v(hv, f"rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={col};strokeWidth=2;fontSize=15;"
+                + ("dashed=1;" if dashed else "") + "shadow=1;", cx - w / 2, cy - h / 2, w, h)
+        if badge:
+            self._v(f"<b>{escape(badge)}</b>", f"ellipse;whiteSpace=wrap;html=1;fillColor={col};strokeColor=#ffffff;strokeWidth=2;fontColor=#ffffff;fontSize=12;",
+                    cx - w / 2 + 2 - 14, cy - h / 2 + 2 - 14, 28, 28)
         step = 20
         y = cy - (len(lines) - 1) * step / 2 + 5
         for i, s in enumerate(lines):
@@ -69,6 +108,7 @@ class Fig:
             y += step
 
     def arrow(self, pts, dashed=False):
+        self._e(pts, dashed)
         d = " ".join(f"{x},{y}" for x, y in pts)
         if dashed:
             self.o.append(f'<polyline points="{d}" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>')
@@ -77,23 +117,28 @@ class Fig:
 
     def label(self, x, y, text, anchor="middle"):
         for i, s in enumerate(text if isinstance(text, list) else [text]):
+            w = max(40, int(len(s) * 13 * 0.75))
+            x0 = {"start": x, "middle": x - w / 2, "end": x - w}[anchor]
+            al = {"start": "left", "middle": "center", "end": "right"}[anchor]
+            self._v(s, f"text;html=1;align={al};verticalAlign=middle;fontSize=12;fontColor=#333333;labelBackgroundColor=#ffffff;", x0, y + i * 17 - 13, w, 18)
             self.o.append(f'<text x="{x}" y="{y + i*17}" text-anchor="{anchor}" font-size="13" fill="#333" '
                           f'stroke="#fff" stroke-width="4" paint-order="stroke">{escape(s)}</text>')
 
     def start(self, x, y):
         self.o.append(f'<circle cx="{x}" cy="{y}" r="9" fill="#222"/>')
+        self._v("", "ellipse;html=1;fillColor=#222222;strokeColor=none;", x - 9, y - 9, 18, 18)
 
     def legend(self, y, items, order):
-        o = self.o
-        o.append(f'<circle cx="40" cy="{y}" r="8" fill="#222"/>')
-        o.append(f'<text x="56" y="{y+5}" font-size="14">{escape(items[0])}</text>')
+        self.start(40, y)
+        self.text(56, y + 5, items[0])
         self.arrow([(150, y), (200, y)])
-        o.append(f'<text x="210" y="{y+5}" font-size="14">{escape(items[1])}</text>')
+        self.text(210, y + 5, items[1])
         self.arrow([(300, y), (350, y)], dashed=True)
-        o.append(f'<text x="360" y="{y+5}" font-size="14">{escape(items[2])}</text>')
-        o.append(f'<rect x="450" y="{y-12}" width="44" height="24" rx="6" fill="#FFFDF4" stroke="#3E8E3A" stroke-width="2" stroke-dasharray="6 4"/>')
-        o.append(f'<text x="504" y="{y+5}" font-size="14">{escape(items[3])}</text>')
-        o.append(f'<text x="30" y="{y+40}" font-size="14" fill="#333" xml:space="preserve">{escape(order)}</text>')
+        self.text(360, y + 5, items[2])
+        self.o.append(f'<rect x="450" y="{y-12}" width="44" height="24" rx="6" fill="#FFFDF4" stroke="#3E8E3A" stroke-width="2" stroke-dasharray="6 4"/>')
+        self._v("", "rounded=1;html=1;fillColor=#FFFDF4;strokeColor=#3E8E3A;strokeWidth=2;dashed=1;", 450, y - 12, 44, 24)
+        self.text(504, y + 5, items[3])
+        self.text(30, y + 40, order)
 
     def done(self):
         return "\n".join(self.o + ["</svg>"])
@@ -214,7 +259,7 @@ def fig_with_pc(lang):
     f.arrow([(1640, 655), (1640, 585)], dashed=True)
     f.label(1648, 625, L["pos"], "start")
     f.legend(780, t["lg"], t["o1"])
-    return f.done()
+    return f
 
 
 def fig_no_pc(lang):
@@ -251,7 +296,7 @@ def fig_no_pc(lang):
     f.arrow([(1500, 565), (1500, 495)], dashed=True)
     f.label(1508, 535, L["pos"], "start")
     f.legend(690, t["lg"], t["o2"])
-    return f.done()
+    return f
 
 
 def render(svg, base, w, h, chrome):
@@ -266,12 +311,32 @@ def render(svg, base, w, h, chrome):
     print("wrote", base + ".png")
 
 
+PAGES = {"zh": ("M55M1六路分发_时序图.drawio", "0.1 图 1：接 PC 时", "0.1 图 2：不接 PC 时"),
+         "en": ("en/M55M1_6way_Hub_Sequence.drawio", "0.1 Figure 1: with a PC", "0.1 Figure 2: with no PC")}
+
+
+def add_drawio_pages(lang, figs):
+    """Put the two figures as the first pages of the sequence drawio (replacing older 0.1 pages)."""
+    import re
+    fn, n1, n2 = PAGES[lang]
+    path = os.path.join(DOC, fn)
+    s = open(path, encoding="utf-8").read()
+    s = re.sub(r'<diagram id="ov\d"[^>]*>.*?</diagram>\n?', "", s, flags=re.S)
+    pages = figs[0].drawio_page("ov1", n1) + "\n" + figs[1].drawio_page("ov2", n2) + "\n"
+    i = s.index("<diagram ")
+    s = s[:i] + pages + s[i:]
+    open(path, "w", encoding="utf-8").write(s)
+    print("pages added to", path)
+
+
 def main():
     chrome = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium") or "chrome"
     for lang in T:
         sub, n1, n2 = T[lang]["out"]
-        render(fig_with_pc(lang), os.path.join(DOC, sub, n1), 1760, 850, chrome)
-        render(fig_no_pc(lang), os.path.join(DOC, sub, n2), 1620, 760, chrome)
+        f1, f2 = fig_with_pc(lang), fig_no_pc(lang)
+        render(f1.done(), os.path.join(DOC, sub, n1), 1760, 850, chrome)
+        render(f2.done(), os.path.join(DOC, sub, n2), 1620, 760, chrome)
+        add_drawio_pages(lang, (f1, f2))
 
 
 if __name__ == "__main__":
