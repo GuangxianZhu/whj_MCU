@@ -41,7 +41,6 @@ flowchart LR
 flowchart TB
     subgraph PC["PC: calibration, pose table"]
         P1(["calibrate, make pose table<br/>orca_core"]) --> P2(["download table to the M55"])
-        P2 --> P3(["can be switched off<br/>not needed for buttons"])
     end
     subgraph M55["M55M1: table, buttons, motion"]
         M1(["power-on<br/>load table from firmware"]) --> M2(["idle<br/>wait for a button"])
