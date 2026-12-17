@@ -43,10 +43,6 @@ flowchart TB
         P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 3 hand shapes open / grasp / pinch<br/>into a target position for every servo<br/>(position table)"])
         P2 --> P3(["send this position table to the M55"])
     end
-    N0["Note: calibration = bend each finger slowly all the way, then straighten it all the way<br/>and write down both end positions of every servo, that is its range"]:::note
-    N1["Note: the position table is like a cheat sheet<br/>for each hand shape, where each of the 15 servos should go<br/>every hand differs, so measure first, then convert"]:::note
-    P1 -.- N0
-    P2 -.- N1
     subgraph M55["M55M1 (main board): remembers the table, moves the hand on a button"]
         M1(["power on<br/>load the stored position table"]) --> M2(["waiting<br/>for a button press"])
         M2 -- "button pressed" --> M3(["move the hand<br/>first check where each servo is and that it is OK<br/>then turn step by step to the target"])
@@ -65,7 +61,6 @@ flowchart TB
     C1 -- "via level shifter LS + TTL half-duplex line" --> S2
     SV -. "answer: current position" .-> C1
     C1 -. "passed back" .-> M3
-    classDef note fill:none,stroke:none,color:#555,text-align:left
 ```
 
 Solid = sent, dashed = answer. Only "ask position" gets an answer, the servos do not answer a "send move command". Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
