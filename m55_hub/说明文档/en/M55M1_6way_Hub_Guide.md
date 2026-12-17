@@ -39,30 +39,30 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph PC["PC: prepares the data"]
-        P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 3 hand shapes open / grasp / pinch<br/>into a target position for every servo<br/>(position table)"])
-        P2 --> P3(["send this position table to the M55"])
+    subgraph PC["PC: prepares data"]
+        P1(["Calibrate<br/>(measure this hand's range)"]) --> P2(["Convert 3 hand shapes<br/>(position table)"])
+        P2 --> P3(["Send to M55"])
     end
-    subgraph M55["M55M1 (main board): remembers the table, moves the hand on a button"]
-        M1(["power on<br/>load the stored position table"]) --> M2(["waiting<br/>for a button press"])
-        M2 -- "button pressed" --> M3(["move the hand<br/>first check where each servo is and that it is OK<br/>then turn step by step to the target"])
-        M3 -- "done, or something wrong so no move" --> M2
+    subgraph M55["M55M1: keeps table, moves on button"]
+        M1(["Power on, load table"]) --> M2(["Wait for button"])
+        M2 -- "button" --> M3(["Check, then<br/>move step by step"])
+        M3 -- "done / fault stop" --> M2
     end
-    subgraph M7C["M7C ×5 (adapter boards): pass everything through"]
-        C1(["pass through<br/>no decisions"])
+    subgraph M7C["M7C ×5: pass through"]
+        C1(["Forward"])
     end
-    subgraph SV["Servos ×15 (motors): actually move the hand"]
-        S2(["turn to the target<br/>and hold it there"])
+    subgraph SV["Servos ×15: execute"]
+        S2(["Go to target and hold"])
     end
-    P3 -- "send the position table" --> M2
-    M2 -. "reply: received" .-> P3
-    M3 -- "ask position / send move command" --> C1
-    C1 -- "via level shifter LS + TTL half-duplex line" --> S2
-    SV -. "answer: current position" .-> C1
+    P3 -- "position table" --> M2
+    M2 -. "received" .-> P3
+    M3 -- "ask position / move command" --> C1
+    C1 -- "LS + TTL half-duplex" --> S2
+    S2 -. "current position" .-> C1
     C1 -. "passed back" .-> M3
 ```
 
-Solid = sent, dashed = answer. Only "ask position" gets an answer, the servos do not answer a "send move command". Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
+Solid = sent, dashed = answer. Only "ask position" gets an answer, a "move command" gets none. Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
 
 ## 1. What the M55M1 does
 
