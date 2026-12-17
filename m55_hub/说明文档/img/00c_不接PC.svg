@@ -49,7 +49,6 @@
 <text x="1480" y="595.0" text-anchor="middle" font-weight="bold" font-size="16">转到目标并保持</text>
 <polyline points="527,290 550,290" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
 <polyline points="770,290 850,290" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
-<text x="810" y="282" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">上电后</text>
 <polyline points="940,140 940,258" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
 <text x="948" y="205" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">A  按键</text>
 <polyline points="1030,280 1150,280" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
