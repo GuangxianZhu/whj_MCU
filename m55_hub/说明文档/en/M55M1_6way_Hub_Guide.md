@@ -43,7 +43,7 @@ Two figures: figure 1 shows how it is used with a PC, figure 2 how it works with
 
 ![With a PC](img/00b_with_pc.png)
 
-The PC calibrates, then `m55_poses.py download <config.yaml>` works out the position table (and saves it as `m55_poses_saved.json`). Then 3b: `make-header` writes `pose_table.h`, Keil builds it into the firmware and flashes it, and the M55 loads this table at power-on. After that, play / stop / torque-off / status / check control and inspect.
+The PC calibrates, then works out the position table. Then 3b: `make-header` writes `pose_table.h`, Keil builds it into the firmware and flashes it, and the M55 loads this table at power-on. After that, play / stop / torque-off / status / check control and inspect.
 
 **Figure 2: with no PC (buttons move the hand)**
 
