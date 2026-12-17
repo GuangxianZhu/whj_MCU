@@ -157,14 +157,14 @@ T = {
         "boot1": ["上电", "读出固件里的位置表"],
         "wait1": ["等命令"],
         "move": ["检查后", "一步步动手"],
-        "play": ["play：动手", "先检查，再一步步", "转到位置表的角度"],
-        "cmd": ["其他命令（手不动）", "status · check · stop · torque-off"],
+        "play": ["play：动手"],
+        "cmd": ["其他命令", "status · check · stop · torque-off"],
         "fwd": ["原样转发"],
         "hold": ["转到目标并保持"],
         "f1": {"cmd": "命令", "ans": "回答", "boot": "上电后", "play": "play", "done": "做完 / stop",
                "other": "其他命令", "back": "完成", "ask": ["问位置 /", "转动指令"], "ret": "转回",
                "tq": "关力矩 / 读舵机", "bus": ["LS +", "TTL 半双工"], "pos": "当前位置"},
-        "o1": "编号：1→3 PC 准备并发命令（3b 把位置表编进固件）   4→7 M55 收到命令后的顺序（5a play 动手 / 5b 其他命令，手不动）",
+        "o1": "编号：1→3 PC 准备并发命令（3b 把位置表编进固件）   4→7 M55 收到命令后的顺序（5a play 动手 / 5b 其他命令）",
         # figure 2
         "pre": ["前提", "位置表已编进 M55 固件", "（pose_table.h，做法见图 1 的 3b）"],
         "btn": ["按 BTN0 / BTN1", "BTN0：握拳 ⇄ 张开", "BTN1：捏 ⇄ 张开"],
@@ -186,14 +186,14 @@ T = {
         "boot1": ["Power on", "load the built-in position table"],
         "wait1": ["Wait for command"],
         "move": ["Check, then", "move step by step"],
-        "play": ["play: move the hand", "check, then step by step", "to the table angles"],
-        "cmd": ["Other commands (no motion)", "status · check · stop · torque-off"],
+        "play": ["play: move the hand"],
+        "cmd": ["Other commands", "status · check · stop · torque-off"],
         "fwd": ["Pass through"],
         "hold": ["Go to target and hold"],
         "f1": {"cmd": "command", "ans": "answer", "boot": "after power-on", "play": "play", "done": "done / stop",
                "other": "other commands", "back": "done", "ask": ["ask position /", "move"], "ret": "passed back",
                "tq": "torque off / read servos", "bus": ["LS +", "TTL half-duplex"], "pos": "current position"},
-        "o1": "Numbers: 1→3 the PC prepares and sends commands (3b builds the table into the firmware)   4→7 what the M55 does with a command (5a play moves the hand / 5b other commands, hand does not move)",
+        "o1": "Numbers: 1→3 the PC prepares and sends commands (3b builds the table into the firmware)   4→7 what the M55 does with a command (5a play moves the hand / 5b other commands)",
         "pre": ["Precondition", "table built into the M55 firmware", "(pose_table.h, see 3b in fig. 1)"],
         "btn": ["Press BTN0 / BTN1", "BTN0: grasp ⇄ open", "BTN1: pinch ⇄ open"],
         "boot2": ["Power on, load table"],
@@ -227,7 +227,7 @@ def fig_with_pc(lang):
     # M55
     f.box(325, 380, 230, 64, "m55", t["boot1"])
     f.box(1100, 380, 200, 64, "m55", t["wait1"], "4")
-    f.box(1400, 355, 210, 76, "m55", t["play"], "5a")
+    f.box(1400, 371, 210, 56, "m55", t["play"], "5a")
     f.box(1400, 468, 360, 64, "m55", t["cmd"], "5b")
     f.start(178, 380)
     f.arrow([(187, 380), (210, 380)])
