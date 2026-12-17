@@ -58,9 +58,12 @@ flowchart TB
     P2 -- "download table" --> M2
     M3 -- "read, write" --> C1
     C1 -- "LS + TTL half-duplex" --> S2
+    SV -. "Status replies to reads" .-> C1
+    C1 -. "passed back" .-> M3
+    M2 -. "reply: accepted" .-> P2
 ```
 
-Details: every step of "moving" is in 8.3, every message in the sequence diagrams of section 3.
+Solid = sent, dashed = reply. Reads (control mode, position) get replies; writes (current, goal, torque) are Sync Writes and the servos send no reply. Details: every step of "moving" is in 8.3, every message in the sequence diagrams of section 3.
 
 ## 1. What the M55M1 does
 
