@@ -41,6 +41,8 @@ flowchart LR
 flowchart TB
     subgraph PC["PC: calibration, pose table"]
         P1(["calibrate, make pose table<br/>orca_core"]) --> P2(["download table to the M55"])
+        N1["Note: pose table = target positions of 15 servos × 4 poses<br/>orca_core poses are joint bend in %<br/>converted to servo positions with this hand's calibration"]:::note
+        P1 -.- N1
     end
     subgraph M55["M55M1: table, buttons, motion"]
         M1(["power-on<br/>load table from firmware"]) --> M2(["idle<br/>wait for a button"])
@@ -59,6 +61,7 @@ flowchart TB
     C1 -- "LS + TTL half-duplex" --> S2
     SV -. "Status replies to reads" .-> C1
     C1 -. "passed back" .-> M3
+    classDef note fill:#fff8c4,stroke:#c9b458,color:#333
     M2 -. "reply: accepted" .-> P2
 ```
 
