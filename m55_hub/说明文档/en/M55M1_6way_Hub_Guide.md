@@ -39,14 +39,20 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph PC["PC: prepares data"]
-        P1(["Calibrate<br/>(measure this hand's range)"]) --> P2(["Convert 3 hand shapes<br/>(position table)"])
-        P2 --> P3(["Send to M55"])
+    subgraph PC["PC (when connected)"]
+        P1(["Calibrate<br/>(measure this hand's range)"]) --> P2(["Position table<br/>(open / grasp / pinch:<br/>target positions<br/>of the 15 servos)"])
+        P2 --> P3(["Download table"])
+        P3 --> P4(["Send commands<br/>play / stop / torque-off<br/>status / check"])
     end
-    subgraph M55["M55M1: keeps table, moves on button"]
-        M1(["Power on, load table"]) --> M2(["Wait for button"])
-        M2 -- "button" --> M3(["Check, then<br/>move step by step"])
-        M3 -- "done / fault stop" --> M2
+    subgraph BTN["Board buttons (no PC)"]
+        B1(["Press BTN0 / BTN1"])
+    end
+    subgraph M55["M55M1: keeps table, moves, runs commands"]
+        M1(["Power on, load table"]) --> M2(["Wait for button or command"])
+        M2 -- "button / play" --> M3(["Check, then<br/>move step by step"])
+        M3 -- "done / stop" --> M2
+        M2 -- "other commands" --> M4(["Run command<br/>torque-off / status / check"])
+        M4 --> M2
     end
     subgraph M7C["M7C ×5: pass through"]
         C1(["Forward"])
@@ -54,15 +60,18 @@ flowchart TB
     subgraph SV["Servos ×15: execute"]
         S2(["Go to target and hold"])
     end
+    B1 -- "button" --> M2
     P3 -- "position table" --> M2
-    M2 -. "received" .-> P3
+    P4 -- "command" --> M2
+    M4 -. "answer" .-> P4
     M3 -- "ask position / move command" --> C1
+    M4 -- "torque off / read servos" --> C1
     C1 -- "LS + TTL half-duplex" --> S2
     S2 -. "current position" .-> C1
     C1 -. "passed back" .-> M3
 ```
 
-Solid = sent, dashed = answer. Only "ask position" gets an answer, a "move command" gets none. Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
+Two paths: with no PC, the M55 loads its table at power-on and the board buttons move the hand. With a PC, the `m55_poses.py` commands (download, play, stop, torque-off, status, check) control it. Solid = sent, dashed = answer. Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
 
 ## 1. What the M55M1 does
 
