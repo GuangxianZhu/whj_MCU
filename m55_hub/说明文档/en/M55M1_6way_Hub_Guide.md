@@ -475,3 +475,95 @@ After re-tensioning tendons or recalibrating: `download <config.yaml>` → `chec
 | PC ↔ M55 at 1 Mbps | Not tried; 115200 now |
 | Wrist line | Off; set `HUB_BUS_MASK` to `0x3F` to switch it on |
 | The M55 knows only 4 fixed poses | Arbitrary poses and calibration still need orca_core on the PC |
+
+## 7. Handover: where the software is, which hardware runs it, and in what order
+
+### 7.1 Which software runs on which hardware
+
+```mermaid
+flowchart TB
+    subgraph PCBOX["PC (Windows)"]
+        KEIL["Keil MDK<br/>builds and flashes the M55 firmware"]
+        PY["Python scripts<br/>hub_test.py / m55_poses.py / setup_orca.py"]
+        ORCA["orca_core<br/>calibration, tension, pose conversion"]
+    end
+    subgraph M55BOX["NuMaker-M55M1"]
+        FW["Phase 2 firmware<br/>main.c hub.c motion.c pose_table.h"]
+    end
+    subgraph M7CBOX["KM1M7C ×5"]
+        PT["Pass-through firmware (unchanged, not in this repository)"]
+    end
+    LS["LS level shifter ×5<br/>(hardware, no software)"]
+    SV["Dynamixel servo ×15<br/>(servo's own firmware)"]
+    KEIL -- "USB (Nu-Link flashing)" --> FW
+    PY -- "USB virtual COM 115200" --> FW
+    ORCA -- "same USB virtual COM" --> FW
+    FW -- "UART 1 Mbps ×5" --> PT
+    PT --> LS --> SV
+```
+
+| Hardware | Software it runs | Where the software is | Owner |
+|---|---|---|---|
+| PC (Windows) | Keil MDK + NuMaker-M55M1 BSP | Keil install folder; BSP folder called `<BSP>` | — |
+| PC | Python 3 + pyserial | `<whj_MCU>\m55_hub\1_phase1_pc_control\pc\`, `<whj_MCU>\m55_hub\2_phase2_buttons\pc\` | this repository |
+| PC | orca_core (calibration, tension, demo scripts) | `<orca_core>`; the hand's settings are in the folder of `config.yaml` (called `<hand settings>`) | official code + 2 files added in phase 1 |
+| M55M1 | Phase 2 firmware | Sources in `<whj_MCU>\m55_hub\2_phase2_buttons\firmware\M55_Hub6_P2\`; built in the Keil project at `<BSP>\SampleCode\StdDriver\UART_TxRxFunction\` | this repository |
+| KM1M7C ×5 | Pass-through firmware | Not in this repository, unchanged | — |
+| LS ×5 | None (level shifter circuit) | — | — |
+| Servo ×15 | Servo's own firmware | — | — |
+
+### 7.2 Exact folders and files
+
+`<whj_MCU>` = where you cloned this repository (GitHub `GuangxianZhu/whj_MCU`, branch `main`).
+
+| Item | Exact location | Use |
+|---|---|---|
+| Entry point | `<whj_MCU>\m55_hub\README.md` | Progress table, the four folders |
+| This document | `<whj_MCU>\m55_hub\说明文档\` (English in `en\`) | md, drawio, PDF |
+| Line-check script | `<whj_MCU>\m55_hub\1_phase1_pc_control\pc\hub_test.py` | status / loopback / scan / stress |
+| PC-side driver | `<whj_MCU>\m55_hub\1_phase1_pc_control\pc\m55hub.py` | Used by the other scripts and by orca_core; not run directly |
+| orca_core switch script | `<whj_MCU>\m55_hub\1_phase1_pc_control\pc\setup_orca.py` | Switches orca_core to "through the M55"; `--undo` switches back |
+| M55 version of buses.yaml | `<whj_MCU>\m55_hub\1_phase1_pc_control\pc\buses_m55.yaml` | Copied by setup_orca.py |
+| Pose table program | `<whj_MCU>\m55_hub\2_phase2_buttons\pc\m55_poses.py` | All phase 2 PC commands |
+| Saved pose table | `<whj_MCU>\m55_hub\2_phase2_buttons\pc\m55_poses_saved.json` | Written by `download`; read by `make-header`, `check`, `--from-file` |
+| Generated header | `<whj_MCU>\m55_hub\2_phase2_buttons\pc\pose_table.h` | Written by `make-header`; copy it into the Keil project folder |
+| Firmware sources (preferred) | `<whj_MCU>\m55_hub\2_phase2_buttons\firmware\M55_Hub6_P2\` | 7 files, copied into the Keil project folder |
+| Firmware single-file version (fallback) | `<whj_MCU>\m55_hub\2_phase2_buttons\firmware\replace_TxRx_main\main.c` | Replaces only `main.c` |
+| Keil project folder | `<BSP>\SampleCode\StdDriver\UART_TxRxFunction\` (`main.c`, `hub.c`, `motion.c`, `pose_table.h` etc. go here) | In Keil: right-click the `main.c` tab → Open Containing Folder |
+| Keil project file | The `.uvprojx` in the Keil subfolder of `<BSP>\SampleCode\StdDriver\UART_TxRxFunction\` (the one already in use) | Double-click to open in Keil |
+| Files added to orca_core | `<orca_core>\orca_core\hardware\m55hub.py`, `multibus_client.py` (old one kept as `.bak`) | Put there by setup_orca.py |
+| Hand settings | `<hand settings>\config.yaml`, `buses.yaml` (old one kept as `buses_6com.yaml`), `calibration.yaml` | Used by orca_core and `download` |
+| Phase 3 (not done) | `<whj_MCU>\m55_hub\3_phase3_no_pc\` | Later |
+| Simulator | `<whj_MCU>\m55_hub\0_virtual\Start-Virtual.bat` | Practice without hardware |
+
+### 7.3 Order and commands from scratch
+
+Do the next step only after the previous one passes. Commands are typed in the Windows command prompt; if `python` is not found, use `py`.
+
+| Step | Hardware | Where | Command or action | Pass |
+|---|---|---|---|---|
+| 1 Get the code | PC | any folder | `git clone https://github.com/GuangxianZhu/whj_MCU.git`; afterwards always `git pull` first | `whj_MCU\m55_hub\` exists |
+| 2 Python library | PC | any | `pip install pyserial` | No error |
+| 3 Firmware into the project | PC | `<BSP>\SampleCode\StdDriver\UART_TxRxFunction\` | Rename the original `main.c` to keep it; copy the 7 files of `M55_Hub6_P2\` here (do not overwrite your own `pose_table.h` if you already have one) | Files beside `main.c` |
+| 4 Build and flash | PC + M55M1 (USB) | Keil | Right-click group User → Add Existing Files → `hub.c`, `motion.c`; Project → Rebuild all target files → Flash → Download | `0 Error`, green LED blinks every second |
+| 5 Is the M55 alive | PC + M55M1 | `cd <whj_MCU>\m55_hub\1_phase1_pc_control\pc` | `python hub_test.py status` | `M55M1 found on COMx`, `hub firmware version 3` |
+| 6 Wiring | Power off; connect 5 M7C, LS, servos | — | TX, RX, GND of each line as in table 2.1; GND of all 6 boards tied together | Continuity beeper: every GND connected |
+| 7 Check servos | Everything powered (3.3 V, servo 12 V) | Same as step 5 | `python hub_test.py scan`, then `python hub_test.py stress` | All 15 IDs; `failed reads 0` |
+| 8 Switch orca_core to the M55 | Same | orca_core environment | `uv run python <whj_MCU>\m55_hub\1_phase1_pc_control\pc\setup_orca.py <hand settings>\config.yaml` | `[ OK ] done.` |
+| 9 orca_core controls the hand through the M55 | Same | `<orca_core>` | `uv run python scripts\neutral.py <config.yaml>`, then `uv run python examples\main_demo.py <config.yaml>` | Neutral pose, then open/grasp work |
+| 10 Make the pose table | Same; stop any orca_core program first | `<orca_core>` (orca_core environment) | `uv run python <whj_MCU>\m55_hub\2_phase2_buttons\pc\m55_poses.py download <config.yaml> --mirror --trim 7:-10` | Prints a 15-row table, saved as `pc\m55_poses_saved.json` |
+| 11 Check | Same | `<whj_MCU>\m55_hub\2_phase2_buttons\pc` | `python m55_poses.py check --mirror --trim 7:-10` | `[ OK ] READY` |
+| 12 Try motions from the command line | Same; hand on the 12 V switch | Same | `python m55_poses.py play open --ms 3000`, then `grasp`, `open`, `pinch` | Correct motions and directions |
+| 13 Table to header | PC | Same | `python m55_poses.py make-header --mirror --trim 7:-10` | `pc\pose_table.h` written |
+| 14 Table into the firmware | PC + M55M1 | Keil project folder | Copy `pc\pose_table.h` over the old one in `<BSP>\SampleCode\StdDriver\UART_TxRxFunction\`; Rebuild → Download | `0 Error` |
+| 15 Confirm it is built in | Everything powered | `<whj_MCU>\m55_hub\2_phase2_buttons\pc` | Without running download: `python m55_poses.py status` | `motors in table: 15` |
+| 16 Acceptance | Everything powered off and on, nothing running on the PC | On the board | Press BTN0, again; press BTN1, again | grasp / open; pinch / open |
+| 17 Finish | Same | `<whj_MCU>\m55_hub\2_phase2_buttons\pc` | `python m55_poses.py torque-off`, then power off | Hand relaxes |
+
+`--mirror --trim 7:-10` are the options this hand used at acceptance on 12-15; the options last actually used take precedence. Steps 10, 11 and 13 must use the same string.
+
+Daily use: power on → step 15 `status` → step 11 `check` → buttons or `play` → step 17.
+
+After re-tensioning or recalibrating: in `<orca_core>` run `uv run python scripts\tension.py <config.yaml>` and `uv run python scripts\calibrate.py <config.yaml>`, then redo steps 10–15.
+
+To go back to 6 COM ports connected directly to the M7C boards: `uv run python <whj_MCU>\m55_hub\1_phase1_pc_control\pc\setup_orca.py <config.yaml> --undo`.
