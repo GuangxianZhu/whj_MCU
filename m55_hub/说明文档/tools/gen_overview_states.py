@@ -151,7 +151,7 @@ T = {
         "m7c": ("M7C ×5", "转接板"), "sv": ("舵机 ×15", ""),
         # figure 1
         "cal": ["标定", "（量出这只手能动的范围）"],
-        "tab": ["位置表", "（把 张开 / 握拳 / 捏 3 个手势", "按标定范围换算成", "15 个舵机各自要转到的角度）", "用 download <config.yaml> 算出"],
+        "tab": ["位置表", "（把 张开 / 握拳 / 捏 3 个手势", "按标定范围换算成", "15 个舵机各自要转到的角度）"],
         "send": ["发命令给 M55"],
         "keil": ["编进固件（图 1、图 2 都用这张表）", "make-header → pose_table.h → Keil 烧录"],
         "boot1": ["上电", "读出固件里的位置表"],
@@ -180,7 +180,7 @@ T = {
         "pc": ("PC", "(when connected)"), "op": ("Operator", ""), "m55": ("M55M1", "main board"),
         "m7c": ("M7C ×5", "adapter boards"), "sv": ("Servos ×15", ""),
         "cal": ["Calibrate", "(measure this hand's range)"],
-        "tab": ["Position table", "(open / grasp / pinch, converted", "with the calibrated range into the", "angle each of the 15 servos turns to)", "made by: download <config.yaml>"],
+        "tab": ["Position table", "(open / grasp / pinch, converted", "with the calibrated range into the", "angle each of the 15 servos turns to)"],
         "send": ["Send commands to M55"],
         "keil": ["Build table into firmware", "make-header → pose_table.h → Keil flash"],
         "boot1": ["Power on", "load the built-in position table"],
@@ -216,7 +216,7 @@ def fig_with_pc(lang):
     f.lane("sv", 650, 770, *t["sv"])
     # PC: 1 calibrate -> 2 table -> 3 send / 3b keil
     f.box(325, 140, 230, 70, "pc", t["cal"], "1")
-    f.box(600, 140, 280, 140, "pc", t["tab"], "2")
+    f.box(600, 140, 280, 120, "pc", t["tab"], "2")
     f.box(940, 95, 350, 56, "pc", t["send"], "3")
     f.box(940, 210, 350, 56, "pc", t["keil"], "3b", dashed=True)
     f.start(178, 140)

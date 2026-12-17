@@ -21,14 +21,13 @@
 <text x="212.0" y="112.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">1</text>
 <text x="325" y="135.0" text-anchor="middle" font-weight="bold" font-size="16">标定</text>
 <text x="325" y="155.0" text-anchor="middle" font-size="13" fill="#444">（量出这只手能动的范围）</text>
-<rect x="460.0" y="70.0" width="280" height="140" rx="12" fill="#fff" stroke="#3B78C2" stroke-width="2" filter="url(#s)"/>
-<circle cx="462.0" cy="72.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
-<text x="462.0" y="77.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">2</text>
-<text x="600" y="105.0" text-anchor="middle" font-weight="bold" font-size="16">位置表</text>
-<text x="600" y="125.0" text-anchor="middle" font-size="13" fill="#444">（把 张开 / 握拳 / 捏 3 个手势</text>
-<text x="600" y="145.0" text-anchor="middle" font-size="13" fill="#444">按标定范围换算成</text>
-<text x="600" y="165.0" text-anchor="middle" font-size="13" fill="#444">15 个舵机各自要转到的角度）</text>
-<text x="600" y="185.0" text-anchor="middle" font-size="13" fill="#444">用 download &lt;config.yaml&gt; 算出</text>
+<rect x="460.0" y="80.0" width="280" height="120" rx="12" fill="#fff" stroke="#3B78C2" stroke-width="2" filter="url(#s)"/>
+<circle cx="462.0" cy="82.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
+<text x="462.0" y="87.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">2</text>
+<text x="600" y="115.0" text-anchor="middle" font-weight="bold" font-size="16">位置表</text>
+<text x="600" y="135.0" text-anchor="middle" font-size="13" fill="#444">（把 张开 / 握拳 / 捏 3 个手势</text>
+<text x="600" y="155.0" text-anchor="middle" font-size="13" fill="#444">按标定范围换算成</text>
+<text x="600" y="175.0" text-anchor="middle" font-size="13" fill="#444">15 个舵机各自要转到的角度）</text>
 <rect x="765.0" y="67.0" width="350" height="56" rx="12" fill="#fff" stroke="#3B78C2" stroke-width="2" filter="url(#s)"/>
 <circle cx="767.0" cy="69.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
 <text x="767.0" y="74.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">3</text>
