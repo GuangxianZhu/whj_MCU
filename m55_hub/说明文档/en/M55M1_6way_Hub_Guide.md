@@ -40,7 +40,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph PC["PC: prepares the data"]
-        P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 3 hand shapes open / grasp / pinch<br/>into a target position for every servo"])
+        P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 3 hand shapes open / grasp / pinch<br/>into a target position for every servo<br/>(position table)"])
         P2 --> P3(["send this position table to the M55"])
     end
     N0["Note: calibration = bend each finger slowly all the way, then straighten it all the way<br/>and write down both end positions of every servo, that is its range"]:::note
