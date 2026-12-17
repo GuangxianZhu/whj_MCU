@@ -8,22 +8,22 @@ In one sentence: the PC uses a single USB cable to the M55M1. The M55M1 drives 5
 flowchart LR
     PC["PC<br/>orca_core / test scripts"] -- "USB virtual COM<br/>UART0 115200" --> M55["M55M1<br/>hub + motion player<br/>BTN0 / BTN1"]
     M55 -- "UART1 1 Mbps" --> B0["M7C board 0<br/>index 7 8 9"]
-    B0 --> LS0["LS level shifter<br/>+ half-duplex DATA"]
+    B0 --> LS0["LS level shifter<br/>+ TTL half-duplex"]
     LS0 --> S0["servo ×3"]
     M55 -- "UART7" --> B1["M7C board 1<br/>middle 6 17 2"]
-    B1 --> LS1["LS level shifter<br/>+ half-duplex DATA"]
+    B1 --> LS1["LS level shifter<br/>+ TTL half-duplex"]
     LS1 --> S1["servo ×3"]
     M55 -- "UART3" --> B2["M7C board 2<br/>ring 5 4 3"]
-    B2 --> LS2["LS level shifter<br/>+ half-duplex DATA"]
+    B2 --> LS2["LS level shifter<br/>+ TTL half-duplex"]
     LS2 --> S2["servo ×3"]
     M55 -- "UART4" --> B3["M7C board 3<br/>pinky 14 15 16"]
-    B3 --> LS3["LS level shifter<br/>+ half-duplex DATA"]
+    B3 --> LS3["LS level shifter<br/>+ TTL half-duplex"]
     LS3 --> S3["servo ×3"]
     M55 -- "UART5" --> B4["M7C board 4<br/>thumb 13 12 11"]
-    B4 --> LS4["LS level shifter<br/>+ half-duplex DATA"]
+    B4 --> LS4["LS level shifter<br/>+ TTL half-duplex"]
     LS4 --> S4["servo ×3"]
     M55 -. "UART6 (off)" .-> B5["M7C board 5<br/>wrist 1 + 10"]
-    B5 -.-> LS5["LS level shifter<br/>+ half-duplex DATA"]
+    B5 -.-> LS5["LS level shifter<br/>+ TTL half-duplex"]
     LS5 -.-> S5["servo ×2"]
 ```
 
@@ -77,7 +77,7 @@ What the M55 does not do (still on the PC): calibration, conversion from pose to
 | Wires per line | 3: M55 TX → M7C RX, M55 RX ← M7C TX, GND ↔ GND (grounds of all boards tied together) |
 | M55 ↔ M7C ↔ servos | 1 Mbps, 8N1 (1 byte = 10 µs), `BUS_BAUD` in `main.c` |
 | PC ↔ M55 | 115200, 8N1; `PC_BAUD` in `main.c` must equal `M55HUB_BAUD` on the PC |
-| Behind the M7C | M7C pass-through → level shifter (3.3 V ⇄ 5 V) → single-wire half-duplex DATA → 3 servos |
+| Behind the M7C | M7C pass-through → level shifter (3.3 V ⇄ 5 V) → single-wire TTL half-duplex → 3 servos |
 | Logic level | 3.3 V UART |
 
 ### 2.2 Frame format
@@ -241,7 +241,7 @@ sequenceDiagram
     loop Once per board (board 0 → 4, parallel: false)
         ORCA->>M55: 00 + Sync Read present position (ID 7 8 9)
         M55->>B0: Board number removed, UART1 1 Mbps
-        B0->>SA: Pass-through, level shifter, half duplex
+        B0->>SA: Pass-through, level shifter, TTL half-duplex
         SA-->>B0: 3 Status packets
         B0-->>M55: Pass-through
         M55-->>ORCA: 00 put in front of each packet
@@ -580,22 +580,22 @@ Old (PC directly to 6 × M7C):
 flowchart LR
     PC["PC orca_core<br/>calibration, pose conversion<br/>read positions, interpolation<br/>write 6 boards every 20 ms<br/>decides which motion"]
     PC -- "USB" --> M1["M7C 1 pass-through<br/>index 7 8 9"]
-    M1 --> L1["LS level shifter<br/>+ half-duplex DATA"]
+    M1 --> L1["LS level shifter<br/>+ TTL half-duplex"]
     L1 --> S1["servo ×3"]
     PC -- "USB" --> M2["M7C 2 pass-through<br/>middle 6 17 2"]
-    M2 --> L2["LS level shifter<br/>+ half-duplex DATA"]
+    M2 --> L2["LS level shifter<br/>+ TTL half-duplex"]
     L2 --> S2["servo ×3"]
     PC -- "USB" --> M3["M7C 3 pass-through<br/>ring 5 4 3"]
-    M3 --> L3["LS level shifter<br/>+ half-duplex DATA"]
+    M3 --> L3["LS level shifter<br/>+ TTL half-duplex"]
     L3 --> S3["servo ×3"]
     PC -- "USB" --> M4["M7C 4 pass-through<br/>pinky 14 15 16"]
-    M4 --> L4["LS level shifter<br/>+ half-duplex DATA"]
+    M4 --> L4["LS level shifter<br/>+ TTL half-duplex"]
     L4 --> S4["servo ×3"]
     PC -- "USB" --> M5["M7C 5 pass-through<br/>thumb 13 12 11"]
-    M5 --> L5["LS level shifter<br/>+ half-duplex DATA"]
+    M5 --> L5["LS level shifter<br/>+ TTL half-duplex"]
     L5 --> S5["servo ×3"]
     PC -- "USB" --> M6["M7C 6 pass-through<br/>wrist 1 10"]
-    M6 --> L6["LS level shifter<br/>+ half-duplex DATA"]
+    M6 --> L6["LS level shifter<br/>+ TTL half-duplex"]
     L6 --> S6["servo ×2"]
 ```
 
@@ -606,22 +606,22 @@ flowchart LR
     PC["PC orca_core<br/>calibration, pose conversion<br/>makes the pose table once, downloads it<br/>(not needed when running on buttons)"]
     PC -- "1 USB<br/>UART0 115200" --> M55["M55M1 (new)<br/>forwarding by board number<br/>motion player: read, check, interpolate<br/>write 5 boards every 20 ms<br/>buttons BTN0 / BTN1 pick the motion"]
     M55 -- "UART1" --> B0["M7C board 0 pass-through<br/>index 7 8 9"]
-    B0 --> L0["LS level shifter<br/>+ half-duplex DATA"]
+    B0 --> L0["LS level shifter<br/>+ TTL half-duplex"]
     L0 --> S0["servo ×3"]
     M55 -- "UART7" --> B1["M7C board 1 pass-through<br/>middle 6 17 2"]
-    B1 --> L1["LS level shifter<br/>+ half-duplex DATA"]
+    B1 --> L1["LS level shifter<br/>+ TTL half-duplex"]
     L1 --> S1["servo ×3"]
     M55 -- "UART3" --> B2["M7C board 2 pass-through<br/>ring 5 4 3"]
-    B2 --> L2["LS level shifter<br/>+ half-duplex DATA"]
+    B2 --> L2["LS level shifter<br/>+ TTL half-duplex"]
     L2 --> S2["servo ×3"]
     M55 -- "UART4" --> B3["M7C board 3 pass-through<br/>pinky 14 15 16"]
-    B3 --> L3["LS level shifter<br/>+ half-duplex DATA"]
+    B3 --> L3["LS level shifter<br/>+ TTL half-duplex"]
     L3 --> S3["servo ×3"]
     M55 -- "UART5" --> B4["M7C board 4 pass-through<br/>thumb 13 12 11"]
-    B4 --> L4["LS level shifter<br/>+ half-duplex DATA"]
+    B4 --> L4["LS level shifter<br/>+ TTL half-duplex"]
     L4 --> S4["servo ×3"]
     M55 -. "UART6 (off)" .-> B5["M7C board 5 pass-through<br/>wrist 1 10"]
-    B5 -.-> L5["LS level shifter<br/>+ half-duplex DATA"]
+    B5 -.-> L5["LS level shifter<br/>+ TTL half-duplex"]
     L5 -.-> S5["servo ×2"]
 ```
 
@@ -637,7 +637,7 @@ flowchart LR
 | Checks before moving (mode, range, whole turn) | PC, when orca_core connects | PC, when orca_core connects | **M55, before every move** |
 | Which board a packet goes to | PC (6 COM ports) | **M55** (board number) | **M55** |
 | Pass-through to the servos | M7C | M7C | M7C (firmware unchanged) |
-| Level shifting, half duplex | LS | LS | LS |
+| Level shifting, TTL half-duplex | LS | LS | LS |
 | PC to boards | 6 USB cables | 1 USB cable | 1 USB cable; PC software not needed when running on buttons |
 | Wrist line | board 6 | board 5, off | board 5, off |
 
@@ -735,7 +735,7 @@ sequenceDiagram
     participant B2 as M7C board 2<br/>ring 5/4/3
     participant B3 as M7C board 3<br/>pinky 14/15/16
     participant B4 as M7C board 4<br/>thumb 13/12/11
-    participant T as LS + half-duplex DATA ×5
+    participant T as LS + TTL half-duplex ×5
     participant SA as Servos ×15
 
     BTN->>M55: Pressed (hand is open → grasp)
