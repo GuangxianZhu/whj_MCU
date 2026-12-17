@@ -39,33 +39,34 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph PC["PC: calibration, pose table"]
-        P1(["calibrate, make pose table<br/>orca_core"]) --> P2(["download table to the M55"])
-        N1["Note: pose table = target positions of 15 servos × 4 poses<br/>orca_core poses are joint bend in %<br/>converted to servo positions with this hand's calibration"]:::note
-        P1 -.- N1
+    subgraph PC["PC: prepares the data"]
+        P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 4 hand shapes open / grasp / pinch / neutral<br/>into a target position for every servo"])
+        P2 --> P3(["send this position table to the M55"])
+        N1["Note: the position table is like a cheat sheet<br/>for each hand shape, where each of the 15 servos should go<br/>every hand differs, so measure first, then convert"]:::note
+        P2 -.- N1
     end
-    subgraph M55["M55M1: table, buttons, motion"]
-        M1(["power-on<br/>load table from firmware"]) --> M2(["idle<br/>wait for a button"])
-        M2 -- "button / PLAY" --> M3(["moving<br/>read → check → write every 20 ms"])
-        M3 -- "done or check failed" --> M2
+    subgraph M55["M55M1 (main board): remembers the table, moves the hand on a button"]
+        M1(["power on<br/>load the stored position table"]) --> M2(["waiting<br/>for a button press"])
+        M2 -- "button pressed" --> M3(["move the hand<br/>first check where each servo is and that it is OK<br/>then turn step by step to the target"])
+        M3 -- "done, or something wrong so no move" --> M2
     end
-    subgraph M7C["M7C ×5: pass-through"]
-        C1(["pass-through<br/>no decisions"])
+    subgraph M7C["M7C ×5 (adapter boards): pass everything through"]
+        C1(["pass through<br/>no decisions"])
     end
-    subgraph SV["Servos ×15: execution"]
-        S1(["torque off, relaxed"]) -- "torque on" --> S2(["track goal position<br/>hold with force"])
-        S2 -- "TORQUE_OFF" --> S1
+    subgraph SV["Servos ×15 (motors): actually move the hand"]
+        S1(["no force, hand is limp"]) -- "start applying force" --> S2(["turn to the target<br/>and hold it with force"])
+        S2 -- "stop applying force" --> S1
     end
-    P2 -- "download table" --> M2
-    M3 -- "read, write" --> C1
-    C1 -- "LS + TTL half-duplex" --> S2
-    SV -. "Status replies to reads" .-> C1
+    P3 -- "send the position table" --> M2
+    M2 -. "reply: received" .-> P3
+    M3 -- "ask position / send move command" --> C1
+    C1 -- "via level shifter LS + TTL half-duplex line" --> S2
+    SV -. "answer: current position" .-> C1
     C1 -. "passed back" .-> M3
     classDef note fill:#fff8c4,stroke:#c9b458,color:#333
-    M2 -. "reply: accepted" .-> P2
 ```
 
-Solid = sent, dashed = reply. Reads (control mode, position) get replies; writes (current, goal, torque) are Sync Writes and the servos send no reply. Details: every step of "moving" is in 8.3, every message in the sequence diagrams of section 3.
+Solid = sent, dashed = answer. Only "ask position" gets an answer, the servos do not answer a "send move command". Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
 
 ## 1. What the M55M1 does
 
