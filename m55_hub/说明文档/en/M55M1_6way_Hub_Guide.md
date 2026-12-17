@@ -52,8 +52,7 @@ flowchart TB
         C1(["pass through<br/>no decisions"])
     end
     subgraph SV["Servos ×15 (motors): actually move the hand"]
-        S1(["no force, hand is limp"]) -- "start applying force" --> S2(["turn to the target<br/>and hold it with force"])
-        S2 -- "stop applying force" --> S1
+        S2(["turn to the target<br/>and hold it there"])
     end
     P3 -- "send the position table" --> M2
     M2 -. "reply: received" .-> P3
