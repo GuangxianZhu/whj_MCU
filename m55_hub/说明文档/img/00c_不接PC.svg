@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="760" viewBox="0 0 1620 760" font-family="'WenQuanYi Zen Hei', sans-serif" font-size="15" fill="#222">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9" fill="none" stroke="#666" stroke-width="1.6"/></marker><filter id="s" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-opacity="0.18"/></filter></defs>
+<rect width="1620" height="760" fill="#fff"/>
+<rect x="20" y="20" width="1580" height="150" fill="#F2F7FD" stroke="#c8c8c8"/>
+<rect x="20" y="20" width="130" height="150" fill="#3B78C2"/>
+<text x="85" y="101.0" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">操作者</text>
+<rect x="20" y="170" width="1580" height="240" fill="#F1F8EF" stroke="#c8c8c8"/>
+<rect x="20" y="170" width="130" height="240" fill="#3E8E3A"/>
+<text x="85" y="284.0" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">M55M1</text>
+<text x="85" y="306.0" text-anchor="middle" fill="#fff" font-size="13">主控板</text>
+<rect x="20" y="410" width="1580" height="120" fill="#FDF6EC" stroke="#c8c8c8"/>
+<rect x="20" y="410" width="130" height="120" fill="#C97A16"/>
+<text x="85" y="464.0" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">M7C ×5</text>
+<text x="85" y="486.0" text-anchor="middle" fill="#fff" font-size="13">转接板</text>
+<rect x="20" y="530" width="1580" height="120" fill="#F6F1FB" stroke="#c8c8c8"/>
+<rect x="20" y="530" width="130" height="120" fill="#7A4FB0"/>
+<text x="85" y="596.0" text-anchor="middle" fill="#fff" font-size="18" font-weight="bold">舵机 ×15</text>
+<rect x="165.0" y="245.0" width="330" height="90" rx="12" fill="#FAFAFA" stroke="#888888" stroke-width="2" stroke-dasharray="6 4" filter="url(#s)"/>
+<text x="330" y="275.0" text-anchor="middle" font-weight="bold" font-size="16">前提</text>
+<text x="330" y="295.0" text-anchor="middle" font-size="13" fill="#444">位置表已编进 M55 固件</text>
+<text x="330" y="315.0" text-anchor="middle" font-size="13" fill="#444">（pose_table.h，做法见图 1 的 3b）</text>
+<circle cx="518" cy="290" r="9" fill="#222"/>
+<rect x="550.0" y="262.0" width="220" height="56" rx="12" fill="#fff" stroke="#3E8E3A" stroke-width="2" filter="url(#s)"/>
+<circle cx="552.0" cy="264.0" r="14" fill="#3E8E3A" stroke="#fff" stroke-width="2"/>
+<text x="552.0" y="269.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">1</text>
+<text x="660" y="295.0" text-anchor="middle" font-weight="bold" font-size="16">上电读表</text>
+<rect x="850.0" y="258.0" width="180" height="64" rx="12" fill="#fff" stroke="#3E8E3A" stroke-width="2" filter="url(#s)"/>
+<circle cx="852.0" cy="260.0" r="14" fill="#3E8E3A" stroke="#fff" stroke-width="2"/>
+<text x="852.0" y="265.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">2</text>
+<text x="940" y="295.0" text-anchor="middle" font-weight="bold" font-size="16">等按键</text>
+<rect x="1150.0" y="258.0" width="200" height="64" rx="12" fill="#fff" stroke="#3E8E3A" stroke-width="2" filter="url(#s)"/>
+<circle cx="1152.0" cy="260.0" r="14" fill="#3E8E3A" stroke="#fff" stroke-width="2"/>
+<text x="1152.0" y="265.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">3</text>
+<text x="1250" y="285.0" text-anchor="middle" font-weight="bold" font-size="16">检查后</text>
+<text x="1250" y="305.0" text-anchor="middle" font-size="13" fill="#444">一步步动手</text>
+<rect x="790.0" y="50.0" width="300" height="90" rx="12" fill="#FFFDF4" stroke="#3B78C2" stroke-width="2" stroke-dasharray="6 4" filter="url(#s)"/>
+<circle cx="792.0" cy="52.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
+<text x="792.0" y="57.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">A</text>
+<text x="940" y="80.0" text-anchor="middle" font-weight="bold" font-size="16">按 BTN0 / BTN1</text>
+<text x="940" y="100.0" text-anchor="middle" font-size="13" fill="#444">BTN0：握拳 ⇄ 张开</text>
+<text x="940" y="120.0" text-anchor="middle" font-size="13" fill="#444">BTN1：捏 ⇄ 张开</text>
+<rect x="1395.0" y="445.0" width="170" height="50" rx="12" fill="#fff" stroke="#C97A16" stroke-width="2" filter="url(#s)"/>
+<circle cx="1397.0" cy="447.0" r="14" fill="#C97A16" stroke="#fff" stroke-width="2"/>
+<text x="1397.0" y="452.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">4</text>
+<text x="1480" y="475.0" text-anchor="middle" font-weight="bold" font-size="16">原样转发</text>
+<rect x="1370.0" y="565.0" width="220" height="50" rx="12" fill="#fff" stroke="#7A4FB0" stroke-width="2" filter="url(#s)"/>
+<circle cx="1372.0" cy="567.0" r="14" fill="#7A4FB0" stroke="#fff" stroke-width="2"/>
+<text x="1372.0" y="572.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">5</text>
+<text x="1480" y="595.0" text-anchor="middle" font-weight="bold" font-size="16">转到目标并保持</text>
+<polyline points="527,290 550,290" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="770,290 850,290" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="810" y="282" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">上电后</text>
+<polyline points="940,140 940,258" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="948" y="205" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">A  按键</text>
+<polyline points="1030,280 1150,280" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="1090" y="272" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">按键后</text>
+<polyline points="1150,302 1030,302" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="1090" y="320" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">做完 / 异常停</text>
+<polyline points="1350,280 1460,280 1460,445" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="1405" y="246" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">问位置 /</text>
+<text x="1405" y="263" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">转动指令</text>
+<polyline points="1500,445 1500,302 1350,302" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
+<text x="1508" y="380" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">转回</text>
+<polyline points="1460,495 1460,565" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="1452" y="522" text-anchor="end" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">LS +</text>
+<text x="1452" y="539" text-anchor="end" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">TTL 半双工</text>
+<polyline points="1500,565 1500,495" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
+<text x="1508" y="535" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">当前位置</text>
+<circle cx="40" cy="690" r="8" fill="#222"/>
+<text x="56" y="695" font-size="14">起点</text>
+<polyline points="150,690 200,690" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="210" y="695" font-size="14">发出</text>
+<polyline points="300,690 350,690" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
+<text x="360" y="695" font-size="14">回答</text>
+<rect x="450" y="678" width="44" height="24" rx="6" fill="#FFFDF4" stroke="#3E8E3A" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="504" y="695" font-size="14">人的操作</text>
+<text x="30" y="730" font-size="14" fill="#333" xml:space="preserve">编号：1→5 按一次键的顺序，做完回到 2 等下一次按键   A 触发：按板上按键   不需要 PC</text>
+</svg>
