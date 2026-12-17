@@ -29,11 +29,10 @@
 <text x="600" y="145.0" text-anchor="middle" font-size="13" fill="#444">按标定范围换算成</text>
 <text x="600" y="165.0" text-anchor="middle" font-size="13" fill="#444">15 个舵机各自要转到的角度）</text>
 <text x="600" y="185.0" text-anchor="middle" font-size="13" fill="#444">用 download &lt;config.yaml&gt; 算出</text>
-<rect x="765.0" y="60.0" width="350" height="70" rx="12" fill="#fff" stroke="#3B78C2" stroke-width="2" filter="url(#s)"/>
-<circle cx="767.0" cy="62.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
-<text x="767.0" y="67.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">3</text>
-<text x="940" y="90.0" text-anchor="middle" font-weight="bold" font-size="16">发命令给 M55</text>
-<text x="940" y="110.0" text-anchor="middle" font-size="13" fill="#444">play · stop · torque-off · status · check</text>
+<rect x="765.0" y="67.0" width="350" height="56" rx="12" fill="#fff" stroke="#3B78C2" stroke-width="2" filter="url(#s)"/>
+<circle cx="767.0" cy="69.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
+<text x="767.0" y="74.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">3</text>
+<text x="940" y="100.0" text-anchor="middle" font-weight="bold" font-size="16">发命令给 M55</text>
 <rect x="765.0" y="182.0" width="350" height="56" rx="12" fill="#FFFDF4" stroke="#3B78C2" stroke-width="2" stroke-dasharray="6 4" filter="url(#s)"/>
 <circle cx="767.0" cy="184.0" r="14" fill="#3B78C2" stroke="#fff" stroke-width="2"/>
 <text x="767.0" y="189.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">3b</text>
@@ -57,12 +56,11 @@
 <text x="1400" y="340.0" text-anchor="middle" font-weight="bold" font-size="16">play：动手</text>
 <text x="1400" y="360.0" text-anchor="middle" font-size="13" fill="#444">先检查，再一步步</text>
 <text x="1400" y="380.0" text-anchor="middle" font-size="13" fill="#444">转到位置表的角度</text>
-<rect x="1220.0" y="430.0" width="360" height="76" rx="12" fill="#fff" stroke="#3E8E3A" stroke-width="2" filter="url(#s)"/>
-<circle cx="1222.0" cy="432.0" r="14" fill="#3E8E3A" stroke="#fff" stroke-width="2"/>
-<text x="1222.0" y="437.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">5b</text>
-<text x="1400" y="453.0" text-anchor="middle" font-weight="bold" font-size="16">其他命令（手不动）</text>
-<text x="1400" y="473.0" text-anchor="middle" font-size="13" fill="#444">status 查状态 · check 读全部舵机</text>
-<text x="1400" y="493.0" text-anchor="middle" font-size="13" fill="#444">stop 停止 · torque-off 断力</text>
+<rect x="1220.0" y="436.0" width="360" height="64" rx="12" fill="#fff" stroke="#3E8E3A" stroke-width="2" filter="url(#s)"/>
+<circle cx="1222.0" cy="438.0" r="14" fill="#3E8E3A" stroke="#fff" stroke-width="2"/>
+<text x="1222.0" y="443.0" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">5b</text>
+<text x="1400" y="463.0" text-anchor="middle" font-weight="bold" font-size="16">其他命令（手不动）</text>
+<text x="1400" y="483.0" text-anchor="middle" font-size="13" fill="#444">status · check · stop · torque-off</text>
 <circle cx="178" cy="380" r="9" fill="#222"/>
 <polyline points="187,380 210,380" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
 <polyline points="440,380 1000,380" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
@@ -72,11 +70,9 @@
 <polyline points="1170,348 1170,115 1115,115" fill="none" stroke="#666" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#d)"/>
 <text x="1178" y="300" text-anchor="start" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">回答</text>
 <polyline points="1200,360 1295,360" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
-<text x="1247" y="352" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">play</text>
 <polyline points="1295,382 1200,382" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
 <text x="1247" y="400" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">做完 / stop</text>
 <polyline points="1080,412 1080,455 1220,455" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
-<text x="1150" y="449" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">其他命令</text>
 <polyline points="1220,485 1040,485 1040,412" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#a)"/>
 <text x="1130" y="503" text-anchor="middle" font-size="13" fill="#333" stroke="#fff" stroke-width="4" paint-order="stroke">完成</text>
 <rect x="1535.0" y="565.0" width="170" height="50" rx="12" fill="#fff" stroke="#C97A16" stroke-width="2" filter="url(#s)"/>

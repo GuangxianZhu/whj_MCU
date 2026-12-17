@@ -152,13 +152,13 @@ T = {
         # figure 1
         "cal": ["标定", "（量出这只手能动的范围）"],
         "tab": ["位置表", "（把 张开 / 握拳 / 捏 3 个手势", "按标定范围换算成", "15 个舵机各自要转到的角度）", "用 download <config.yaml> 算出"],
-        "send": ["发命令给 M55", "play · stop · torque-off · status · check"],
+        "send": ["发命令给 M55"],
         "keil": ["编进固件（图 1、图 2 都用这张表）", "make-header → pose_table.h → Keil 烧录"],
         "boot1": ["上电", "读出固件里的位置表"],
         "wait1": ["等命令"],
         "move": ["检查后", "一步步动手"],
         "play": ["play：动手", "先检查，再一步步", "转到位置表的角度"],
-        "cmd": ["其他命令（手不动）", "status 查状态 · check 读全部舵机", "stop 停止 · torque-off 断力"],
+        "cmd": ["其他命令（手不动）", "status · check · stop · torque-off"],
         "fwd": ["原样转发"],
         "hold": ["转到目标并保持"],
         "f1": {"cmd": "命令", "ans": "回答", "boot": "上电后", "play": "play", "done": "做完 / stop",
@@ -181,13 +181,13 @@ T = {
         "m7c": ("M7C ×5", "adapter boards"), "sv": ("Servos ×15", ""),
         "cal": ["Calibrate", "(measure this hand's range)"],
         "tab": ["Position table", "(open / grasp / pinch, converted", "with the calibrated range into the", "angle each of the 15 servos turns to)", "made by: download <config.yaml>"],
-        "send": ["Send commands to M55", "play · stop · torque-off · status · check"],
+        "send": ["Send commands to M55"],
         "keil": ["Build table into firmware", "make-header → pose_table.h → Keil flash"],
         "boot1": ["Power on", "load the built-in position table"],
         "wait1": ["Wait for command"],
         "move": ["Check, then", "move step by step"],
         "play": ["play: move the hand", "check, then step by step", "to the table angles"],
-        "cmd": ["Other commands (no motion)", "status · check (read all servos)", "stop · torque-off (servos go slack)"],
+        "cmd": ["Other commands (no motion)", "status · check · stop · torque-off"],
         "fwd": ["Pass through"],
         "hold": ["Go to target and hold"],
         "f1": {"cmd": "command", "ans": "answer", "boot": "after power-on", "play": "play", "done": "done / stop",
@@ -217,7 +217,7 @@ def fig_with_pc(lang):
     # PC: 1 calibrate -> 2 table -> 3 send / 3b keil
     f.box(325, 140, 230, 70, "pc", t["cal"], "1")
     f.box(600, 140, 280, 140, "pc", t["tab"], "2")
-    f.box(940, 95, 350, 70, "pc", t["send"], "3")
+    f.box(940, 95, 350, 56, "pc", t["send"], "3")
     f.box(940, 210, 350, 56, "pc", t["keil"], "3b", dashed=True)
     f.start(178, 140)
     f.arrow([(187, 140), (210, 140)])
@@ -228,7 +228,7 @@ def fig_with_pc(lang):
     f.box(325, 380, 230, 64, "m55", t["boot1"])
     f.box(1100, 380, 200, 64, "m55", t["wait1"], "4")
     f.box(1400, 355, 210, 76, "m55", t["play"], "5a")
-    f.box(1400, 468, 360, 76, "m55", t["cmd"], "5b")
+    f.box(1400, 468, 360, 64, "m55", t["cmd"], "5b")
     f.start(178, 380)
     f.arrow([(187, 380), (210, 380)])
     f.arrow([(440, 380), (1000, 380)])
@@ -240,11 +240,9 @@ def fig_with_pc(lang):
     f.label(1178, 300, L["ans"], "start")
     # M55 internal
     f.arrow([(1200, 360), (1295, 360)])
-    f.label(1247, 352, L["play"])
     f.arrow([(1295, 382), (1200, 382)])
     f.label(1247, 400, L["done"])
     f.arrow([(1080, 412), (1080, 455), (1220, 455)])
-    f.label(1150, 449, L["other"])
     f.arrow([(1220, 485), (1040, 485), (1040, 412)])
     f.label(1130, 503, L["back"])
     # M55 <-> M7C <-> servos
