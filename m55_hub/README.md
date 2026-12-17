@@ -1,6 +1,6 @@
 # M55M1 六路分发：四个文件夹
 
-**给别人看的说明（功能、通信和数据格式、时序图、PC 操作、软件位置）：[说明文档/M55M1六路分发_说明.md](说明文档/M55M1六路分发_说明.md)**，PDF 在 [说明文档/pdf/](说明文档/pdf/)，draw.io 在 [说明文档/M55M1六路分发_时序图.drawio](说明文档/M55M1六路分发_时序图.drawio)。
+**给别人看的说明（功能、通信和数据格式、时序图、PC 操作、软件位置）：[说明文档/M55M1六路分发_说明.md](说明文档/M55M1六路分发_说明.md)**，PDF 在 [说明文档/pdf/](说明文档/pdf/)，draw.io 在 [说明文档/M55M1六路分发_时序图.drawio](说明文档/M55M1六路分发_时序图.drawio)。英文版：[说明文档/en/M55M1_6way_Hub_Guide.md](说明文档/en/M55M1_6way_Hub_Guide.md)（PDF、drawio 在同一文件夹）。
 
 **[打开上位机与整机在线演示](https://guangxianzhu.github.io/whj_MCU/#pc)**。在同一场景操作 3.5 寸 OLED、观察 ORCA v2 左手动作、回看 PC 和板卡之间的收发帧。切换到「手部结构 → 指令教学」可暂停、单步、检查寄存器、CRC 和 UART 位序。[本地启动和操作说明](0_virtual/README.md)
 
