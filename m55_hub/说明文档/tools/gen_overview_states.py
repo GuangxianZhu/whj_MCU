@@ -151,20 +151,20 @@ T = {
         "m7c": ("M7C ×5", "转接板"), "sv": ("舵机 ×15", ""),
         # figure 1
         "cal": ["标定", "（量出这只手能动的范围）"],
-        "tab": ["位置表", "（把 张开 / 握拳 / 捏 3 个手势", "按标定范围换算成", "15 个舵机各自要转到的角度）"],
-        "send": ["发命令给 M55", "download（下载位置表，断电就没）", "play · stop · torque-off · status · check"],
-        "keil": ["编进固件（给图 2 用）", "make-header → pose_table.h → Keil 烧录"],
-        "boot1": ["上电", "读出固件里的表（若有）"],
+        "tab": ["位置表", "（把 张开 / 握拳 / 捏 3 个手势", "按标定范围换算成", "15 个舵机各自要转到的角度）", "用 download <config.yaml> 算出"],
+        "send": ["发命令给 M55", "play · stop · torque-off · status · check"],
+        "keil": ["编进固件（图 1、图 2 都用这张表）", "make-header → pose_table.h → Keil 烧录"],
+        "boot1": ["上电", "读出固件里的位置表"],
         "wait1": ["等命令"],
         "move": ["检查后", "一步步动手"],
         "play": ["play：动手", "先检查，再一步步", "转到位置表的角度"],
-        "cmd": ["其他命令（手不动）", "download 收表 · status 查状态", "check 读全部舵机 · stop 停止 · torque-off 断力"],
+        "cmd": ["其他命令（手不动）", "status 查状态 · check 读全部舵机", "stop 停止 · torque-off 断力"],
         "fwd": ["原样转发"],
         "hold": ["转到目标并保持"],
         "f1": {"cmd": "命令", "ans": "回答", "boot": "上电后", "play": "play", "done": "做完 / stop",
                "other": "其他命令", "back": "完成", "ask": ["问位置 /", "转动指令"], "ret": "转回",
                "tq": "关力矩 / 读舵机", "bus": ["LS +", "TTL 半双工"], "pos": "当前位置"},
-        "o1": "编号：1→3 PC 准备并发命令（3b 编进固件，给图 2 用）   4→7 M55 收到命令后的顺序（5a play 动手 / 5b 其他命令，手不动）",
+        "o1": "编号：1→3 PC 准备并发命令（3b 把位置表编进固件）   4→7 M55 收到命令后的顺序（5a play 动手 / 5b 其他命令，手不动）",
         # figure 2
         "pre": ["前提", "位置表已编进 M55 固件", "（pose_table.h，做法见图 1 的 3b）"],
         "btn": ["按 BTN0 / BTN1", "BTN0：握拳 ⇄ 张开", "BTN1：捏 ⇄ 张开"],
@@ -180,20 +180,20 @@ T = {
         "pc": ("PC", "(when connected)"), "op": ("Operator", ""), "m55": ("M55M1", "main board"),
         "m7c": ("M7C ×5", "adapter boards"), "sv": ("Servos ×15", ""),
         "cal": ["Calibrate", "(measure this hand's range)"],
-        "tab": ["Position table", "(open / grasp / pinch, converted", "with the calibrated range into the", "angle each of the 15 servos turns to)"],
-        "send": ["Send commands to M55", "download (table, lost at power-off)", "play · stop · torque-off · status · check"],
-        "keil": ["Build into firmware (for fig. 2)", "make-header → pose_table.h → Keil flash"],
-        "boot1": ["Power on", "load the built-in table (if any)"],
+        "tab": ["Position table", "(open / grasp / pinch, converted", "with the calibrated range into the", "angle each of the 15 servos turns to)", "made by: download <config.yaml>"],
+        "send": ["Send commands to M55", "play · stop · torque-off · status · check"],
+        "keil": ["Build table into firmware", "make-header → pose_table.h → Keil flash"],
+        "boot1": ["Power on", "load the built-in position table"],
         "wait1": ["Wait for command"],
         "move": ["Check, then", "move step by step"],
         "play": ["play: move the hand", "check, then step by step", "to the table angles"],
-        "cmd": ["Other commands (no motion)", "download table · status · check (read all servos)", "stop · torque-off (servos go slack)"],
+        "cmd": ["Other commands (no motion)", "status · check (read all servos)", "stop · torque-off (servos go slack)"],
         "fwd": ["Pass through"],
         "hold": ["Go to target and hold"],
         "f1": {"cmd": "command", "ans": "answer", "boot": "after power-on", "play": "play", "done": "done / stop",
                "other": "other commands", "back": "done", "ask": ["ask position /", "move"], "ret": "passed back",
                "tq": "torque off / read servos", "bus": ["LS +", "TTL half-duplex"], "pos": "current position"},
-        "o1": "Numbers: 1→3 the PC prepares and sends commands (3b builds the table into the firmware, for fig. 2)   4→7 what the M55 does with a command (5a play moves the hand / 5b other commands, hand does not move)",
+        "o1": "Numbers: 1→3 the PC prepares and sends commands (3b builds the table into the firmware)   4→7 what the M55 does with a command (5a play moves the hand / 5b other commands, hand does not move)",
         "pre": ["Precondition", "table built into the M55 firmware", "(pose_table.h, see 3b in fig. 1)"],
         "btn": ["Press BTN0 / BTN1", "BTN0: grasp ⇄ open", "BTN1: pinch ⇄ open"],
         "boot2": ["Power on, load table"],
@@ -209,15 +209,15 @@ T = {
 def fig_with_pc(lang):
     t = T[lang]
     L = t["f1"]
-    f = Fig(1760, 850, lang)
+    f = Fig(1760, 880, lang)
     f.lane("pc", 20, 260, *t["pc"])
-    f.lane("m55", 260, 500, *t["m55"])
-    f.lane("m7c", 500, 620, *t["m7c"])
-    f.lane("sv", 620, 740, *t["sv"])
+    f.lane("m55", 260, 530, *t["m55"])
+    f.lane("m7c", 530, 650, *t["m7c"])
+    f.lane("sv", 650, 770, *t["sv"])
     # PC: 1 calibrate -> 2 table -> 3 send / 3b keil
     f.box(325, 140, 230, 70, "pc", t["cal"], "1")
-    f.box(600, 140, 280, 120, "pc", t["tab"], "2")
-    f.box(940, 95, 350, 90, "pc", t["send"], "3")
+    f.box(600, 140, 280, 140, "pc", t["tab"], "2")
+    f.box(940, 95, 350, 70, "pc", t["send"], "3")
     f.box(940, 210, 350, 56, "pc", t["keil"], "3b", dashed=True)
     f.start(178, 140)
     f.arrow([(187, 140), (210, 140)])
@@ -228,7 +228,7 @@ def fig_with_pc(lang):
     f.box(325, 380, 230, 64, "m55", t["boot1"])
     f.box(1100, 380, 200, 64, "m55", t["wait1"], "4")
     f.box(1400, 355, 210, 76, "m55", t["play"], "5a")
-    f.box(1400, 452, 360, 76, "m55", t["cmd"], "5b")
+    f.box(1400, 468, 360, 76, "m55", t["cmd"], "5b")
     f.start(178, 380)
     f.arrow([(187, 380), (210, 380)])
     f.arrow([(440, 380), (1000, 380)])
@@ -243,24 +243,24 @@ def fig_with_pc(lang):
     f.label(1247, 352, L["play"])
     f.arrow([(1295, 382), (1200, 382)])
     f.label(1247, 400, L["done"])
-    f.arrow([(1080, 412), (1080, 440), (1220, 440)])
-    f.label(1150, 434, L["other"])
-    f.arrow([(1220, 470), (1040, 470), (1040, 412)])
-    f.label(1130, 488, L["back"])
+    f.arrow([(1080, 412), (1080, 455), (1220, 455)])
+    f.label(1150, 449, L["other"])
+    f.arrow([(1220, 485), (1040, 485), (1040, 412)])
+    f.label(1130, 503, L["back"])
     # M55 <-> M7C <-> servos
-    f.box(1620, 560, 170, 50, "m7c", t["fwd"], "6")
-    f.box(1620, 680, 220, 50, "sv", t["hold"], "7")
-    f.arrow([(1505, 360), (1600, 360), (1600, 535)])
+    f.box(1620, 590, 170, 50, "m7c", t["fwd"], "6")
+    f.box(1620, 710, 220, 50, "sv", t["hold"], "7")
+    f.arrow([(1505, 360), (1600, 360), (1600, 565)])
     f.label(1552, 335, L["ask"])
-    f.arrow([(1640, 535), (1640, 382), (1505, 382)], dashed=True)
+    f.arrow([(1640, 565), (1640, 382), (1505, 382)], dashed=True)
     f.label(1648, 460, L["ret"], "start")
-    f.arrow([(1580, 452), (1588, 452), (1588, 535)])
-    f.label(1580, 522, L["tq"], "end")
-    f.arrow([(1600, 585), (1600, 655)])
-    f.label(1592, 612, L["bus"], "end")
-    f.arrow([(1640, 655), (1640, 585)], dashed=True)
-    f.label(1648, 625, L["pos"], "start")
-    f.legend(780, t["lg"], t["o1"])
+    f.arrow([(1580, 468), (1588, 468), (1588, 565)])
+    f.label(1580, 552, L["tq"], "end")
+    f.arrow([(1600, 615), (1600, 685)])
+    f.label(1592, 642, L["bus"], "end")
+    f.arrow([(1640, 685), (1640, 615)], dashed=True)
+    f.label(1648, 655, L["pos"], "start")
+    f.legend(810, t["lg"], t["o1"])
     return f
 
 
@@ -336,7 +336,7 @@ def main():
     for lang in T:
         sub, n1, n2 = T[lang]["out"]
         f1, f2 = fig_with_pc(lang), fig_no_pc(lang)
-        render(f1.done(), os.path.join(DOC, sub, n1), 1760, 850, chrome)
+        render(f1.done(), os.path.join(DOC, sub, n1), 1760, 880, chrome)
         render(f2.done(), os.path.join(DOC, sub, n2), 1620, 760, chrome)
         add_drawio_pages(lang, (f1, f2))
 
