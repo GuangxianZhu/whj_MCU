@@ -55,6 +55,31 @@ Precondition: the position table is built into the firmware (3b in figure 1). At
 
 Solid = sent, dashed = answer. Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
 
+### 0.2 What each device does (main functions)
+
+**PC**
+- Calibrate: measure how far each joint of this hand can move
+- Work out the position table: the 3 hand shapes open / grasp / pinch as an angle for each of the 15 servos
+- Build it into the firmware: `make-header` writes `pose_table.h`, Keil builds and flashes the M55
+- Send commands and read status: play / stop / torque-off / status / check
+- It can also let orca_core read and write the servos directly through the M55
+
+**M55M1 (main board)**
+- Distribute: every packet from the PC goes to the UART line of its board number (5 lines in use, the wrist line is off)
+- Keep the position table: loads the table built into the firmware at power-on
+- Move the hand: on a button or play, first reads the state and position of every servo, then steps to the target every 20 ms
+- Protect: if a check fails no servo moves at all, button presses in the first second after power-on are ignored
+- Answer the PC: status, counters and error codes
+
+**M7C ×5 (adapter boards)**
+- Pass through: bytes between the M55 and the servos go both ways unchanged, no decisions (firmware not changed)
+- Drive the half-duplex line direction: transmit while sending, switch back to receive afterwards
+
+**Servos ×15**
+- Turn to the target angle and hold it with force (current limited)
+- Answer their present position and state when asked
+- Stop applying force on torque-off
+
 ## 1. What the M55M1 does
 
 | # | Function | What it does | File | Phase |
