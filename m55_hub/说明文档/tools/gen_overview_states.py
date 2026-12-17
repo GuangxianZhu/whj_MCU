@@ -9,7 +9,7 @@ from html import escape
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOC = os.path.dirname(HERE)
-W, H = 1680, 820
+W, H = 1680, 850
 
 LANES = [  # key, y0, y1, fill, header colour
     ("pc", 20, 220, "#F2F7FD", "#3B78C2"),
@@ -33,12 +33,13 @@ TEXT = {
         "cmd": ["执行命令", "torque-off · status · check"],
         "fwd": ["原样转发"],
         "hold": ["转到目标并保持"],
-        "l_send": "位置表 / 命令", "l_ans": "回答", "l_boot": "上电后",
-        "l_btn": "按键", "l_go": "按键 / play", "l_done": "做完 / stop",
+        "l_send": "B  位置表 / 命令", "l_ans": "回答", "l_boot": "上电后",
+        "l_btn": "A  按键", "l_go": "按键 / play", "l_done": "做完 / stop",
         "l_cmd": "其他命令", "l_back": "完成",
         "l_ask": "问位置 / 转动指令", "l_ret": "转回", "l_tq": "关力矩 / 读舵机",
         "l_bus": ["LS +", "TTL 半双工"], "l_pos": "当前位置",
         "lg": ["起点", "发出", "回答", "人的操作"],
+        "order": "编号：P1→P3 准备（接 PC，做一次）   1→5 动一次手的顺序（3a 动手 / 3b 其他命令）   A / B 两种触发：A 按键，B PC 命令",
         "out": ("img", "00b_系统状态机"),
     },
     "en": {
@@ -55,17 +56,21 @@ TEXT = {
         "cmd": ["Run command", "torque-off · status · check"],
         "fwd": ["Pass through"],
         "hold": ["Go to target and hold"],
-        "l_send": "table / command", "l_ans": "answer", "l_boot": "after power-on",
-        "l_btn": "button", "l_go": "button / play", "l_done": "done / stop",
+        "l_send": "B  table / command", "l_ans": "answer", "l_boot": "after power-on",
+        "l_btn": "A  button", "l_go": "button / play", "l_done": "done / stop",
         "l_cmd": "other commands", "l_back": "done",
         "l_ask": "ask position / move", "l_ret": "passed back", "l_tq": "torque off / read servos",
         "l_bus": ["LS +", "TTL half-duplex"], "l_pos": "current position",
         "lg": ["start", "request", "answer", "done by a person"],
+        "order": "Numbers: P1→P3 prepare (with PC, once)   1→5 order of one move (3a move / 3b other commands)   A / B two triggers: A button, B PC command",
         "out": ("en/img", "00b_system_states"),
     },
 }
 
 # state boxes: key -> (cx, cy, w, h, lane colour key, dashed)
+BADGE = {"cal": "P1", "tab": "P2", "send": "P3", "boot": "1", "wait": "2", "move": "3a",
+         "cmd": "3b", "fwd": "4", "hold": "5", "btn": "A"}
+
 BOX = {
     "cal": (325, 120, 230, 70, "pc", False),
     "tab": (600, 120, 280, 120, "pc", False),
@@ -113,6 +118,9 @@ def svg(lang):
         dash = ' stroke-dasharray="6 4"' if dashed else ''
         fill = "#FFFDF4" if dashed else "#fff"
         o.append(f'<rect x="{cx-w/2}" y="{cy-h/2}" width="{w}" height="{h}" rx="12" fill="{fill}" stroke="{col}" stroke-width="2"{dash} filter="url(#s)"/>')
+        bx, by = cx - w / 2 + 2, cy - h / 2 + 2
+        o.append(f'<circle cx="{bx}" cy="{by}" r="14" fill="{col}" stroke="#fff" stroke-width="2"/>')
+        o.append(f'<text x="{bx}" y="{by + 5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">{BADGE[key]}</text>')
         n = len(lines)
         step = 20
         y = cy - (n - 1) * step / 2 + 5
@@ -188,6 +196,7 @@ def svg(lang):
     o.append(f'<text x="360" y="{y+5}" font-size="14">{escape(lg[2])}</text>')
     o.append(f'<rect x="450" y="{y-12}" width="44" height="24" rx="6" fill="#FFFDF4" stroke="#3E8E3A" stroke-width="2" stroke-dasharray="6 4"/>')
     o.append(f'<text x="504" y="{y+5}" font-size="14">{escape(lg[3])}</text>')
+    o.append(f'<text x="30" y="{y+40}" font-size="14" fill="#333" xml:space="preserve">{escape(t["order"])}</text>')
     o.append("</svg>")
     return "\n".join(o)
 
