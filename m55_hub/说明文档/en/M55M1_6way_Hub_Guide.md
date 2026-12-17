@@ -42,9 +42,11 @@ flowchart TB
     subgraph PC["PC: prepares the data"]
         P1(["measure how far each joint of this hand can move<br/>(calibration)"]) --> P2(["turn the 3 hand shapes open / grasp / pinch<br/>into a target position for every servo"])
         P2 --> P3(["send this position table to the M55"])
-        N1["Note: the position table is like a cheat sheet<br/>for each hand shape, where each of the 15 servos should go<br/>every hand differs, so measure first, then convert"]:::note
-        P2 -.- N1
     end
+    N0["Note: calibration = bend each finger slowly all the way, then straighten it all the way<br/>and write down both end positions of every servo, that is its range"]:::note
+    N1["Note: the position table is like a cheat sheet<br/>for each hand shape, where each of the 15 servos should go<br/>every hand differs, so measure first, then convert"]:::note
+    P1 -.- N0
+    P2 -.- N1
     subgraph M55["M55M1 (main board): remembers the table, moves the hand on a button"]
         M1(["power on<br/>load the stored position table"]) --> M2(["waiting<br/>for a button press"])
         M2 -- "button pressed" --> M3(["move the hand<br/>first check where each servo is and that it is OK<br/>then turn step by step to the target"])
@@ -63,7 +65,7 @@ flowchart TB
     C1 -- "via level shifter LS + TTL half-duplex line" --> S2
     SV -. "answer: current position" .-> C1
     C1 -. "passed back" .-> M3
-    classDef note fill:#fff8c4,stroke:#c9b458,color:#333
+    classDef note fill:none,stroke:none,color:#555,text-align:left
 ```
 
 Solid = sent, dashed = answer. Only "ask position" gets an answer, the servos do not answer a "send move command". Details: each step of moving the hand is in 8.3, each message in the sequence diagrams of section 3.
@@ -76,7 +78,7 @@ Solid = sent, dashed = answer. Only "ask position" gets an answer, the servos do
 | 2 | Packet framing | Cuts packets by the length field in the Dynamixel header; drops PC packets with a wrong CRC; drops and counts bytes that are not a packet; drops a half packet after 5 ms of silence | `hub.c` | 1 |
 | 3 | Self status and counters | Board number `F0` = ask the M55 itself: version, packets forwarded per line, junk bytes, CRC errors, lost bytes, motion state | `hub.c` | 1 |
 | 4 | Found by the PC automatically | Answers a Ping to `F0`; the PC script uses this to find the M55 among all COM ports | `hub.c` + PC `m55hub.py` | 1 |
-| 5 | Pose table | Target positions of 15 motors × 4 poses (open, grasp, pinch, neutral), plus each motor's control mode, current limit and calibrated ends | `motion.c`, `pose_table.h` | 2 |
+| 5 | Pose table | Target positions of 15 motors × 3 poses (open, grasp, pinch), plus each motor's control mode, current limit and calibrated ends | `motion.c`, `pose_table.h` | 2 |
 | 6 | Motion player | Reads the present positions, then moves one small step every 20 ms; 1 s to arrive by default | `motion.c` | 2 |
 | 7 | Checks before a move | Every servo answers, its control mode matches the table, its position is inside the calibrated range (with whole-turn correction, same rule as orca_core). If one check fails, not a single servo is written | `motion.c` | 2 |
 | 8 | Buttons | BTN0 (PI11): grasp ⇄ open; BTN1 (PH1): pinch ⇄ open. Ignored for 1 s after power-on; must be seen released first | `main.c`, `motion.c` | 2 |
@@ -152,7 +154,7 @@ The PC side `m55hub.py` adds the board number automatically from `buses.yaml` (w
 | `A6` | SAVE (phase 3) | none | Writes the table to flash and compares the read-back |
 | `A7` | FORGET (phase 3) | none | Erases the table in flash |
 
-Pose numbers: `0` open, `1` grasp, `2` pinch, `3` neutral.
+Pose numbers: `0` open, `1` grasp, `2` pinch.
 
 Real bytes (PC → M55):
 
@@ -296,11 +298,11 @@ sequenceDiagram
     USER->>PC: download config.yaml
     PC->>SA: orca_core connects: control mode, current limit, torque on (forwarded by the M55)
     Note over SA: Hand becomes stiff, does not move
-    Note over PC: Calibration turns the 4 poses into motor positions<br/>minus the whole-turn offset, saved in m55_poses_saved.json
+    Note over PC: Calibration turns the 3 poses into motor positions<br/>minus the whole-turn offset, saved in m55_poses_saved.json
     PC->>SA: Read back control mode and current limit
     PC->>M55: F0 + A0 SET_MOTORS (15 rows × 13 bytes)
     M55-->>PC: 55 error 0
-    loop 4 poses
+    loop 3 poses
         PC->>M55: F0 + A1 SET_POSE
         M55-->>PC: 55 error 0
     end
@@ -414,7 +416,7 @@ Location: `m55_hub/2_phase2_buttons/pc/`
 | `make-header` | json → `pose_table.h`, to build into the firmware | No | nothing |
 | `status` | M55 state: motors in table, current pose, last error | No | Ping |
 | `check` | Reads every servo's mode, position, torque, hardware error; says whether a move is allowed | No | forwarded Reads |
-| `play open/grasp/pinch/neutral --ms 3000` | Makes the M55 play one pose | Yes | A2 |
+| `play open/grasp/pinch --ms 3000` | Makes the M55 play one pose | Yes | A2 |
 | `button 0` / `button 1` | Same as pressing BTN0 / BTN1 | Yes | A5 |
 | `stop` | Stops a move midway | Stops | A3 |
 | `torque-off` | Torque off, the hand goes limp | Relaxes | A4 |
@@ -507,7 +509,7 @@ After re-tensioning tendons or recalibrating: `download <config.yaml>` → `chec
 | Phase 3 flash read/write | Passed in the simulator only; never run on the real board |
 | PC ↔ M55 at 1 Mbps | Not tried; 115200 now |
 | Wrist line | Off; set `HUB_BUS_MASK` to `0x3F` to switch it on |
-| The M55 knows only 4 fixed poses | Arbitrary poses and calibration still need orca_core on the PC |
+| The M55 knows only 3 fixed poses | Arbitrary poses and calibration still need orca_core on the PC |
 
 ## 7. Handover: where the software is, which hardware runs it, and in what order
 
